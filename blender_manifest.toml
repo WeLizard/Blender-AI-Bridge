@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "rig_studio"
+version = "0.2.1"
+name = "Rig Studio"
+tagline = "Character model registration, measured height and four-view workspace"
+maintainer = "WeLizard"
+type = "add-on"
+tags = ["Rigging"]
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Import/export profiles and save requested viewport or window screenshots"

@@ -1,0 +1,347 @@
+"""Main-thread Blender adapter. UI and local agents use the same execute API."""
+import threading
+import sys
+import hashlib
+import uuid
+from bpy.app.handlers import persistent
+from . import core, model, workspace
+
+STORE_PROPERTY = "rig_studio_profiles"
+OWNER_TAG = "rig_studio_character_id"
+PROBE_TAG = "rig_studio_probe"
+_SCENE_SESSIONS = {}
+
+
+@persistent
+def invalidate_scene_sessions(*_args):
+    """Undo/redo/load may recreate an earlier store with the same revision (ABA)."""
+    _SCENE_SESSIONS.clear()
+
+
+def _scene_token(scene, serialized):
+    key = scene.as_pointer()
+    digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    existing = _SCENE_SESSIONS.get(key)
+    if existing is None or existing[0] != digest:
+        existing = (digest, str(uuid.uuid4()))
+        _SCENE_SESSIONS[key] = existing
+    return existing[1]
+
+
+def _record_scene_write(scene, serialized):
+    _SCENE_SESSIONS[scene.as_pointer()] = (
+        hashlib.sha256(serialized.encode("utf-8")).hexdigest(), str(uuid.uuid4()))
+
+
+def _operator_exists(operator):
+    try:
+        operator.get_rna_type()
+        return True
+    except (RuntimeError, AttributeError):
+        return False
+
+
+def capabilities():
+    import bpy
+    import addon_utils
+    modules = addon_utils.modules(refresh=False)
+    rigify_modules = [m.__name__ for m in modules
+                      if m.__name__ == "rigify" or m.__name__.endswith(".rigify")]
+    faceit_modules = [m.__name__ for m in modules if "faceit" in m.__name__.lower()]
+    enabled = [name for name in rigify_modules if addon_utils.check(name)[1]]
+    _, base = core.apply(core.empty_store(), {"command": "capabilities"})
+    result = base["result"]
+    result.update({"host": {"version": bpy.app.version_string,
+                            "version_tuple": list(bpy.app.version)},
+                   "rigify": {"detected": bool(rigify_modules), "modules": rigify_modules,
+                              "enabled": bool(enabled),
+                              "usable": bool(enabled) and _operator_exists(
+                                  bpy.ops.object.armature_basic_human_metarig_add)
+                              and _operator_exists(bpy.ops.pose.rigify_generate)},
+                   "faceit": {"detected": bool(faceit_modules), "modules": faceit_modules,
+                              "enabled": any(addon_utils.check(n)[1] for n in faceit_modules),
+                              "usable": False, "reason": "RS1 discovers Faceit only; no Faceit adapter"}})
+    return result
+
+
+def _owned(item, character_id):
+    return item.get(OWNER_TAG) == character_id and item.get(PROBE_TAG) == 1
+
+
+def _generate_rig():
+    import bpy
+    return bpy.ops.pose.rigify_generate()
+
+
+def _build_probe(command, context, store):
+    import bpy
+    import addon_utils
+    import uuid
+    allowed = {"command", "character_id", "expected_revision", "rigify_module",
+               "expected_scene_token"}
+    if set(command) - allowed:
+        core.fail("schema", "Unknown diagnostic command fields")
+    character_id = command.get("character_id")
+    profile = core._profile(store, character_id)
+    core._expected(command, profile)
+    if profile["settings"].get("model"):
+        model.current_model(profile, context)
+    if context.mode != "OBJECT":
+        core.fail("context", "Diagnostic requires Object Mode; source mode is preserved")
+    # Strict identity tags, never names: colliding artist objects are untouched.
+    owned = [c for c in bpy.data.collections if _owned(c, character_id)]
+    if len(owned) > 1:
+        core.fail("ownership", "Multiple owned diagnostic collections; inspect before rebuilding")
+    if owned:
+        collection = owned[0]
+        if collection.name not in context.scene.collection.children:
+            core.fail("ownership", "Diagnostic collection belongs to another scene")
+        meta = next((o for o in collection.all_objects
+                     if _owned(o, character_id) and o.get("rig_studio_role") == "metarig"), None)
+        rig = next((o for o in collection.all_objects
+                    if _owned(o, character_id) and o.get("rig_studio_role") == "generated_rig"), None)
+        if meta and rig and meta.type == "ARMATURE" and rig.type == "ARMATURE" and getattr(
+                meta.data, "rigify_target_rig", None) == rig:
+            return {"diagnostic_only": True, "reused": True, "collection": collection.name,
+                    "metarig": meta.name, "rig": rig.name, "bones": len(rig.data.bones),
+                    "character_id": character_id, "source_revision": profile["revision"]}
+        core.fail("ownership", "Owned diagnostic is incomplete; refusing destructive replacement")
+    caps = capabilities()["rigify"]
+    module = command.get("rigify_module")
+    if module is None:
+        module = caps["modules"][0] if caps["modules"] else None
+    if not isinstance(module, str) or module not in caps["modules"]:
+        core.fail("capability", "Rigify module is not installed")
+    was_default, was_enabled = addon_utils.check(module)
+    groups = ("objects", "collections", "armatures", "meshes", "texts", "actions", "materials")
+    before = {name: set(getattr(bpy.data, name)) for name in groups}
+    selected = list(context.selected_objects)
+    active = context.view_layer.objects.active
+    active_layer = context.view_layer.active_layer_collection
+    cursor = context.scene.cursor.location.copy()
+    collection = None
+    try:
+        if not was_enabled:
+            enabled_module = addon_utils.enable(module, default_set=True, persistent=False)
+            if enabled_module is None or not addon_utils.check(module)[1]:
+                core.fail("capability", "Rigify registration failed; diagnostic was not attempted")
+        if not _operator_exists(bpy.ops.object.armature_basic_human_metarig_add) or not _operator_exists(
+                bpy.ops.pose.rigify_generate):
+            core.fail("capability", "Rigify basic-human/generate operators are unavailable")
+        collection = bpy.data.collections.new("RS1 Probe " + character_id[:8])
+        collection[OWNER_TAG], collection[PROBE_TAG] = character_id, 1
+        collection["rig_studio_build_id"] = str(uuid.uuid4())
+        context.scene.collection.children.link(collection)
+        context.view_layer.update()
+        layer = next(child for child in context.view_layer.layer_collection.children if child.collection == collection)
+        context.view_layer.active_layer_collection = layer
+        for obj in selected:
+            obj.select_set(False)
+        context.scene.cursor.location = (0, 0, 0)
+        # A direct collection override contains all generated assets in a separate scope.
+        with context.temp_override(collection=collection):
+            status = bpy.ops.object.armature_basic_human_metarig_add()
+            if "FINISHED" not in status:
+                core.fail("build_failed", "Rigify metarig operator did not finish")
+            meta = context.view_layer.objects.active
+            if meta is None or meta.type != "ARMATURE" or meta in before["objects"]:
+                core.fail("build_failed", "Rigify did not create an isolated metarig")
+            meta.name = "RS1 Metarig " + character_id[:8]
+            meta["rig_studio_role"] = "metarig"
+            widgets = bpy.data.collections.new("RS1 Widgets " + collection["rig_studio_build_id"])
+            widgets.hide_render = True
+            collection.children.link(widgets)
+            meta.data.rigify_widgets_collection = widgets
+            # Rigify's widget helper searches globally by name. Use a fresh namespace
+            # and a precreated owned collection to prevent upstream legacy-name reuse.
+            basename = "RS1-" + collection["rig_studio_build_id"]
+            while any(o.name == basename or o.name.startswith("WGT-" + basename + "_") for o in bpy.data.objects):
+                basename = "RS1-" + str(uuid.uuid4())
+            meta.data.rigify_rig_basename = basename
+            context.view_layer.update()
+            status = _generate_rig()
+            if "FINISHED" not in status:
+                core.fail("build_failed", "Rigify generation did not finish")
+            rig = meta.data.rigify_target_rig
+            if rig is None or rig in before["objects"] or rig.type != "ARMATURE":
+                core.fail("build_failed", "Rigify did not produce an isolated rig")
+            rig.name = "RS1 Rig " + character_id[:8]
+            rig["rig_studio_role"] = "generated_rig"
+        # Widgets may be placed in sibling collections by upstream Rigify. Move only
+        # freshly created collections/objects and tag all owned assets for safe reuse.
+        new_collections = set(bpy.data.collections) - before["collections"]
+        for child in new_collections - {collection}:
+            if child.name not in collection.children:
+                collection.children.link(child)
+            for parent in list(bpy.data.collections):
+                if parent not in new_collections and child.name in parent.children:
+                    parent.children.unlink(child)
+            if child.name in context.scene.collection.children:
+                context.scene.collection.children.unlink(child)
+        for obj in set(bpy.data.objects) - before["objects"]:
+            obj[OWNER_TAG], obj[PROBE_TAG] = character_id, 1
+            if not any(c in new_collections for c in obj.users_collection):
+                collection.objects.link(obj)
+            for parent in list(obj.users_collection):
+                if parent not in new_collections:
+                    parent.objects.unlink(obj)
+        for child in new_collections - {collection}:
+            # Child collections are assets of this build, not separate root probes.
+            child["rig_studio_build_id"] = collection["rig_studio_build_id"]
+        context.view_layer.update()
+        return {"diagnostic_only": True, "reused": False, "collection": collection.name,
+                "metarig": meta.name, "rig": rig.name, "bones": len(rig.data.bones),
+                "character_id": character_id, "source_revision": profile["revision"]}
+    except Exception:
+        if context.view_layer.objects.active and context.view_layer.objects.active.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+        context.view_layer.active_layer_collection = active_layer
+        # Rollback only IDs created by this synchronous explicit diagnostic.
+        for name in groups:
+            for item in list(set(getattr(bpy.data, name)) - before[name]):
+                getattr(bpy.data, name).remove(item, do_unlink=True)
+        if not was_enabled:
+            if addon_utils.check(module)[1]:
+                addon_utils.disable(module, default_set=not was_default)
+            else:
+                # Blender marks failed enables disabled even when register partially
+                # succeeded. Attempt upstream unregister once; never retry enable.
+                failed_module = sys.modules.get(module)
+                if failed_module is not None:
+                    try:
+                        failed_module.unregister()
+                    except Exception:
+                        pass
+                if not was_default and module in context.preferences.addons:
+                    context.preferences.addons.remove(context.preferences.addons[module])
+        raise
+    finally:
+        context.view_layer.active_layer_collection = active_layer
+        context.scene.cursor.location = cursor
+        if context.view_layer.objects.active and context.view_layer.objects.active.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+        for obj in list(context.selected_objects):
+            obj.select_set(False)
+        for obj in selected:
+            if obj.name in context.view_layer.objects:
+                obj.select_set(True)
+        context.view_layer.objects.active = active
+
+
+def execute(command, context=None):
+    """Execute on Blender main thread. GUI operators provide native undo.
+
+    Calling directly is intended for automation and does not push GUI undo steps.
+    Use bpy.ops.rig_studio.command(command_json=...) for native GUI undo.
+    All errors are JSON responses; failed core writes leave scene string untouched.
+    """
+    try:
+        if threading.current_thread() is not threading.main_thread():
+            core.fail("thread", "Blender commands must run on the main thread")
+        import bpy
+        context = context or bpy.context
+        core._bounded(command)
+        core._object(command, "command")
+        op = command.get("command")
+        if op in {"window.inspect", "window.restore", "view.inspect", "view.capture"}:
+            from . import window, view
+            fields = {"window.inspect": {"command"},
+                      "window.restore": {"command", "hwnd"},
+                      "view.inspect": {"command"},
+                      "view.capture": {"command", "window_id", "area_id", "path",
+                                       "kind", "overwrite"}}[op]
+            if set(command) - fields:
+                core.fail("schema", "Unknown window/view command fields")
+            if op == "window.inspect":
+                return core.success(window.inspect(context))
+            if op == "window.restore":
+                return core.success(window.restore(command.get("hwnd")))
+            if op == "view.inspect":
+                return core.success(view.inspect(context))
+            return core.success(view.capture(context, command))
+        if command.get("command") == "capabilities":
+            if set(command) != {"command"}:
+                core.fail("schema", "Unknown capability command fields")
+            return core.success(capabilities())
+        if not hasattr(context.scene, STORE_PROPERTY):
+            core.fail("not_registered", "Register Rig Studio before executing profile commands")
+        original = getattr(context.scene, STORE_PROPERTY)
+        store = core.read_store(original)
+        token = _scene_token(context.scene, original)
+        expected_token = command.get("expected_scene_token")
+        if expected_token is not None and expected_token != token:
+            core.fail("stale_session", "Scene was changed or undone; read the profile again")
+        op = command.get("command")
+        if op == "model.inspect":
+            if set(command) - {"command", "character_id"}:
+                core.fail("schema", "Unknown model.inspect fields")
+            result = model.inspect(context)
+            if "character_id" in command:
+                result["model"] = model.current_model(core._profile(store, command["character_id"]), context)
+            return core.success(result)
+        if op == "workspace.open":
+            if set(command) - {"command", "character_id"}:
+                core.fail("schema", "Unknown workspace.open fields")
+            profile = core._profile(store, command["character_id"]) if "character_id" in command else None
+            return core.success(workspace.open_workspace(context, profile))
+        if op in {"model.register", "model.refresh"}:
+            profile = core._profile(store, command.get("character_id"))
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            old_tags = {}
+            if op == "model.register":
+                new_model, old_tags = model.register(command, context, profile)
+            else:
+                if set(command) != {"command", "character_id", "expected_revision", "expected_scene_token"}:
+                    core.fail("schema", "Unknown model.refresh fields")
+                new_model = model.refreshed_model(profile, context)
+            settings = dict(profile["settings"])
+            settings["model"] = new_model
+            candidate, response = core.apply(store, {"command": "profile.update",
+                "character_id": profile["id"], "expected_revision": profile["revision"],
+                "patch": {"settings": settings}})
+            if not response["ok"]:
+                model.rollback_tags(old_tags)
+                return response
+            try:
+                encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+                setattr(context.scene, STORE_PROPERTY, encoded)
+                _record_scene_write(context.scene, encoded)
+            except Exception:
+                model.rollback_tags(old_tags)
+                raise
+            response["result"]["model"] = new_model
+            return response
+        if command.get("command") == "rig.build_probe":
+            # Preflight capacity before any bpy mutation. Build does not revise the
+            # authoritative profile or replace its previous snapshot.
+            profile = core._profile(store, command.get("character_id"))
+            core._expected(command, profile)
+            candidate = core.loads(core.dumps(store, core.MAX_STORE_BYTES), core.MAX_STORE_BYTES)
+            candidate["journal"].append({"command": "rig.build_probe", "character_id": profile["id"],
+                                         "from_revision": profile["revision"], "to_revision": profile["revision"]})
+            candidate["journal"] = candidate["journal"][-100:]
+            core.validate_store(candidate)
+            encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+            result = _build_probe(command, context, store)
+            setattr(context.scene, STORE_PROPERTY, encoded)
+            _record_scene_write(context.scene, encoded)
+            return core.success(result)
+        if op == "profile.read":
+            candidate, response = core.apply(store, command)
+            if response["ok"]:
+                response["result"]["scene_token"] = token
+            return response
+        if expected_token is not None:
+            command = {key: value for key, value in command.items() if key != "expected_scene_token"}
+        candidate, response = core.apply(store, command)
+        if response["ok"] and candidate is not store:
+            encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+            setattr(context.scene, STORE_PROPERTY, encoded)
+            _record_scene_write(context.scene, encoded)
+        return response
+    except core.StudioError as exc:
+        return core.error(exc)
+    except Exception as exc:
+        return core.error(core.StudioError("host_error", str(exc)[:512]))
