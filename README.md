@@ -1,4 +1,4 @@
-# Rig Studio 0.2.1 — модель и рабочее пространство
+# Rig Studio 0.2.2 — модель и рабочее пространство (в разработке)
 
 Самостоятельный репозиторий: [WeLizard/Rig-Studio](https://github.com/WeLizard/Rig-Studio).
 [Полная спецификация](docs/SPECIFICATION.md) · [Этапы разработки](TASKS.md) ·
@@ -16,7 +16,7 @@ Rigify по-прежнему создаёт только штатный тест
 python scripts/build_extension.py
 ```
 
-ZIP: `.studio-cache/rig_studio-0.2.1.zip`. В Blender:
+ZIP после сборки: `.studio-cache/rig_studio-0.2.2.zip`. В Blender:
 Preferences → Get Extensions → Install from Disk. ZIP содержит manifest и собственный
 пакет; репозиторий, сеть и внешние Python-библиотеки не нужны. Требуется Blender 4.2+;
 целевые host gates проекта — Blender 5.2.2 и Mixar 4.2.3, каждый отдельно.
@@ -34,8 +34,9 @@ shape keys и Actions источника не изменяются. Целево
 зарегистрированной моделью откажет до обновления отпечатка.
 
 Рабочее пространство создаётся явно один раз, повторное открытие использует тот
-же tagged Workspace. Blender Quad View показывает front, side, perspective и top;
-виды разделяют сцену и настройки отображения. Кнопка требует интерактивный View3D;
+же tagged Workspace. Новый default Quad View содержит front, side и top плюс
+четвёртый unlocked perspective вид; области разделяют сцену и настройки отображения.
+Существующие раскладки повторным открытием молча не перестраиваются. Кнопка требует интерактивный View3D;
 в background Blender возвращает `context`. Она не клонирует модель или сцену.
 Blender применяет переход вкладки после возврата оператора. Ответ API
 `activation_pending: true` означает запрошенный переход; следующий вызов после
@@ -115,45 +116,74 @@ Commands:
 | `model.refresh` | `character_id`, `expected_revision`, `expected_scene_token`; rehashes the same UUID identities and preserves target height |
 | `workspace.open` | Explicit, idempotent owned four-view Workspace in the same scene |
 | `window.inspect` | Read-only runtime Blender window IDs and, on Windows, top-level GHOST HWNDs owned by this process; reports PID, visibility, minimized and foreground state |
-| `window.restore` | Windows only; optional `hwnd` from `window.inspect`. Restores/shows a verified current-process Blender window and requests foreground focus; reports restore success, whether the focus request was accepted, and actual foreground state separately |
-| `view.inspect` | Read-only current runtime window/workspace/scene/screen/area inventory, with View3D region IDs and dimensions and one or four view states |
-| `view.capture` | `window_id`, `path` (absolute `.png`), optional `kind` (`ui_area`, default; `ui_window`; `viewport_area`), `area_id` except for `ui_window`, and `overwrite` (default `false`). Saves UI or a single View3D area and returns SHA-256, dimensions, sampled image evidence and view metadata |
+| `window.restore` | Legacy recovery only; Windows-only explicit restore/focus of a verified HWND from `window.inspect`. It is not part of the live viewport observe-act loop |
+| `view.inspect` | Live current window/workspace/scene/screen/area inventory. Each View3D area includes exact `regions[]` with ephemeral `region_id`, rectangle, availability, rotation/sync locks and view state |
+| `view.navigate` | `window_id`, `area_id`, `region_id`, `action`; semantic actions: `orbit` (`yaw_degrees`, `pitch_degrees`, each −180…180), `pan` (`offset: [x,y]`, view-local units), `zoom` (`factor`, 0.01…100), `axis` (`FRONT/BACK/LEFT/RIGHT/TOP/BOTTOM`), `frame` (`character_id`), `display` (`overlays` and/or `shading: SOLID/MATERIAL/WIREFRAME`), `state` (`rotation_wxyz`, `location`, `distance`, `perspective: PERSP/ORTHO`). Returns before/after state |
+| `view.observe` | Exact region IDs and absolute `.png` `path`; optional `max_size` (64–2048, default 1024) and `overwrite` (default `false`). Synchronously draws a fresh GPUOffScreen PNG and returns dimensions, SHA-256, target, view and display state |
+| `view.capture` | Legacy UI screenshot API: `ui_area`/`ui_window` capture and single-region `viewport_area`; retained for explicit compatibility. `viewport_area` rejects Quad View |
 
-Window and area IDs are ephemeral Blender runtime handles, not saved identifiers.
-Get current IDs from `window.inspect` / `view.inspect` and inspect again after a
-window or screen change; stale IDs are rejected. `ui_window` captures the whole
-selected Blender window, including all four Quad View regions. `ui_area` captures
-one selected Blender area, including its four Quad View regions when it is a Quad
-View. `viewport_area` renders one ordinary View3D region; it rejects Quad View
-because it contains four views. A nearly black UI capture returns
-`low_information` as an error; a nearly black viewport render succeeds with
-`image.low_information: true` so the caller can judge the evidence. Capture never
-replaces an existing path unless `overwrite: true` is explicit. The output directory
-must already exist. `window.restore` verifies that an HWND is a current top-level
-Blender window owned by this process before acting; `foreground: false` means Windows
-did not actually focus it, even if the window was successfully restored.
+`view.inspect`, `view.navigate` and `view.observe` execute on Blender's main thread.
+`view.inspect` is read-only and can inventory exact regions. Runtime window/area/region
+IDs are ephemeral; inspect again after layout changes and treat stale IDs as errors.
+The caller should select a drawable, available, unlocked `WINDOW` region from
+`regions[]`. Navigation and observation target that region directly without changing
+OS focus or synthesizing mouse/keyboard input. Orbit, standard axis and state restore
+are rejected for rotation-locked regions; synchronized Quad View, camera view,
+camera lock and object lock are rejected for view-navigation actions. `display` changes overlays
+or shading for the shared View3D area, so its display settings are shared among that
+area's Quad View subregions. Observation is a synchronous single PNG operation, not
+a stream. Existing output is preserved unless `overwrite: true`; the parent
+directory must exist.
 
-Example for a GUI-connected Python/MCP caller (run on Blender's main thread):
+Agent workflow (GUI-connected Python/MCP caller; all `execute` calls run on Blender's
+main thread):
 
 ```python
+import os, tempfile, uuid
+
 inventory = execute({"command": "view.inspect"})["result"]
-window_id = inventory["windows"][0]["window_id"]
-execute({"command": "view.capture", "kind": "ui_window",
-         "window_id": window_id,
-         "path": r"C:\Users\me\AppData\Local\Temp\rig-studio.png"})
+window, area, region = next(
+    (window, area, region)
+    for window in inventory["windows"]
+    for area in window["areas"] if area["type"] == "VIEW_3D"
+    for region in area["regions"]
+    if region["available"] and not region["lock_rotation"]
+    and not region["show_sync_view"]
+    and not area["lock_camera"] and area["lock_object"] is None)
+ids = {"window_id": window["window_id"], "area_id": area["area_id"],
+       "region_id": region["region_id"]}
+execute({"command": "view.navigate", **ids, "action": "axis", "axis": "FRONT"})
+path = os.path.join(tempfile.gettempdir(), "rig-studio-observe-" + uuid.uuid4().hex + ".png")
+observed = execute({"command": "view.observe", **ids, "path": path,
+                    "max_size": 1024})["result"]
+# Show observed["path"] with the agent's image viewer and inspect the returned PNG.
 ```
 
-The UI button also saves a four-view window capture to Blender's temporary
-directory. A temporary destination is intentional for a standalone installed
-extension: capture does not require a repository checkout or write into the add-on.
-For GUI acceptance, final 0.2.1 was reinstalled and checked in Blender 5.2.2.
-`window.inspect` reported the Blender window as visible and minimized; `window.restore`
-changed minimized `true` to `false`, with `focus_requested`,
-`focus_request_accepted` and actual `foreground` all `true`. Both `ui_window`
-(2560×1017) and `ui_area` (2100×896) captures succeeded. The `ui_area` image with
-all four views of Нейри was personally inspected. Object/image counts and the
-current `.blend` filepath remained unchanged. `viewport_area`, native GUI Ctrl+Z
-and Mixar GUI remain unverified.
+The four-view UI screenshot button is under **Дополнительно**. The OS window restore
+button was removed from the main UI; `window.restore` remains only as an explicit
+legacy recovery API. Neither is part of the live view loop. Temporary capture paths
+allow the installed extension to work without a repository checkout.
+
+Version 0.2.1's accepted window checks remain historical. Final 0.2.2 live-view
+acceptance passed in Blender 5.2.2; detailed results are in
+`.studio-cache/live-view-acceptance.json`. In the interactive GUI, the run performed
+axis/front, frame, display overlays off, orbit 35°/−8°, frame, zoom 1.1, pan by
+(0, 0.02), restore the prior view state, then restore display settings. Before/after
+GUI images `neiri-live-front.png` and `neiri-live-orbit.png` were opened and inspected.
+Each 1024×437 GPUOffScreen draw took 0.154 s and 0.140 s, respectively; these are
+individual render timings, not end-to-end MCP latency or a promised frame rate. Six
+additional 256×109 captures succeeded. Across the run, the object count and image
+count (10) stayed unchanged; hashes for mesh positions/transforms, profiles and
+selection matched, the other three views were untouched, and view/display restore
+was verified.
+
+`view.navigate` now rejects background mode before calling unsupported `view.update`;
+the earlier native crash identified why this guard is required. Both background smoke
+runs now exit 0, and the current unit suite passes 48/48. This live GUI result does
+not verify full UI event simulation, a streaming capture path, Mixar GUI or native
+GUI Ctrl+Z. Legacy `viewport_area` remains unverified. The default newly-created
+workspace now gives its fourth region an unlocked perspective view; existing saved
+layouts are left intact when reopened.
 
 The final installed 0.2.1 also passed 32 unit tests and the native install smoke
 on Blender 5.2.2. The smoke report is

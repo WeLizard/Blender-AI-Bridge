@@ -243,6 +243,10 @@ def execute(command, context=None):
         core._bounded(command)
         core._object(command, "command")
         op = command.get("command")
+        if op in {"view.navigate", "view.observe"}:
+            from . import live_view
+            handler = live_view.navigate if op == "view.navigate" else live_view.observe
+            return core.success(handler(context, command))
         if op in {"window.inspect", "window.restore", "view.inspect", "view.capture"}:
             from . import window, view
             fields = {"window.inspect": {"command"},
@@ -257,7 +261,8 @@ def execute(command, context=None):
             if op == "window.restore":
                 return core.success(window.restore(command.get("hwnd")))
             if op == "view.inspect":
-                return core.success(view.inspect(context))
+                from . import live_view
+                return core.success(live_view.inspect(context))
             return core.success(view.capture(context, command))
         if command.get("command") == "capabilities":
             if set(command) != {"command"}:

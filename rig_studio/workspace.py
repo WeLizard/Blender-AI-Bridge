@@ -84,8 +84,8 @@ def open_workspace(context, profile=None):
             core.fail("host_error", "Quad View did not create four views")
         # Native Quad View shares one SpaceView3D display configuration and scene.
         for view, camera_offset, perspective in zip(
-                quads, ((0, -1, 0), (1, 0, 0), (1, -1, 0.7), (0, 0, 1)),
-                ("ORTHO", "ORTHO", "PERSP", "ORTHO")):
+                quads, ((0, -1, 0), (1, 0, 0), (0, 0, 1), (1, -1, 0.7)),
+                ("ORTHO", "ORTHO", "ORTHO", "PERSP")):
             offset = Vector(camera_offset)
             view.view_rotation = (-offset).to_track_quat("-Z", "Y")
             view.view_perspective = perspective

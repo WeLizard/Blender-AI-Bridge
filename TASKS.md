@@ -6,20 +6,30 @@
 уточнение владельца 13.10.2026. История исходной задачи остаётся в том проекте.
 
 - [~] **RS1 — Основа.** Профили, UUID/ревизии, API, JSON, rollback и диагностика
-  Rigify реализованы; native install/headless smoke проверены в Blender 5.2.2
-  (32 unit tests passed; native install smoke passed). Реальный GUI Undo и
-  сквозной пользовательский цикл ещё требуют проверки.
+  Rigify реализованы; native install/headless smoke проверены в Blender 5.2.2.
+  Базовая приёмка 0.2.1 прошла 32 unit tests; текущий набор 0.2.2 — 48/48,
+  оба background smoke завершились с exit 0. Реальный GUI Ctrl+Z и сквозной
+  пользовательский цикл ещё требуют проверки.
 - [~] **RS2 — Модель, виды и точки.** Регистрация частей модели, измерение и
   целевой рост, source fingerprints; собственная вкладка Quad View реализованы.
-  Открытие/повтор проверены в живом Blender. Реализованы inspect окон и видов,
-  явное восстановление окна Windows и захват UI/viewport. Финальный 0.2.1
-  переустановлен в Blender 5.2.2: `window.restore` восстановила окно из
-  свёрнутого состояния и вывела на передний план (`focus_requested`,
-  `focus_request_accepted`, `foreground`: true). Успешно получены `ui_window`
-  (2560×1017) и `ui_area` (2100×896); снимок `ui_area` с четырьмя видами Нейри
-  просмотрен. Число объектов/изображений и filepath `.blend` не изменились.
-  Mixar GUI, `viewport_area` и native GUI Ctrl+Z ещё не проверены.
-  Ещё нужны суставы/глубина/маски/сечение, симметрия, drag/undo/cancel и референсы;
+  В Blender 5.2.2 прошла интегрированная GUI-приёмка 0.2.2 для semantic API
+  `view.inspect` / `view.navigate` / `view.observe` на точных runtime-регионах,
+  без OS focus и streaming. Проверены axis/front, frame, display, orbit 35°/−8°,
+  frame, zoom 1.1, pan (0, 0.02), state restore и display restore. До/после снимки
+  front/orbit лично просмотрены; рендеры 1024×437 заняли 0.154/0.140 с каждый.
+  Шесть дополнительных снимков 256×109 также успешны. Mesh position/transform,
+  profile и selection hashes не изменились; три соседних вида не затронуты;
+  object/image counts остались прежними (10 images), restore подтверждён.
+  Фоновая навигация теперь завершается guard-ошибкой до неподдерживаемого
+  `view.update`, вызвавшего прежний native crash.
+  В установленном 0.2.1 восстановление свёрнутого окна и GUI-снимки прошли:
+  `ui_window` 2560×1017, `ui_area` 2100×896 с четырьмя видами Нейри; scene counts
+  и filepath не изменились. Новый default workspace размещает в четвёртом регионе
+  unlocked perspective; существующие сохранённые раскладки при открытии не сбрасываются.
+  Снимок находится в **Дополнительно**; OS restore остаётся только явным legacy
+  recovery. Остаются суставы/глубина/маски/сечение, симметрия, drag/undo/cancel,
+  референсы; full UI event simulation, streaming, legacy `viewport_area`, Mixar GUI
+  и native GUI Ctrl+Z не проверены.
   RS2 остаётся частично готовым.
 - [ ] **RS3 — Модули.** Повторяемые torso/arm/leg/hand/chains/pivot/look;
   человек, двуногий зверь, шестиконечный synthetic; fitted Rigify, IK/FK и ports.

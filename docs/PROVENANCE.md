@@ -14,10 +14,15 @@ Faceit и исходники Blender/Rigify не входят в поставк�
 - Blender/Rigify: профиль и метариг как вход, отдельно генерируемый риг.
 - Mixar: https://github.com/Mixar-AI/mixar-app,
   commit `605ebe3406208c3a7a03c661033f756abd49427b` — изучены подходы к управлению
-  областями и захвату изображения. Текущие window/view API (`window.py`, `view.py`,
-  `adapter.py`, `ui.py`) реализованы для Rig Studio самостоятельно; код Mixar,
-  брендинг, фирменные ассеты и облачный backend не копировались и не переносятся.
-  Fork-specific C++ операторы не считаются доступными в Blender.
+  областями и захвату изображения. В исследованном Mixar найдены `ui_act` и
+  `ui_observe`: они опираются на fork-specific C++ события и захват экрана.
+  Live observe-act API Rig Studio реализован в 0.2.2 на штатном `bpy` для
+  точного View3D region, явных semantic actions и GPUOffScreen PNG.
+  Код Mixar, брендинг, ассеты и cloud backend не копировались. Это не обеспечивает
+  полной эквивалентности: introspection произвольных кнопок, OS-level input и
+  streaming capture не реализуются этим API. Интегрированная GUI-приёмка 0.2.2
+  для supported observe-act действий прошла в Blender 5.2.2; Mixar GUI и полная
+  UI event simulation не проверялись.
 - Puppeteer: https://github.com/Seed3D/Puppeteer — исследование video-guided
   анимации; пока не установлен и не интегрирован.
 - MoCapAnything: https://github.com/phongdaot/MocapAnything — исследование

@@ -422,8 +422,6 @@ class RIGSTUDIO_PT_main(bpy.types.Panel):
         layout = self.layout
         layout.label(text="Шаг 1 · Модель", icon="ARMATURE_DATA")
         layout.operator("rig_studio.open_workspace", text="Открыть Rig Studio", icon="WORKSPACE")
-        layout.operator("rig_studio.capture_views", text="Снимок четырёх видов", icon="RENDER_STILL")
-        layout.operator("rig_studio.restore_window", text="Показать окно Blender")
         layout.prop(context.scene, "rig_studio_active_character", text="")
         layout.operator("rig_studio.create", text="Создать профиль", icon="ADD")
         result = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
@@ -485,6 +483,7 @@ class RIGSTUDIO_PT_additional(bpy.types.Panel):
         else:
             layout.label(text="Выбери профиль или импортируй JSON")
         layout.operator("rig_studio.import_json", text="Импорт JSON", icon="IMPORT")
+        layout.operator("rig_studio.capture_views", text="Снимок четырёх видов", icon="RENDER_STILL")
 
 
 class RIGSTUDIO_PT_compatibility(bpy.types.Panel):

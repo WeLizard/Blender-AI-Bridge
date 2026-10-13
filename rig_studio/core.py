@@ -17,6 +17,7 @@ COMMANDS = (
     "profile.import", "profile.export", "profile.validate", "profile.restore",
     "rig.build_probe", "model.inspect", "model.register", "model.refresh", "workspace.open",
     "window.inspect", "window.restore", "view.inspect", "view.capture",
+    "view.navigate", "view.observe",
 )
 
 
