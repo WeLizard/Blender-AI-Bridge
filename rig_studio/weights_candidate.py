@@ -19,7 +19,7 @@ def _digest(value):
 
 
 def _fingerprints(dependencies, profile_revision):
-    dependency = _digest({"dependency_schema": 1, "dependencies": dependencies})
+    dependency = _digest({"dependency_schema": 2, "dependencies": dependencies})
     request = _digest({"dependency_fingerprint": dependency, "profile_revision": profile_revision})
     return dependency, request
 
@@ -261,6 +261,8 @@ def preview(context, profile, fit, domains, top_k=4):
     source_hashes = {identity: _digest(_object_payload(obj)) for identity, obj in sources.items()}
     root = bpy.data.collections[existing["collection"]]
     evidence = {"version": VERSION, "character_id": profile["id"],
+                "height_scale_ratio": fit["height_scale_ratio"],
+                "height_pivot_world": fit["height_pivot_world"],
                 "fit_dependency_fingerprint": fit["dependency_fingerprint"],
                 "source_fingerprint": fit["source_fingerprint"], "source_hashes": source_hashes,
                 "rig_candidate_id": existing["candidate_id"],
@@ -363,6 +365,23 @@ def _auto_bind(context, copies, rig):
             core.fail("weights_bind", "Automatic weights did not finish")
 
 
+def _scale_copy(obj, source, ratio, pivot):
+    """Bake world height and source object scale into isolated mesh/key data."""
+    from mathutils import Matrix, Vector
+    world = (Matrix.Translation(Vector(pivot)) @ Matrix.Scale(ratio, 4) @
+             Matrix.Translation(-Vector(pivot)))
+    location, rotation, _scale = source.matrix_world.decompose()
+    applied_world = Matrix.Translation(location) @ rotation.to_matrix().to_4x4()
+    local = applied_world.inverted() @ world @ source.matrix_world
+    try:
+        obj.data.transform(local, shape_keys=True)
+    except TypeError:
+        if obj.data.shape_keys:
+            core.fail("weights_scale", "Host cannot bake height scale into shape keys")
+        obj.data.transform(local)
+    obj.matrix_world = applied_world
+
+
 def _cleanup(before):
     import bpy
     for kind in GROUPS:
@@ -396,6 +415,7 @@ def build(context, profile, plan, expected, commit):
                                           obj.data.shape_keys is source.data.shape_keys):
                 core.fail("weights_copy", "Object/Mesh/Key copy isolation failed", source.name)
             collection.objects.link(obj)
+            _scale_copy(obj, source, plan["height_scale_ratio"], plan["height_pivot_world"])
             obj.name = "RS Body " + source.name
             for item in (obj, obj.data, obj.data.shape_keys):
                 if item is not None:
@@ -435,6 +455,8 @@ def build(context, profile, plan, expected, commit):
                 item[OWNER], item[RESOURCE] = owner, str(uuid.uuid4())
                 item["rig_studio_character_id"] = profile["id"]
         result = {"weights_id": owner, "character_id": profile["id"],
+                  "height_scale_ratio": plan["height_scale_ratio"],
+                  "height_pivot_world": plan["height_pivot_world"],
                   "source_revision": profile["revision"], "version": VERSION,
                   "plan_fingerprint": plan["plan_fingerprint"],
                   "dependency_fingerprint": plan["dependency_fingerprint"],

@@ -4,6 +4,19 @@ from . import core
 WORKSPACE_TAG = "rig_studio_workspace_v1"
 
 
+def _reorder_workspace_to_back(context, window, workspace, bpy):
+    # Workspace activation is deferred by Blender, so explicitly override the
+    # active workspace while asking Blender to reorder the newly created one.
+    with context.temp_override(window=window, workspace=workspace):
+        operator = bpy.ops.workspace.reorder_to_back
+        if not operator.poll():
+            core.fail("context", "Blender cannot reorder the Rig Studio workspace")
+        status = operator()
+        # Blender 5.2 returns INTERFACE because the UI update is deferred.
+        if not ("INTERFACE" in status or "FINISHED" in status):
+            core.fail("host_error", "Rig Studio workspace could not be moved to the last tab")
+
+
 def _frame_target(context, profile):
     from mathutils import Vector
     if profile is None or "model" not in profile["settings"]:
@@ -91,6 +104,9 @@ def open_workspace(context, profile=None):
             view.view_perspective = perspective
             view.view_location = center
             view.view_distance = distance
+        # The duplicate operator inserts next to the current workspace. Move only
+        # the newly created workspace to the end before switching the window.
+        _reorder_workspace_to_back(context, window, workspace, bpy)
         window.workspace = workspace
         window.scene = scene
         # Blender applies this window transition after the running operator returns.

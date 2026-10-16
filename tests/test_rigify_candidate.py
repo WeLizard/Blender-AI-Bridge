@@ -20,7 +20,7 @@ class CandidateTests(unittest.TestCase):
         result = {"plan_fingerprint": self.plan["plan_fingerprint"],
                   "dependency_fingerprint": self.plan["dependency_fingerprint"],
                   "source_revision": self.profile["revision"], "candidate_id": "original"}
-        record = {"schema_version": 2, "plan": self.plan["plan_fingerprint"],
+        record = {"schema_version": 3, "plan": self.plan["plan_fingerprint"],
                   "dependency_fingerprint": self.plan["dependency_fingerprint"], "resources": {}, "result": result}
         root = Root({rigify_candidate.MANIFEST: core.dumps(record), rigify_candidate.OWNER: "original",
                      "rig_studio_character_id": self.profile["id"]})
@@ -54,7 +54,7 @@ class CandidateTests(unittest.TestCase):
             rigify_candidate._read_manifest(core.dumps(legacy))
         self.assertEqual(error.exception.code, "candidate_incompatible")
         with self.assertRaises(core.StudioError) as error:
-            rigify_candidate._read_manifest(core.dumps({**legacy, "schema_version": 2}))
+            rigify_candidate._read_manifest(core.dumps({**legacy, "schema_version": 3}))
         self.assertEqual(error.exception.code, "candidate_integrity")
 
     def test_strict_fingerprint_and_complete_plan(self):
@@ -68,11 +68,13 @@ class CandidateTests(unittest.TestCase):
             rigify_candidate.guard(self.profile, self.plan, self.plan["plan_fingerprint"])
         self.assertEqual(raised.exception.code, "fit_incomplete")
 
-    def test_target_resize_rejected_before_host_mutation(self):
+    def test_target_resize_scales_candidate_plan_uniformly_from_base_pivot(self):
         self.profile["settings"]["model"]["target_height_m"] = 1.8
-        with self.assertRaises(core.StudioError) as raised:
-            rigify_candidate.guard(self.profile, self.plan, self.plan["plan_fingerprint"])
-        self.assertEqual(raised.exception.code, "fit_target_height")
+        resized = fit_plan.preview(self.profile, IDENTITY)
+        rigify_candidate.guard(self.profile, resized, resized["plan_fingerprint"])
+        self.assertAlmostEqual(resized["height_scale_ratio"], .9)
+        self.assertEqual(resized["height_pivot_world"], [0, 0, 0])
+        self.assertAlmostEqual(resized["joint_world"]["head"][2], 1.593)
         self.profile["settings"]["model"]["target_height_m"] = 2
         rigify_candidate.guard(self.profile, self.plan, self.plan["plan_fingerprint"])
 

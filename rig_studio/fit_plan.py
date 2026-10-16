@@ -43,6 +43,23 @@ def _world(matrix, point):
             matrix[row * 4 + 3] for row in range(3)]
 
 
+def _height_transform(matrix, up_axis, minimum_m, unit_m, ratio):
+    """Uniform world-space scale about the registered lowest body plane."""
+    axis = "XYZ".index(up_axis[-1])
+    sign = -1 if up_axis.startswith("-") else 1
+    column = [matrix[row * 4 + axis] for row in range(3)]
+    length = math.sqrt(sum(value * value for value in column))
+    if length <= 1e-12:
+        core.fail("fit_frame", "Up axis is singular")
+    origin = [matrix[i * 4 + 3] for i in range(3)]
+    pivot = [origin[i] + column[i] / length * sign * minimum_m / unit_m for i in range(3)]
+    return pivot, ratio
+
+
+def _about(point, pivot, ratio):
+    return [pivot[i] + (point[i] - pivot[i]) * ratio for i in range(3)]
+
+
 def _matrix(matrix):
     if not isinstance(matrix, list) or len(matrix) != 16 or any(
             type(value) not in (int, float) or not math.isfinite(value) for value in matrix):
@@ -97,7 +114,7 @@ def preview(profile, anchor_matrix):
             point = roles.get(role)
             if point and row["landmark_refs"].get(slot) != point[0]:
                 missing_bindings.append({"module_id": module_id, "slot": slot, "role": role})
-    evidence = {"dependency_schema": 1, "adapter": VERSION, "profile_id": profile["id"],
+    evidence = {"dependency_schema": 2, "adapter": VERSION, "profile_id": profile["id"],
                 "frame": profile["frame"], "model": profile["settings"]["model"],
                 "modules": profile["modules"], "landmarks": profile["landmarks"],
                 "landmark_space": profile["settings"].get("landmark_space"),
@@ -119,6 +136,10 @@ def preview(profile, anchor_matrix):
     if height_m <= 0 or unit_m <= 0:
         core.fail("fit_geometry", "Measured height and scene unit scale must be positive")
     height_world = height_m / unit_m
+    target = profile["settings"]["model"]["target_height_m"]
+    scale_ratio = target / height_m if target is not None else 1.0
+    pivot, _ = _height_transform(anchor_matrix, profile["settings"]["model"]["source"]["up_axis"],
+                                 profile["settings"]["model"]["height"]["minimum_m"], unit_m, scale_ratio)
     height_local_z = height_world / z_scale
     if not (local["pelvis"][2] + height_local_z * 0.01 < local["neck"][2] <
             local["head"][2] - height_local_z * 0.01):
@@ -166,11 +187,12 @@ def preview(profile, anchor_matrix):
                                                      -0.015 * height_local_z])
         estimated[f"hand_tip.{side}"] = _add(wrist, _scale(_sub(wrist, elbow), 0.28))
     estimated["head_tip"] = _add(local["head"], _scale(_sub(local["head"], local["neck"]), 0.5))
-    base.update({"ready_for_candidate": True,
-                 "joint_world": {role: _world(anchor_matrix, point) for role, point in local.items()},
-                 "explicit_auxiliary": {name: _world(anchor_matrix, point)
+    base.update({"ready_for_candidate": True, "height_scale_ratio": scale_ratio,
+                 "height_pivot_world": pivot,
+                 "joint_world": {role: _about(_world(anchor_matrix, point), pivot, scale_ratio) for role, point in local.items()},
+                 "explicit_auxiliary": {name: _about(_world(anchor_matrix, point), pivot, scale_ratio)
                                         for name, point in explicit_auxiliary.items()},
-                 "estimates": [{"name": name, "world_position": _world(anchor_matrix, point),
+                 "estimates": [{"name": name, "world_position": _about(_world(anchor_matrix, point), pivot, scale_ratio),
                                 "status": "unverified", "method": "human_v1_proportion"}
                                for name, point in estimated.items()],
                  "segment_height_ratios": ratios,

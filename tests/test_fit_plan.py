@@ -117,6 +117,17 @@ class FitPlanTests(unittest.TestCase):
         self.assertEqual(plan["joint_world"]["pelvis"], [0, 0, 2])
         self.assertAlmostEqual(plan["segment_height_ratios"]["torso"], 0.325)
 
+    def test_target_height_scales_about_registered_nonzero_base_plane(self):
+        profile = profile_with_roles()
+        profile["settings"]["model"]["height"].update(
+            measured_m=2, minimum_m=.25, maximum_m=2.25)
+        profile["settings"]["model"]["target_height_m"] = 1
+        plan = fit_plan.preview(profile, IDENTITY)
+        self.assertEqual(plan["height_pivot_world"], [0, 0, .25])
+        self.assertEqual(plan["height_scale_ratio"], .5)
+        self.assertAlmostEqual(plan["joint_world"]["pelvis"][2], .625)
+        self.assertAlmostEqual(plan["joint_world"]["head"][2], 1.01)
+
     def test_manual_wrong_binding_is_reported(self):
         profile = profile_with_roles()
         arm = next(row for row in profile["modules"].values() if row["name"] == "Arm.L.1")

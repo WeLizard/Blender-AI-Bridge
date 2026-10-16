@@ -10,14 +10,14 @@ from rig_studio import core, weights_candidate as weights
 
 
 class WeightContracts(unittest.TestCase):
-    def test_schema2_selects_semantic_plan_among_multiple_roots_after_revision_change(self):
+    def test_schema3_selects_semantic_plan_among_multiple_roots_after_revision_change(self):
         class Root(dict):
             __hash__ = object.__hash__
         def root(owner, dependency):
             result = {"weights_id": owner, "source_revision": 2,
                       "plan_fingerprint": "a" * 64, "dependency_fingerprint": dependency}
             return Root({weights.OWNER: owner, "rig_studio_character_id": "character",
-                weights.MANIFEST: core.dumps({"schema_version": 2, "plan": "a" * 64,
+                weights.MANIFEST: core.dumps({"schema_version": 3, "plan": "a" * 64,
                     "dependency_fingerprint": dependency, "resources": {}, "result": result})})
         first, other = root("first", "b" * 64), root("other", "c" * 64)
         collections = [first, other]

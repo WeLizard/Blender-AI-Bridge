@@ -80,12 +80,16 @@ def main():
         run(cmd("landmark.add", name=role, role=role, position=point))
     run(cmd("module.template.apply", template_id="human"))
     run(cmd("module.auto_bind.apply"))
+    initial_settings = copy_module.deepcopy(read()["profile"]["settings"])
+    initial_settings["model"]["target_height_m"] = initial_settings["model"]["height"]["measured_m"] * 1.1
+    run(cmd("profile.update", patch={"settings": initial_settings}))
     module = next(m.__name__ for m in addon_utils.modules()
                   if m.__name__ == "rigify" or m.__name__.endswith(".rigify"))
     addon_utils.enable(module, default_set=True)
     fit = run(cmd("rig.fit.preview"))
     rig_result = run(cmd("rig.fit.candidate", expected_plan_fingerprint=fit["plan_fingerprint"]))
     rig = bpy.data.objects[rig_result["rig"]]
+    assert abs(rig_result["height_scale_ratio"] - 1.1) < 1e-8
     rig_manifest = bpy.data.collections[rig_result["collection"]][rig_builder.MANIFEST]
     domains = [{"source_uuid": body["rig_studio_source_uuid"], "domain": "body", "scope": "OBJECT"}]
 
@@ -172,6 +176,13 @@ def main():
     copy = bpy.data.objects[result["sources"][0]["object"]]
     assert copy != body and copy.data != body.data
     assert copy.data.shape_keys != body.data.shape_keys
+    world_z = lambda obj: [(obj.matrix_world @ vertex.co).z for vertex in obj.data.vertices]
+    source_height = max(world_z(body)) - min(world_z(body))
+    copy_height = max(world_z(copy)) - min(world_z(copy))
+    assert abs(copy_height - source_height * 1.1) < 1e-5, (source_height, copy_height)
+    assert all(abs(component - 1.0) < 1e-6 for component in copy.scale[:])
+    assert abs(max(b.head_local.z for b in rig.data.bones) -
+               min(b.head_local.z for b in rig.data.bones)) > 0
     assert copy.data.shape_keys.animation_data.action == body.data.shape_keys.animation_data.action
     assert copy.data.materials[0] == material
     assert copy.data.uv_layers[uv.name].uv[3].vector[:] == uv.uv[3].vector[:]
@@ -246,9 +257,10 @@ def main():
     semantic_reuse()
     original_settings = copy_module.deepcopy(read()["profile"]["settings"])
     resized = copy_module.deepcopy(original_settings)
-    resized["model"]["target_height_m"] = resized["model"]["height"]["measured_m"] * 1.1
+    resized["model"]["target_height_m"] = resized["model"]["height"]["measured_m"] * 1.2
     run(cmd("profile.update", patch={"settings": resized}))
-    assert addon.execute(wcmd("weights.preview"))["error"]["code"] == "fit_target_height"
+    resized_fit = run(cmd("rig.fit.preview"))
+    assert abs(resized_fit["height_scale_ratio"] - 1.2) < 1e-8
     run(cmd("profile.update", patch={"settings": original_settings}))
     semantic_reuse()
     changed_height = copy_module.deepcopy(original_settings)
@@ -263,7 +275,7 @@ def main():
     semantic_reuse()
 
     # Legacy records cannot prove the complete model-height contract. Refuse
-    # explicitly and preserve every resource; schema2 never falls back to v1.
+    # explicitly and preserve every resource; schema3 never falls back.
     for root_object, manifest_key, command_factory, incompatible in (
             (rig_root, rig_builder.MANIFEST, lambda: cmd("rig.fit.candidate",
                 expected_plan_fingerprint=run(cmd("rig.fit.preview"))["plan_fingerprint"]), "candidate_incompatible"),
@@ -313,7 +325,7 @@ def main():
     report["face_and_unrelated_revision_reuse_preserves_build_provenance"] = True
     report["stale_session_revision_and_request_rejected"] = True
     report["complete_height_target_and_source_guards"] = True
-    report["legacy_explicit_incompatible_schema2_no_fallback"] = True
+    report["legacy_explicit_incompatible_schema3_no_fallback"] = True
     (args.output / "result.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("RS_WEIGHTS_RESULT " + json.dumps(report))
 

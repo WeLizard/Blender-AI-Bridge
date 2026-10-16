@@ -12,7 +12,7 @@ MANIFEST = "rig_studio_candidate_manifest"
 GROUPS = ("objects", "collections", "armatures", "meshes", "curves",
           "materials", "actions", "texts", "node_groups")
 VERSION = "rigify_basic_human_v1"
-MANIFEST_SCHEMA = 2
+MANIFEST_SCHEMA = 3
 _BACKEND_HASHES = {
     "rig_ui_template.py": "47f17cfd45fe6cf2210fa06beb08161b9ffa754ea0fa6347731d5d9d9208deb7",
     "__init__.py": "293d7ef4568b7ea80b423c6f170cf5f71dd02f98acc4b7a41b4a4e99fb477a60",
@@ -156,10 +156,10 @@ def guard(profile, plan, expected):
     if not plan["ready_for_candidate"]:
         core.fail("fit_incomplete", "Complete the managed human joints and bindings first")
     model = profile["settings"]["model"]
-    target = model["target_height_m"]
-    if target is not None and not math.isclose(target, model["height"]["measured_m"],
-                                             rel_tol=1e-6, abs_tol=1e-8):
-        core.fail("fit_target_height", "Candidate v1 requires target height equal to source height")
+    expected_ratio = (model["target_height_m"] / model["height"]["measured_m"]
+                      if model["target_height_m"] is not None else 1.0)
+    if not math.isclose(plan.get("height_scale_ratio", 0), expected_ratio, rel_tol=1e-9):
+        core.fail("stale_plan", "Fit plan height transform does not match the profile")
 
 
 def bone_layout(points):
@@ -319,17 +319,17 @@ def _read_manifest(serialized, prefix="candidate"):
                   "full model/height/target dependencies; existing assets are preserved. "
                   "Explicit inspection or migration is required")
     if set(record) != {"schema_version", "plan", "dependency_fingerprint", "resources", "result"}:
-        core.fail(prefix + "_integrity", "Incomplete schema-2 candidate manifest")
+        core.fail(prefix + "_integrity", "Incomplete candidate manifest")
     for field in ("plan", "dependency_fingerprint"):
         digest = record[field]
         if (not isinstance(digest, str) or len(digest) != 64
                 or any(character not in "0123456789abcdef" for character in digest)):
-            core.fail(prefix + "_integrity", "Invalid schema-2 candidate fingerprint", field)
+            core.fail(prefix + "_integrity", "Invalid candidate fingerprint", field)
     result = record["result"]
     if (not isinstance(record["resources"], dict) or not isinstance(result, dict)
             or result.get("dependency_fingerprint") != record["dependency_fingerprint"]
             or result.get("plan_fingerprint") != record["plan"]):
-        core.fail(prefix + "_integrity", "Schema-2 candidate provenance is inconsistent")
+        core.fail(prefix + "_integrity", "Candidate provenance is inconsistent")
     return record
 
 
@@ -484,6 +484,8 @@ def build(context, profile, plan, anchor, commit):
                   "character_id": profile["id"], "source_revision": profile["revision"],
                   "plan_fingerprint": plan["plan_fingerprint"],
                   "dependency_fingerprint": plan["dependency_fingerprint"],
+                  "height_scale_ratio": plan["height_scale_ratio"],
+                  "height_pivot_world": plan["height_pivot_world"],
                   "source_fingerprint": plan["source_fingerprint"],
                   "collection": collection.name, "metarig": meta.name, "rig": rig.name,
                   "bones": len(rig.data.bones), "status": "unweighted_candidate",
