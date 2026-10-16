@@ -39,6 +39,37 @@ def profile_with_roles(count=15):
 
 
 class FitPlanTests(unittest.TestCase):
+    def test_dependency_ignores_unrelated_profile_fields_but_request_binds_revision(self):
+        profile = profile_with_roles()
+        original = fit_plan.preview(profile, IDENTITY)
+        changed = copy.deepcopy(profile)
+        changed["revision"] += 1
+        changed["name"] = "Renamed"
+        changed["export_target"] = "godot"
+        changed["settings"]["face"] = {"unrelated_mapping": True}
+        changed["settings"]["notes"] = "Unrelated to the rig"
+        fresh = fit_plan.preview(changed, IDENTITY)
+        self.assertEqual(original["dependency_fingerprint"], fresh["dependency_fingerprint"])
+        self.assertNotEqual(original["plan_fingerprint"], fresh["plan_fingerprint"])
+
+    def test_dependency_includes_complete_model_height_target_and_source_contract(self):
+        profile = profile_with_roles()
+        original = fit_plan.preview(profile, IDENTITY)
+        for field, value in (("measured_m", 2.01), ("minimum_m", -.01), ("maximum_m", 2.01)):
+            changed = copy.deepcopy(profile)
+            changed["settings"]["model"]["height"][field] = value
+            self.assertNotEqual(original["dependency_fingerprint"],
+                                fit_plan.preview(changed, IDENTITY)["dependency_fingerprint"])
+        for mutate in (
+            lambda p: p["settings"]["model"].__setitem__("target_height_m", 2),
+            lambda p: p["settings"]["model"]["source"]["objects"][0].__setitem__("matrix_hash", "e" * 64),
+            lambda p: p["settings"]["landmark_space"].__setitem__("source_fingerprint", "e" * 64),
+        ):
+            changed = copy.deepcopy(profile)
+            mutate(changed)
+            self.assertNotEqual(original["dependency_fingerprint"],
+                                fit_plan.preview(changed, IDENTITY)["dependency_fingerprint"])
+
     def test_incomplete_profile_reports_exact_missing_roles_without_mutation(self):
         profile = profile_with_roles(3)
         before = copy.deepcopy(profile)

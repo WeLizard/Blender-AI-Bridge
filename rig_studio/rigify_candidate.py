@@ -12,6 +12,7 @@ MANIFEST = "rig_studio_candidate_manifest"
 GROUPS = ("objects", "collections", "armatures", "meshes", "curves",
           "materials", "actions", "texts", "node_groups")
 VERSION = "rigify_basic_human_v1"
+MANIFEST_SCHEMA = 2
 _BACKEND_HASHES = {
     "rig_ui_template.py": "47f17cfd45fe6cf2210fa06beb08161b9ffa754ea0fa6347731d5d9d9208deb7",
     "__init__.py": "293d7ef4568b7ea80b423c6f170cf5f71dd02f98acc4b7a41b4a4e99fb477a60",
@@ -308,6 +309,30 @@ def _manifest(created):
             for kind, rows in created.items()}
 
 
+def _read_manifest(serialized, prefix="candidate"):
+    """Never infer semantic compatibility from the incomplete legacy request hash."""
+    record = core.loads(serialized, core.MAX_STORE_BYTES)
+    if not isinstance(record, dict):
+        core.fail(prefix + "_integrity", "Candidate manifest must be an object")
+    if type(record.get("schema_version")) is not int or record["schema_version"] != MANIFEST_SCHEMA:
+        core.fail(prefix + "_incompatible", "Legacy or unsupported candidate manifest cannot prove "
+                  "full model/height/target dependencies; existing assets are preserved. "
+                  "Explicit inspection or migration is required")
+    if set(record) != {"schema_version", "plan", "dependency_fingerprint", "resources", "result"}:
+        core.fail(prefix + "_integrity", "Incomplete schema-2 candidate manifest")
+    for field in ("plan", "dependency_fingerprint"):
+        digest = record[field]
+        if (not isinstance(digest, str) or len(digest) != 64
+                or any(character not in "0123456789abcdef" for character in digest)):
+            core.fail(prefix + "_integrity", "Invalid schema-2 candidate fingerprint", field)
+    result = record["result"]
+    if (not isinstance(record["resources"], dict) or not isinstance(result, dict)
+            or result.get("dependency_fingerprint") != record["dependency_fingerprint"]
+            or result.get("plan_fingerprint") != record["plan"]):
+        core.fail(prefix + "_integrity", "Schema-2 candidate provenance is inconsistent")
+    return record
+
+
 def _existing(context, plan):
     import bpy
     roots = [c for c in bpy.data.collections if c.get(MANIFEST) and
@@ -321,8 +346,9 @@ def _existing(context, plan):
     if len(roots) != 1:
         core.fail("candidate_integrity", "Multiple candidates require explicit inspection")
     root = roots[0]
-    record = core.loads(root[MANIFEST], core.MAX_STORE_BYTES)
-    if root not in set(context.scene.collection.children) or record["plan"] != plan["plan_fingerprint"]:
+    record = _read_manifest(root[MANIFEST])
+    if (root not in set(context.scene.collection.children)
+            or record["dependency_fingerprint"] != plan["dependency_fingerprint"]):
         core.fail("candidate_integrity", "Existing candidate belongs to another scene or plan")
     created = {kind: {item for item in getattr(bpy.data, kind) if item.get(OWNER) == root[OWNER]}
                for kind in GROUPS}
@@ -332,6 +358,8 @@ def _existing(context, plan):
         core.fail("candidate_integrity", "Candidate was edited or has missing resources")
     result = dict(record["result"])
     result["reused"] = True
+    result["current_plan_fingerprint"] = plan["plan_fingerprint"]
+    result["current_profile_revision"] = plan["profile_revision"]
     return result
 
 
@@ -455,6 +483,7 @@ def build(context, profile, plan, anchor, commit):
         result = {"candidate_id": candidate_id, "adapter": VERSION,
                   "character_id": profile["id"], "source_revision": profile["revision"],
                   "plan_fingerprint": plan["plan_fingerprint"],
+                  "dependency_fingerprint": plan["dependency_fingerprint"],
                   "source_fingerprint": plan["source_fingerprint"],
                   "collection": collection.name, "metarig": meta.name, "rig": rig.name,
                   "bones": len(rig.data.bones), "status": "unweighted_candidate",
@@ -462,7 +491,8 @@ def build(context, profile, plan, anchor, commit):
                   "ui_script_active": True,
                   "weights_verified": False, "anatomy_verified": False, "reused": False,
                   "estimates": plan["estimates"]}
-        collection[MANIFEST] = core.dumps({"plan": plan["plan_fingerprint"],
+        collection[MANIFEST] = core.dumps({"schema_version": MANIFEST_SCHEMA,
+            "plan": plan["plan_fingerprint"], "dependency_fingerprint": plan["dependency_fingerprint"],
             "resources": _manifest(created), "result": result}, core.MAX_STORE_BYTES)
         core._bounded(result)
         commit(result)

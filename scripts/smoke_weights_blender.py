@@ -1,5 +1,6 @@
 """Sequential RS4 body candidate transaction smoke on a disposable factory scene."""
 import argparse
+import copy as copy_module
 import importlib
 import importlib.util
 import json
@@ -197,6 +198,100 @@ def main():
     assert addon.execute(wcmd("weights.inspect", top_k=3))["error"]["code"] == "weights_integrity"
     assert run(wcmd("weights.inspect"))["weights_id"] == result["weights_id"]
     assert run(candidate())["reused"]
+
+    # Profile revision is a request guard; persistent reuse depends only on the
+    # inputs that actually generated the rig/skin, including complete height data.
+    rig_root = bpy.data.collections[rig_result["collection"]]
+    weight_root = bpy.data.collections[result["collection"]]
+    weight_manifest = weight_root[weights.MANIFEST]
+    old_fit = run(cmd("rig.fit.preview"))
+    old_weight = plan()
+    old_rig_command = cmd("rig.fit.candidate", expected_plan_fingerprint=old_fit["plan_fingerprint"])
+    old_weight_command = candidate()
+    facial_mapping = {"schema_version": 1, "vocabulary": "arkit52_v1", "channels": {
+        "jawOpen": [{"source_uuid": body["rig_studio_source_uuid"], "shape_key_name": "Artist Smile"}]}}
+    face_plan = run(cmd("face.mapping.preview", mapping=facial_mapping))
+    run(cmd("face.mapping.apply", mapping=facial_mapping,
+            expected_plan_fingerprint=face_plan["plan_fingerprint"]))
+    allocation_snapshot = weights._inventory()
+
+    def semantic_reuse():
+        fresh_fit = run(cmd("rig.fit.preview"))
+        fresh_weight = plan()
+        assert fresh_fit["dependency_fingerprint"] == old_fit["dependency_fingerprint"]
+        assert fresh_weight["dependency_fingerprint"] == old_weight["dependency_fingerprint"]
+        assert fresh_fit["plan_fingerprint"] != old_fit["plan_fingerprint"]
+        reused_rig = run(cmd("rig.fit.candidate", expected_plan_fingerprint=fresh_fit["plan_fingerprint"]))
+        reused_weight = run(candidate())
+        assert reused_rig["reused"] and reused_rig["candidate_id"] == rig_result["candidate_id"]
+        assert reused_weight["reused"] and reused_weight["weights_id"] == result["weights_id"]
+        assert reused_rig["source_revision"] == rig_result["source_revision"]
+        assert reused_weight["source_revision"] == result["source_revision"]
+        assert rig_root[rig_builder.MANIFEST] == rig_manifest
+        assert weight_root[weights.MANIFEST] == weight_manifest
+        assert weights._inventory() == allocation_snapshot
+
+    semantic_reuse()
+    for old_command in (old_rig_command, old_weight_command):
+        assert addon.execute(old_command)["error"]["code"] == "stale_session"
+        state = read()
+        guarded = dict(old_command, expected_scene_token=state["scene_token"])
+        assert addon.execute(guarded)["error"]["code"] == "stale_revision"
+        guarded["expected_revision"] = state["profile"]["revision"]
+        assert addon.execute(guarded)["error"]["code"] == "stale_plan"
+
+    settings = copy_module.deepcopy(read()["profile"]["settings"])
+    settings["unrelated_notes"] = "Face/export choices do not rebuild body candidates"
+    run(cmd("profile.update", patch={"name": "Renamed weights smoke", "export_target": "godot", "settings": settings}))
+    semantic_reuse()
+    original_settings = copy_module.deepcopy(read()["profile"]["settings"])
+    resized = copy_module.deepcopy(original_settings)
+    resized["model"]["target_height_m"] = resized["model"]["height"]["measured_m"] * 1.1
+    run(cmd("profile.update", patch={"settings": resized}))
+    assert addon.execute(wcmd("weights.preview"))["error"]["code"] == "fit_target_height"
+    run(cmd("profile.update", patch={"settings": original_settings}))
+    semantic_reuse()
+    changed_height = copy_module.deepcopy(original_settings)
+    changed_height["model"]["height"]["measured_m"] *= 1.01
+    run(cmd("profile.update", patch={"settings": changed_height}))
+    changed_fit = run(cmd("rig.fit.preview"))
+    assert changed_fit["dependency_fingerprint"] != old_fit["dependency_fingerprint"]
+    rejected = addon.execute(cmd("rig.fit.candidate", expected_plan_fingerprint=changed_fit["plan_fingerprint"]))
+    assert rejected["error"]["code"] == "candidate_integrity", rejected
+    assert addon.execute(wcmd("weights.preview"))["error"]["code"] == "candidate_integrity"
+    run(cmd("profile.update", patch={"settings": original_settings}))
+    semantic_reuse()
+
+    # Legacy records cannot prove the complete model-height contract. Refuse
+    # explicitly and preserve every resource; schema2 never falls back to v1.
+    for root_object, manifest_key, command_factory, incompatible in (
+            (rig_root, rig_builder.MANIFEST, lambda: cmd("rig.fit.candidate",
+                expected_plan_fingerprint=run(cmd("rig.fit.preview"))["plan_fingerprint"]), "candidate_incompatible"),
+            (weight_root, weights.MANIFEST, lambda: wcmd("weights.inspect"), "weights_incompatible")):
+        serialized = root_object[manifest_key]
+        record = json.loads(serialized)
+        del record["schema_version"]
+        root_object[manifest_key] = json.dumps(record)
+        response = addon.execute(command_factory())
+        assert response["error"]["code"] == incompatible, response
+        root_object[manifest_key] = serialized
+        record = json.loads(serialized)
+        del record["dependency_fingerprint"]
+        root_object[manifest_key] = json.dumps(record)
+        response = addon.execute(command_factory())
+        assert response["error"]["code"] == incompatible.replace("_incompatible", "_integrity"), response
+        root_object[manifest_key] = serialized
+    semantic_reuse()
+    stale_weight = candidate()
+    saved_uv = uv.uv[3].vector.copy()
+    uv.uv[3].vector.x += .03
+    assert addon.execute(stale_weight)["error"]["code"] == "stale_plan"
+    uv.uv[3].vector = saved_uv
+    saved_position = body.data.vertices[0].co.copy()
+    body.data.vertices[0].co.x += .03
+    assert addon.execute(wcmd("weights.preview"))["error"]["code"] == "stale_source"
+    body.data.vertices[0].co = saved_position
+    semantic_reuse()
     copy_name, body_name = copy.name, body.name
     artifact = args.output / "weights-roundtrip.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(artifact))
@@ -215,6 +310,10 @@ def main():
               "bind_and_commit_rollback": True, "roundtrip_reuse": True,
               "stale_and_tamper_rejected": True, "deformation_verified": False}
     report["independent_candidates_top_k_4_and_3"] = True
+    report["face_and_unrelated_revision_reuse_preserves_build_provenance"] = True
+    report["stale_session_revision_and_request_rejected"] = True
+    report["complete_height_target_and_source_guards"] = True
+    report["legacy_explicit_incompatible_schema2_no_fallback"] = True
     (args.output / "result.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("RS_WEIGHTS_RESULT " + json.dumps(report))
 

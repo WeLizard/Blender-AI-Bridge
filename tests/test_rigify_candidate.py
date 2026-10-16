@@ -14,6 +14,49 @@ class CandidateTests(unittest.TestCase):
         self.profile = profile_with_roles()
         self.plan = fit_plan.preview(self.profile, IDENTITY)
 
+    def test_schema2_reuses_semantics_across_revision_and_preserves_build_provenance(self):
+        class Root(dict):
+            __hash__ = object.__hash__
+        result = {"plan_fingerprint": self.plan["plan_fingerprint"],
+                  "dependency_fingerprint": self.plan["dependency_fingerprint"],
+                  "source_revision": self.profile["revision"], "candidate_id": "original"}
+        record = {"schema_version": 2, "plan": self.plan["plan_fingerprint"],
+                  "dependency_fingerprint": self.plan["dependency_fingerprint"], "resources": {}, "result": result}
+        root = Root({rigify_candidate.MANIFEST: core.dumps(record), rigify_candidate.OWNER: "original",
+                     "rig_studio_character_id": self.profile["id"]})
+        data = SimpleNamespace(**{kind: [root] if kind == "collections" else [] for kind in rigify_candidate.GROUPS})
+        context = SimpleNamespace(scene=SimpleNamespace(collection=SimpleNamespace(children=[root])))
+        fresh_profile = copy.deepcopy(self.profile)
+        fresh_profile["revision"] += 1
+        fresh_profile["settings"]["face"] = {"unrelated": True}
+        fresh = fit_plan.preview(fresh_profile, IDENTITY)
+        original_manifest = root[rigify_candidate.MANIFEST]
+        with patch.dict(sys.modules, {"bpy": SimpleNamespace(data=data)}), patch.object(
+                rigify_candidate, "_manifest", return_value={}):
+            reused = rigify_candidate._existing(context, fresh)
+            self.assertTrue(reused["reused"])
+            self.assertEqual(reused["source_revision"], 0)
+            self.assertEqual(reused["plan_fingerprint"], self.plan["plan_fingerprint"])
+            self.assertEqual(reused["current_plan_fingerprint"], fresh["plan_fingerprint"])
+            self.assertEqual(root[rigify_candidate.MANIFEST], original_manifest)
+            changed = {**fresh, "dependency_fingerprint": "f" * 64}
+            with self.assertRaises(core.StudioError) as error:
+                rigify_candidate._existing(context, changed)
+            self.assertEqual(error.exception.code, "candidate_integrity")
+            data.collections.append(Root(root))
+            with self.assertRaises(core.StudioError) as error:
+                rigify_candidate._existing(context, fresh)
+            self.assertEqual(error.exception.code, "candidate_integrity")
+
+    def test_legacy_manifest_is_explicitly_incompatible_and_schema2_never_falls_back(self):
+        legacy = {"plan": self.plan["plan_fingerprint"], "resources": {}, "result": {}}
+        with self.assertRaises(core.StudioError) as error:
+            rigify_candidate._read_manifest(core.dumps(legacy))
+        self.assertEqual(error.exception.code, "candidate_incompatible")
+        with self.assertRaises(core.StudioError) as error:
+            rigify_candidate._read_manifest(core.dumps({**legacy, "schema_version": 2}))
+        self.assertEqual(error.exception.code, "candidate_integrity")
+
     def test_strict_fingerprint_and_complete_plan(self):
         for expected in (None, "", "a" * 64, {}):
             with self.assertRaises(core.StudioError) as raised:

@@ -456,9 +456,10 @@ def execute(command, context=None):
             if expected_token is None:
                 core.fail("stale_session", "Read profile and pass expected_scene_token")
             anchor = landmarks.preflight(profile, context)
-            from . import fit_plan, weights_candidate
+            from . import fit_plan, rigify_candidate, weights_candidate
             matrix = [float(value) for row in anchor.matrix_world for value in row]
             fit = fit_plan.preview(profile, matrix)
+            rigify_candidate.guard(profile, fit, fit["plan_fingerprint"])
             plan = weights_candidate.preview(context, profile, fit, command["domains"], command["top_k"])
             if op == "weights.preview":
                 plan["scene_token"] = expected_token

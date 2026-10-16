@@ -18,6 +18,12 @@ def _digest(value):
                                     separators=(",", ":")).encode()).hexdigest()
 
 
+def _fingerprints(dependencies, profile_revision):
+    dependency = _digest({"dependency_schema": 1, "dependencies": dependencies})
+    request = _digest({"dependency_fingerprint": dependency, "profile_revision": profile_revision})
+    return dependency, request
+
+
 def validate_domains(sources, domains):
     if not isinstance(domains, list) or not domains or len(domains) > 256:
         core.fail("weights_domain", "Explicit whole-object body domains are required")
@@ -255,7 +261,7 @@ def preview(context, profile, fit, domains, top_k=4):
     source_hashes = {identity: _digest(_object_payload(obj)) for identity, obj in sources.items()}
     root = bpy.data.collections[existing["collection"]]
     evidence = {"version": VERSION, "character_id": profile["id"],
-                "source_revision": profile["revision"], "fit_plan": fit["plan_fingerprint"],
+                "fit_dependency_fingerprint": fit["dependency_fingerprint"],
                 "source_fingerprint": fit["source_fingerprint"], "source_hashes": source_hashes,
                 "rig_candidate_id": existing["candidate_id"],
                 "rig_manifest_hash": _digest(core.loads(root[rigify_candidate.MANIFEST], core.MAX_STORE_BYTES)),
@@ -263,8 +269,9 @@ def preview(context, profile, fit, domains, top_k=4):
                 "scene": context.scene.name, "view_layer": context.view_layer.name,
                 "host": {"version": list(bpy.app.version),
                          "build_hash": bpy.app.build_hash.decode("ascii", "replace")}}
-    fingerprint = _digest(evidence)
-    return {**evidence, "plan_fingerprint": fingerprint,
+    dependency, fingerprint = _fingerprints(evidence, profile["revision"])
+    return {**evidence, "source_revision": profile["revision"], "plan_fingerprint": fingerprint,
+            "dependency_fingerprint": dependency,
             "rig": rig.name, "ready_for_candidate": True,
             "candidate_policy": "separate_per_plan_verified_reuse",
             "skin_bound": False, "weights_verified": False, "deformation_verified": False,
@@ -311,14 +318,15 @@ def inspect(context, profile, plan):
                             and item.get(OWNER) and item[OWNER] not in owners
                             for kind in GROUPS for item in getattr(bpy.data, kind)):
         core.fail("weights_integrity", "Incomplete weight-candidate ownership")
-    records = [(root, core.loads(root[MANIFEST], core.MAX_STORE_BYTES)) for root in all_roots]
-    roots = [(root, record) for root, record in records if record.get("plan") == plan["plan_fingerprint"]]
+    records = [(root, rigify_candidate._read_manifest(root[MANIFEST], "weights")) for root in all_roots]
+    roots = [(root, record) for root, record in records
+             if record["dependency_fingerprint"] == plan["dependency_fingerprint"]]
     if not roots:
         return {"exists": False, "deformation_verified": False}
     if len(roots) != 1:
         core.fail("weights_integrity", "Multiple weight candidates require explicit inspection")
     root, record = roots[0]
-    if root not in set(context.scene.collection.children) or record["plan"] != plan["plan_fingerprint"]:
+    if root not in set(context.scene.collection.children):
         core.fail("weights_integrity", "Weight candidate belongs to another scene or input plan")
     created = _owned(root[OWNER])
     if any(len({item.get(RESOURCE) for item in rows}) != len(rows) for rows in created.values()):
@@ -330,7 +338,9 @@ def inspect(context, profile, plan):
     if any(obj.type == "MESH" and obj.data in created["meshes"] and obj not in owned_objects
            for obj in bpy.data.objects):
         core.fail("weights_integrity", "Weight candidate mesh is shared with an unowned object")
-    return {**record["result"], "exists": True, "reused": True}
+    return {**record["result"], "exists": True, "reused": True,
+            "current_plan_fingerprint": plan["plan_fingerprint"],
+            "current_profile_revision": plan["source_revision"]}
 
 
 def _rows(obj, bone_names):
@@ -427,12 +437,14 @@ def build(context, profile, plan, expected, commit):
         result = {"weights_id": owner, "character_id": profile["id"],
                   "source_revision": profile["revision"], "version": VERSION,
                   "plan_fingerprint": plan["plan_fingerprint"],
+                  "dependency_fingerprint": plan["dependency_fingerprint"],
                   "rig_candidate_id": plan["rig_candidate_id"], "collection": collection.name,
                   "sources": mapping, "qa": reports, "top_k": plan["top_k"],
                   "status": "numeric_weights_candidate", "skin_bound": True,
                   "weights_verified": True, "deformation_verified": False,
                   "anatomy_verified": False, "reused": False}
-        collection[MANIFEST] = core.dumps({"plan": plan["plan_fingerprint"],
+        collection[MANIFEST] = core.dumps({"schema_version": rigify_candidate.MANIFEST_SCHEMA,
+            "plan": plan["plan_fingerprint"], "dependency_fingerprint": plan["dependency_fingerprint"],
             "resources": _manifest(created), "result": result}, core.MAX_STORE_BYTES)
         core._bounded(result)
         commit(result)

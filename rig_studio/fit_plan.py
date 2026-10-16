@@ -17,6 +17,11 @@ REQUIRED_ROLES = ("pelvis", "neck", "head") + tuple(
     for joint in ("shoulder", "elbow", "wrist", "hip", "knee", "ankle"))
 
 
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                    ensure_ascii=False, allow_nan=False).encode("utf-8")).hexdigest()
+
+
 def _add(a, b):
     return [a[i] + b[i] for i in range(3)]
 
@@ -92,17 +97,17 @@ def preview(profile, anchor_matrix):
             point = roles.get(role)
             if point and row["landmark_refs"].get(slot) != point[0]:
                 missing_bindings.append({"module_id": module_id, "slot": slot, "role": role})
-    evidence = {"adapter": VERSION, "profile_id": profile["id"],
-                "revision": profile["revision"], "frame": profile["frame"],
-                "source": profile["settings"]["model"]["source"]["fingerprint"],
+    evidence = {"dependency_schema": 1, "adapter": VERSION, "profile_id": profile["id"],
+                "frame": profile["frame"], "model": profile["settings"]["model"],
                 "modules": profile["modules"], "landmarks": profile["landmarks"],
                 "landmark_space": profile["settings"].get("landmark_space"),
                 "anchor_matrix": anchor_matrix}
-    digest = hashlib.sha256(json.dumps(evidence, sort_keys=True, separators=(",", ":"),
-                                      ensure_ascii=False).encode("utf-8")).hexdigest()
+    dependency = _digest(evidence)
+    digest = _digest({"dependency_fingerprint": dependency, "profile_revision": profile["revision"]})
     base = {"adapter": VERSION, "character_id": profile["id"],
             "profile_revision": profile["revision"], "plan_fingerprint": digest,
-            "source_fingerprint": evidence["source"], "ready_for_candidate": False,
+            "dependency_fingerprint": dependency,
+            "source_fingerprint": profile["settings"]["model"]["source"]["fingerprint"], "ready_for_candidate": False,
             "missing_roles": missing_roles, "missing_bindings": missing_bindings,
             "omitted_modules": ["Look"], "anatomy_verified": False,
             "weights_verified": False, "candidate_generated": False}
