@@ -72,8 +72,23 @@
   `rig.fit.preview` строит только проверяемый план человеческого кандидата:
   показывает недостающие суставы и связи, отдельно отмечает оценки ключиц,
   стоп, кистей и головы; пользовательские точки ключиц и стоп сохраняет.
-  Rigify-генерация,
-  IK/FK-контроллеры, веса и визуальная приёмка не выполнены.
+  В 0.2.4 `rig.fit.candidate` создаёт отдельного unweighted Rigify-кандидата
+  на актуальном Human fit preview (metarig, 222-bone rig, widgets, штатный UI,
+  owned manifest); исходные meshes/materials/UV/shape keys/weights/Actions сохранены.
+  Ответ фиксирует `skin_bound=false`, `weights_verified=false`,
+  `anatomy_verified=false`. Команда требует character_id, expected_revision,
+  expected_scene_token, expected_plan_fingerprint. Принимается только проверенный
+  bundled Rigify backend Blender/Mixar 5.2 с совпадающими backend-хешами;
+  target_height_m должен быть null или совпадать с измеренным ростом
+  (rel_tol=1e-6, abs_tol=1e-8). Проверены rollback generation/commit, integrity
+  reuse после save/reopen и Blender 5.2.2/Mixar 4.2.3 host smoke. Python 3.11:
+  165/165. GUI-кнопка подключена через общий adapter, интерактивные события не
+  проверялись. Это не подтверждает skin bind, деформацию, экспорт или RS3/RS4
+  целиком; pilot acceptance, GUI/Ctrl+Z остаются.
+  ZIP `.studio-cache/candidate-package-review/rig_studio-0.2.4.zip`, SHA256
+  `BB703315EAC27E93ECCA73F3D2EE49D6C0E70CC9CD1B69417195C6945C8AB9AC`; артефакты
+  host-проверки находятся в `.studio-cache/candidate-blender-final/`,
+  `.studio-cache/candidate-mixar-final/` и `candidate-roundtrip-*.blend`.
 - [ ] **RS4 — Веса.** Разделение тела/одежды/лица/жёстких деталей, исправления,
   топологическая совместимость, сохранность исходников, деформационные позы.
 - [ ] **RS5 — Лицо.** Существующие morphs без Faceit, optional Faceit adapter,

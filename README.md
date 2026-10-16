@@ -1,4 +1,4 @@
-# Rig Studio 0.2.3 — модель, виды и ручные точки (в разработке)
+# Rig Studio 0.2.4 — кандидат Rigify по модели (в разработке)
 
 Самостоятельный репозиторий: [WeLizard/Rig-Studio](https://github.com/WeLizard/Rig-Studio).
 [Полная спецификация](docs/SPECIFICATION.md) · [Этапы разработки](TASKS.md) ·
@@ -7,7 +7,8 @@
 Локальный Blender extension. Профиль хранит явный состав модели, измеренный рост,
 отдельный целевой рост и отпечаток исходной геометрии. Кнопка открывает собственное
 рабочее пространство с четырьмя видами одной сцены и ручные точки суставов с общей
-GUI/API-реализацией. Автоматическое нахождение суставов, сборка рига по модели,
+GUI/API-реализацией. `rig.fit.candidate` создаёт отдельного unweighted Rigify-кандидата
+по актуальному Human fit preview. Автоматическое нахождение суставов,
 skin bind и веса, лицо и экспорт пока не реализованы. `module.bind`/`module.unbind`
 связывают управляемые точки суставов со слотами модулей; это привязка данных
 профиля, а не skin bind меша. Диагностика
@@ -19,7 +20,7 @@ Rigify по-прежнему создаёт только штатный тест
 python scripts/build_extension.py
 ```
 
-ZIP после сборки: `.studio-cache/rig_studio-0.2.3.zip`. В Blender:
+ZIP после сборки: `.studio-cache/rig_studio-0.2.4.zip`. В Blender:
 Preferences → Get Extensions → Install from Disk. ZIP содержит manifest и собственный
 пакет; репозиторий, сеть и внешние Python-библиотеки не нужны. Требуется Blender 4.2+;
 целевые host gates проекта — Blender 5.2.2 и Mixar 4.2.3, каждый отдельно.
@@ -86,6 +87,32 @@ JSON, завершение сеанса очищает ресурсы. Это п
 Прямой выбор щелчком по маркеру и native Ctrl+Z не проверены. Копия тестовой сцены сохранена как
 `.studio-cache/landmark-acceptance/neiri-landmarks.blend`; авторский исходник сцены
 не изменён. Эта историческая GUI-проверка не охватывала Mixar.
+
+### Кандидат Rigify 0.2.4 (16.10.2026)
+
+Проверен ZIP `.studio-cache/candidate-package-review/rig_studio-0.2.4.zip`,
+SHA256 указан в TASKS.md и спецификации после финальной сборки.
+Установленный ZIP, RS1 smoke и candidate smoke завершились с exit 0 отдельно
+в Blender 5.2.2 и Mixar 4.2.3. Кандидат создаёт отдельные метариг, 222-bone rig,
+widgets, штатный Rigify UI и owned manifest на основе актуального Human fit preview.
+Исходные meshes, materials, UV, shape keys, weights и Actions не меняются.
+В ответе указаны `unweighted`, `skin_bound=false`, `weights_verified=false`
+и `anatomy_verified=false`. Проверены rotated/nonuniform anchor, scale единиц сцены
+0.01, rollback generation/commit, сохранение, reopen и reuse. Повторное использование
+сначала проверяет целостность кандидата.
+
+Команда требует `character_id`, `expected_revision`, `expected_scene_token` и
+`expected_plan_fingerprint`. Поддерживается проверенный bundled Rigify backend
+Blender/Mixar 5.2 только при совпадении ожидаемых хешей backend-файлов. Ненулевой
+`target_height_m` допустим только если равен измеренному росту (rel_tol 1e-6,
+abs_tol 1e-8); неподдерживаемый backend и несовпадающий целевой рост отклоняются
+до записи. GUI-кнопка вызывает тот же adapter, но интерактивные события не проверены.
+Python 3.11: 165/165 unit tests. Артефакты находятся в
+`.studio-cache/candidate-blender-final/`, `.studio-cache/candidate-mixar-final/`
+и `.studio-cache/candidate-roundtrip-*.blend`.
+
+Это не подтверждает skin bind, деформацию, экспорт или завершение RS3/RS4;
+GUI/Ctrl+Z и pilot acceptance остаются непроверенными.
 
 ### Host-проверка установленного 0.2.3 (16.10.2026)
 
@@ -186,7 +213,8 @@ Commands:
 | `module.unbind` | Same identity and concurrency fields plus `slot`; clears that slot link and preserves the point |
 | `module.auto_bind.preview` | `character_id`, `expected_revision`, `expected_scene_token`; reports unambiguous role-based slot matches and skips without writing |
 | `module.auto_bind.apply` | `character_id`, `expected_revision`, `expected_scene_token`; applies eligible role-based links without replacing manual links |
-| `rig.fit.preview` | `character_id`, `expected_revision`, `expected_scene_token`; returns a revision/source-bound Human candidate fit plan; does not generate a rig or weights |
+| `rig.fit.preview` | `character_id`, `expected_revision`, `expected_scene_token`; returns a revision/source-bound Human candidate fit plan |
+| `rig.fit.candidate` | `character_id`, `expected_revision`, `expected_scene_token`, `expected_plan_fingerprint`; creates or integrity-checks/reuses a separate unweighted Rigify candidate; source meshes and weights are not bound or modified |
 | `workspace.open` | Explicit, idempotent owned four-view Workspace in the same scene |
 | `window.inspect` | Read-only runtime Blender window IDs and, on Windows, top-level GHOST HWNDs owned by this process; reports PID, visibility, minimized and foreground state |
 | `window.restore` | Legacy recovery only; Windows-only explicit restore/focus of a verified HWND from `window.inspect`. It is not part of the live viewport observe-act loop |

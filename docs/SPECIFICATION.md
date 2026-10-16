@@ -1,6 +1,6 @@
 # Rig Studio — спецификация (владелец 13.10.2026)
 
-**Статус: в разработке; RS1/RS2 частично реализованы.** Ниже сохранена утверждённая спецификация полного инструмента. Реализованные возможности и адресные проверки описаны отдельно; остальные этапы не считаются выполненными по наличию плана или численных проверок. Приёмка live viewport API 0.2.2 остаётся историческим результатом. Текущая версия 0.2.3 добавляет ручные суставные точки и backend smoke; это не завершает RS2.
+**Статус: в разработке; RS1/RS2 частично реализованы.** Ниже сохранена утверждённая спецификация полного инструмента. Реализованные возможности и адресные проверки описаны отдельно; остальные этапы не считаются выполненными по наличию плана или численных проверок. Приёмка live viewport API 0.2.2 остаётся историческим результатом. Текущая версия 0.2.4 добавляет ограниченную генерацию отдельного unweighted Rigify-кандидата по Human fit preview; это не завершает RS2, RS3 или RS4.
 
 **Принятая база 0.2.1:** профили/API, JSON, ревизии и откат, диагностическая
 генерация Rigify, регистрация моделей, измерение/целевой рост, source fingerprints
@@ -52,6 +52,29 @@ Blender. Прямой выбор щелчком по маркеру и native Ct
 но не полный ввод событий. Её черновые плечевые точки не получили анатомического
 одобрения. Артефакты находятся в `.studio-cache/landmark-acceptance/`; Mixar GUI
 не проверен.
+
+
+**0.2.4 — отдельный Rigify candidate (16.10.2026):** команда `rig.fit.candidate`
+принимает только актуальный ready Human fit preview с fingerprint и все четыре
+guard-поля: `character_id`, `expected_revision`, `expected_scene_token`,
+`expected_plan_fingerprint`. Она создаёт отдельные metarig, 222-bone rig, widgets,
+штатный Rigify UI и owned manifest; исходные meshes, materials, UV, shape keys,
+weights и Actions сохраняются. Результат остаётся unweighted: `skin_bound=false`,
+`weights_verified=false`, `anatomy_verified=false`. Reuse разрешён после integrity
+проверки; проверены save/reopen и rollback generation/commit.
+
+Проверенный ZIP `.studio-cache/candidate-package-review/rig_studio-0.2.4.zip`
+(SHA256 `BB703315EAC27E93ECCA73F3D2EE49D6C0E70CC9CD1B69417195C6945C8AB9AC`),
+установка, RS1 smoke и candidate smoke завершились с exit 0 отдельно в Blender
+5.2.2 и Mixar 4.2.3. Backend ограничен bundled Rigify из `addons_core/rigify`
+с совпадающими ожидаемыми SHA256 пяти файлов rollback contract. `target_height_m`
+должен быть null либо совпадать с измеренным ростом по `math.isclose`
+(`rel_tol=1e-6`, `abs_tol=1e-8`); иначе отказ до записи. Python 3.11: 165/165.
+GUI кнопка использует общий adapter, однако интерактивные события не проверены.
+Это не подтверждает skin bind, деформацию, экспорт или готовность RS3/RS4 целиком;
+GUI/Ctrl+Z и pilot acceptance остаются.
+Артефакты: `.studio-cache/candidate-blender-final/`,
+`.studio-cache/candidate-mixar-final/`, `.studio-cache/candidate-roundtrip-*.blend`.
 
 ### Назначение и границы
 
