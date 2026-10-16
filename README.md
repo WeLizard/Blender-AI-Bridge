@@ -85,7 +85,23 @@ JSON, завершение сеанса очищает ресурсы. Это п
 а не полный ввод мышью через Blender. Этот результат не подтверждает текущий guided UI.
 Прямой выбор щелчком по маркеру и native Ctrl+Z не проверены. Копия тестовой сцены сохранена как
 `.studio-cache/landmark-acceptance/neiri-landmarks.blend`; авторский исходник сцены
-не изменён. Mixar не проверен.
+не изменён. Эта историческая GUI-проверка не охватывала Mixar.
+
+### Host-проверка установленного 0.2.3 (16.10.2026)
+
+Проверен ZIP `.studio-cache/package-review/rig_studio-0.2.3.zip` с SHA256
+`C7977100804C772797D1DAD6E4372D0521B2488C925823EA960636C667663874`.
+Изолированная установка и `scripts/smoke_blender.py` завершились с exit 0
+в Blender 5.2.2 и Mixar 4.2.3. Адресные
+`scripts/smoke_landmarks_blender.py`, `scripts/smoke_module_bind_blender.py`
+и `scripts/smoke_fit_preview_blender.py` также завершились с exit 0 в обоих
+хостах. Fit-preview smoke в обоих хостах показал 15 ролей и 22 привязанных
+слота; исходная модель не изменена. Артефакты Blender: `.studio-cache/host-test-20261016/`, Mixar:
+`.studio-cache/mixar-test-20261016/`.
+
+Это подтверждает фоновые проверки установки и API для данного ZIP в обоих
+хостах. Guided UI, прямой выбор щелчком по маркеру, native Ctrl+Z и Mixar GUI
+этими прогонами не проверялись; ограничения Mixar GUI остаются.
 
 Панель **Дополнительно** (закрыта по умолчанию) содержит схему, ревизию, ID,
 импорт/экспорт JSON, смену цели, переименование, откат и диагностику Rigify.
