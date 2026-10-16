@@ -147,6 +147,84 @@ def suggest(vertices_world, triangles, method, query):
     return {"status": "suggested", "world_position": world, "diagnostics": diagnostics}
 
 
+def ring_guide(vertices_world, polygons):
+    """Inspect a selected face patch as a possible annular guide.
+
+    Requires one connected patch with exactly two simple boundary cycles.
+    Returns their centroid axis and the geometric midpoint. This is a preview,
+    not an anatomical joint estimate.
+    """
+    vertices = [_xyz(v, "Vertex") for v in vertices_world]
+    if not polygons:
+        return _unsupported("empty_patch", {})
+    edge_faces, face_neighbors = {}, [[] for _ in polygons]
+    seen_faces = set()
+    for fi, polygon in enumerate(polygons):
+        if len(polygon) < 3 or any(type(v) is not int or v < 0 or v >= len(vertices) for v in polygon):
+            raise ValueError("Invalid polygon in ring guide")
+        if len(set(polygon)) != len(polygon):
+            return _unsupported("degenerate_face", {"face_index": fi})
+        face_key = tuple(sorted(polygon))
+        if face_key in seen_faces:
+            return _unsupported("duplicate_faces", {"face_index": fi})
+        seen_faces.add(face_key)
+        area_vector = tuple(math.fsum(_cross(vertices[polygon[i]], vertices[polygon[(i + 1) % len(polygon)]])[a]
+                                      for i in range(len(polygon))) for a in range(3))
+        extent = max(max(v[a] for v in vertices) - min(v[a] for v in vertices) for a in range(3))
+        if _length(area_vector) <= max(extent, 1.0) ** 2 * _EPS:
+            return _unsupported("degenerate_face", {"face_index": fi})
+        for a, b in zip(polygon, polygon[1:] + polygon[:1]):
+            edge_faces.setdefault(tuple(sorted((a, b))), []).append(fi)
+    for edge, faces in edge_faces.items():
+        if len(faces) > 2:
+            return _unsupported("nonmanifold_patch", {"edge": list(edge)})
+        if len(faces) == 2:
+            face_neighbors[faces[0]].append(faces[1]); face_neighbors[faces[1]].append(faces[0])
+    seen, components = set(), 0
+    for root in range(len(polygons)):
+        if root in seen: continue
+        components += 1
+        stack = [root]
+        while stack:
+            i = stack.pop()
+            if i in seen: continue
+            seen.add(i); stack.extend(face_neighbors[i])
+    if components != 1:
+        return _unsupported("disconnected_patch", {"component_count": components})
+    boundary = [edge for edge, faces in edge_faces.items() if len(faces) == 1]
+    adjacency = {}
+    for a, b in boundary:
+        adjacency.setdefault(a, []).append(b); adjacency.setdefault(b, []).append(a)
+    if not adjacency or any(len(ns) != 2 for ns in adjacency.values()):
+        return _unsupported("open_or_branching_boundary", {"boundary_edges": len(boundary)})
+    cycles, remaining = [], set(adjacency)
+    while remaining:
+        start = min(remaining); loop, previous, current = [], None, start
+        while current not in loop:
+            loop.append(current); remaining.discard(current)
+            options = adjacency[current]
+            nxt = options[0] if options[0] != previous else options[1]
+            previous, current = current, nxt
+        if current != start or len(loop) < 3:
+            return _unsupported("invalid_boundary_cycle", {})
+        cycles.append(loop)
+    if len(cycles) != 2:
+        return _unsupported("expected_two_boundary_cycles", {"boundary_cycle_count": len(cycles)})
+    cycles.sort(key=lambda loop: tuple(sorted(loop)))
+    centers = [tuple(math.fsum(vertices[i][a] for i in loop) / len(loop) for a in range(3)) for loop in cycles]
+    centers.sort()
+    axis = _sub(centers[1], centers[0]); size = _length(axis)
+    extent = max(max(v[a] for v in vertices) - min(v[a] for v in vertices) for a in range(3))
+    if size <= max(extent, 1.0) * 1e-9:
+        return _unsupported("ambiguous_ring_axis", {})
+    direction = _mul(axis, 1 / size)
+    return {"status": "suggested", "label": "geometric_candidate_not_anatomical_center",
+            "axis_origin": list(_mul(_add(centers[0], centers[1]), .5)),
+            "axis_direction": list(direction), "boundary_centers": [list(c) for c in centers],
+            "diagnostics": {"boundary_cycle_count": 2, "patch_connected": True,
+                            "confidence": "geometric_only", "anatomical_validity": "unverified"}}
+
+
 def _closed_components(faces):
     edges = {}
     parents = list(range(len(faces)))

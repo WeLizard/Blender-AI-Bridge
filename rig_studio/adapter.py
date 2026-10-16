@@ -364,7 +364,7 @@ def execute(command, context=None):
                     hashlib.sha256(original.encode("utf-8")).hexdigest(), token)
                 raise
             return response
-        if op in {"landmark.propose", "landmark.suggest_geometry", "landmark.accept_geometry"}:
+        if op in {"landmark.propose", "landmark.suggest_geometry", "landmark.accept_geometry", "region.preview_ring", "region.accept_ring"}:
             if op != "landmark.propose":
                 from . import geometry_suggestion_host
                 geometry_suggestion_host.validate_command(command)
@@ -380,6 +380,13 @@ def execute(command, context=None):
                 result = geometry_suggestion_host.suggest(profile, command, context)
                 core._bounded(result)
                 return core.success(result)
+            if op == "region.preview_ring":
+                result = geometry_suggestion_host.preview_ring(profile, command, context)
+                core._bounded(result)
+                return core.success(result)
+            if op == "region.accept_ring":
+                mutation = geometry_suggestion_host.accept_ring(profile, command, context)
+                return execute(mutation, context)
             return core.success(landmarks.propose(profile, command))
         extension = extensions.command(op)
         if extension is not None:

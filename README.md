@@ -1,4 +1,4 @@
-# Rig Studio 0.2.6 — подсказки суставов по сечению и толщине (в разработке)
+# Rig Studio 0.2.7 — направляющие кольцевых полос (в разработке)
 
 Самостоятельный репозиторий: [WeLizard/Rig-Studio](https://github.com/WeLizard/Rig-Studio).
 [Полная спецификация](docs/SPECIFICATION.md) · [Этапы разработки](TASKS.md) ·
@@ -22,7 +22,7 @@ Rigify по-прежнему создаёт только штатный тест
 python scripts/build_extension.py
 ```
 
-ZIP после сборки: `.studio-cache/rig_studio-0.2.6.zip`. В Blender:
+ZIP после сборки: `.studio-cache/rig_studio-0.2.7.zip`. В Blender:
 Preferences → Get Extensions → Install from Disk. ZIP содержит manifest и собственный
 пакет; репозиторий, сеть и внешние Python-библиотеки не нужны. Требуется Blender 4.2+;
 целевые host gates проекта — Blender 5.2.2 и Mixar 4.2.3, каждый отдельно.
@@ -79,6 +79,14 @@ Object Mode, поставь 3D-курсор на уровень сустава, 
 создаёт постоянной привязки к полигонам при последующем изменении модели.
 Нативный synthetic smoke команды прошёл отдельно в Blender 5.2.2 и Mixar
 4.2.3; интерактивный диалог в GUI пока не проверен.
+
+В 0.2.7 можно выделить кольцевую полосу граней зарегистрированного тела,
+вернуться в Object Mode и нажать **Проверить выделенную полосу как луп**.
+Диалог показывает ось между двумя границами полосы. Сохранение создаёт
+отдельную направляющую в профиле; сустав и веса оно не меняет.
+Неоднозначная топология отклоняется, анатомическая точность остаётся
+непроверенной. Нативный synthetic smoke команды прошёл в Blender 5.2.2 и
+Mixar 4.2.3; интерактивный диалог ещё не проверен в GUI.
 
 API хранит позицию в локальных координатах явного anchor-объекта; команда API
 `position` всегда задана в мировых координатах Blender и переводится в локальные
@@ -257,6 +265,8 @@ Commands:
 | `landmark.remove` | `character_id`, `expected_revision`, `expected_scene_token`, `landmark_id`; locked points reject removal |
 | `landmark.suggest_geometry` | `character_id`, `expected_revision`, `expected_scene_token`, `expected_source_fingerprint`, `role`, `selection: {object_uuid, polygon_indices}`, `method: section_centroid/ray_midpoint`, `query` (plane origin/normal or segment endpoints in world XYZ); read-only result includes `status`, diagnostics, and an explicit `accept_command` only for a valid suggestion |
 | `landmark.accept_geometry` | `accept_command` from the suggestion, optionally with a display `name`; rechecks the same source, visible base geometry and measured point before writing one guarded landmark |
+| `region.preview_ring` | `character_id`, `expected_revision`, `expected_scene_token`, `expected_source_fingerprint`, `selection: {object_uuid, polygon_indices}`; previews one selected annular body face patch as a geometric guide, without saving or verifying anatomy |
+| `region.accept_ring` | `accept_command` from a supported ring preview; recomputes current source evidence and saves a versioned `ring_guide` region through the guarded profile path |
 | `module.inspect` | `character_id`; validates and reports typed modules, ports, landmark slots and graph issues |
 | `module.template.preview` | `character_id`, `expected_revision`, `expected_scene_token`, `template_id`; previews a supported template without writing |
 | `module.template.apply` | Same inputs; atomically replaces the module graph with the selected template after validation |
@@ -428,7 +438,12 @@ silently converted or reinterpreted. Optional frame follows the same frame schem
 Known reference fields: `parent_id`, `depends_on` refer within the same domain;
 `module_ids`, `landmark_ids`, `region_ids` refer to those typed maps;
 `mirror_id` must be a reciprocal pair in the same map. Parent/dependency cycles fail.
-Regions currently store definitions only: they do not evaluate geometry or create masks.
+Regions store definitions. `ring_guide` version 1 records preserve one selected
+annular body face patch, source fingerprint and derived geometric axis after
+explicit acceptance. This is a guide, not an anatomically verified joint,
+evaluated body mask or weight constraint. Other regions remain definitions only.
+The ring check validates patch topology but does not yet detect every geometric
+self-intersection; guides still require visual review.
 RS3 validates module-specific typed ports, port capacity, graph cycles and module configuration.
 
 `export_target`: unity/unreal/godot/threejs/custom. `settings.bone_names` is an optional

@@ -654,6 +654,36 @@ class LandmarkUITests(unittest.TestCase):
         self.ui.adapter.execute.assert_called_once()
         self.assertIsNone(self.ui._GEOMETRY_DRAFT)
 
+    def test_ring_guide_forwards_only_selected_faces_and_accepts_guarded_command(self):
+        self.context.mode = "OBJECT"
+        self.context.scene.rig_studio_active_id = "character"
+        obj = Fake(type="MESH", data=Fake(polygons=[Fake(index=2, select=True),
+                                                        Fake(index=8, select=False),
+                                                        Fake(index=11, select=True)]))
+        obj.get = lambda key: "source-id"
+        self.context.active_object = obj
+        self.context.window_manager.invoke_props_dialog = Mock(return_value={"RUNNING_MODAL"})
+        result = result_fixture()
+        result["profile"]["settings"]["model"]["source"]["fingerprint"] = "f" * 64
+        accepted = {"command": "region.accept_ring", "character_id": "character",
+                    "expected_revision": 7, "expected_scene_token": "token",
+                    "expected_source_fingerprint": "f" * 64,
+                    "selection": {"object_uuid": "source-id", "polygon_indices": [2, 11]},
+                    "expected_preview": {"boundary_centers": [[0, 0, 0], [0, 1, 0]]}}
+        self.ui.adapter.execute.side_effect = [
+            {"ok": True, "result": {"status": "suggested", "summary": "Две границы",
+                                     "accept_command": accepted}},
+            {"ok": True, "result": {}}]
+        operator = self.ui.RIGSTUDIO_OT_region_ring()
+        with patch.object(self.ui, "_read", return_value=(result, [])):
+            self.assertEqual(operator.invoke(self.context, Fake()), {"RUNNING_MODAL"})
+        preview = self.ui.adapter.execute.call_args_list[0].args[0]
+        self.assertEqual(preview["command"], "region.preview_ring")
+        self.assertEqual(preview["selection"], {"object_uuid": "source-id", "polygon_indices": [2, 11]})
+        self.assertEqual(preview["expected_revision"], 7)
+        self.assertEqual(operator.execute(self.context), {"FINISHED"})
+        self.assertEqual(self.ui.adapter.execute.call_args_list[1].args[0], accepted)
+
     def test_locked_role_selects_visible_pin_without_starting_placement(self):
         point = {"id": "existing", "role": "shoulder.L", "name": "Old name",
                  "world_position": [4, 5, 6], "locked": True}

@@ -19,6 +19,7 @@ COMMANDS = (
     "window.inspect", "window.restore", "view.inspect", "view.capture",
     "view.navigate", "view.observe", "view.locate",
     "landmark.inspect", "landmark.propose", "landmark.suggest_geometry", "landmark.accept_geometry",
+    "region.preview_ring", "region.accept_ring",
     "landmark.add", "landmark.move", "landmark.lock", "landmark.remove",
     "module.inspect", "module.template.preview", "module.template.apply", "module.bind", "module.unbind",
     "module.auto_bind.preview", "module.auto_bind.apply",

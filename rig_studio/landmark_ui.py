@@ -679,6 +679,81 @@ class RIGSTUDIO_OT_landmark_geometry(bpy.types.Operator):
         self._clear(context)
 
 
+class RIGSTUDIO_OT_region_ring(bpy.types.Operator):
+    """Preview and explicitly accept a geometry-only annular face guide."""
+    bl_idname = "rig_studio.region_ring"
+    bl_label = "Предложить луп-направляющую"
+    bl_description = "Проверить выделенную полосу граней как геометрическую направляющую"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def invoke(self, context, event):
+        try:
+            if context.mode != "OBJECT":
+                raise ValueError("Выдели полосу граней в Edit Mode, затем вернись в Object Mode")
+            obj = context.active_object
+            if obj is None or obj.type != "MESH":
+                raise ValueError("Выбери зарегистрированный mesh тела")
+            from .model import UUID_TAG
+            object_uuid = obj.get(UUID_TAG)
+            if not isinstance(object_uuid, str) or not object_uuid:
+                raise ValueError("Активный mesh не зарегистрирован")
+            polygon_indices = [polygon.index for polygon in obj.data.polygons if polygon.select]
+            if not polygon_indices:
+                raise ValueError("Выдели полосу граней для лупа")
+            result, _points = _read(context)
+            profile = result["profile"]
+            request = dict(_base(result), command="region.preview_ring",
+                           expected_source_fingerprint=profile["settings"]["model"]["source"]["fingerprint"],
+                           selection={"object_uuid": object_uuid, "polygon_indices": polygon_indices})
+            response = adapter.execute(request, context)
+            if not response["ok"]:
+                raise ValueError(_message(response))
+            preview = response["result"]
+            if preview.get("status") != "suggested":
+                reason = preview.get("reason", "неоднозначная геометрия")
+                reason = {"not_annular": "полоса не образует замкнутое кольцо",
+                          "multiple_components": "выделение состоит из нескольких участков",
+                          "open_boundary": "граница кольца разомкнута",
+                          "non_manifold": "геометрия кольца неоднозначна",
+                          "modified_or_shape_key_mesh": "модификаторы или shape keys не поддерживаются"}.get(reason, reason)
+                self.report({"WARNING"}, "Луп не подходит: " + str(reason))
+                return {"CANCELLED"}
+            self._command = dict(preview["accept_command"])
+            self._scene = _pointer(context.scene)
+            self._window = _pointer(context.window)
+            self._character_id = profile["id"]
+            self._summary = str(preview.get("summary", "Геометрическая направляющая по выделенной полосе"))
+            origin = preview.get("axis_origin")
+            centers = preview.get("boundary_centers") or ()
+            self._geometry_lines = []
+            if isinstance(origin, (list, tuple)) and len(origin) == 3:
+                self._geometry_lines.append("Ось: " + ", ".join(f"{float(v):.3f}" for v in origin))
+            for index, center in enumerate(centers[:2], 1):
+                if isinstance(center, (list, tuple)) and len(center) == 3:
+                    self._geometry_lines.append(f"Центр границы {index}: " + ", ".join(f"{float(v):.3f}" for v in center))
+            return context.window_manager.invoke_props_dialog(self, width=440)
+        except (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+
+    def draw(self, context):
+        self.layout.label(text=self._summary)
+        for line in self._geometry_lines:
+            self.layout.label(text=line)
+        self.layout.label(text="Только геометрическая направляющая; анатомия не проверена", icon="INFO")
+        self.layout.label(text="Подтверди, чтобы сохранить её в профиле")
+
+    def execute(self, context):
+        try:
+            if (_pointer(context.scene) != self._scene or _pointer(context.window) != self._window
+                    or context.scene.rig_studio_active_id != self._character_id):
+                raise ValueError("Сцена или персонаж изменились: выполни предпросмотр заново")
+            return _write(self, context, self._command)
+        except (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+
+
 class RIGSTUDIO_OT_landmark_pin_click(bpy.types.Operator):
     bl_idname = "rig_studio.landmark_pin_click"
     bl_label = "Выбрать метку сустава"
@@ -882,6 +957,8 @@ def draw_panel(layout, context, profile):
     box.label(text="Enter — сохранить; Esc — отменить")
     box.label(text="Геометрия: выдели грани в Edit Mode, Tab,")
     box.label(text="курсор на срез и нажми значок сетки")
+    box.operator("rig_studio.region_ring", text="Проверить выделенную полосу как луп", icon="MESH_CIRCLE")
+    box.label(text="Геометрическая направляющая; анатомия не проверена")
     display = _DISPLAYS.get(_pointer(context.scene))
     reason = _OVERLAY_ERROR or (display.reason if display and display.matches(context) else None)
     if reason:
@@ -914,6 +991,7 @@ def draw_advanced(layout, context, profile):
 
 CLASSES = (RIGSTUDIO_OT_landmark_place, RIGSTUDIO_OT_landmark_select,
            RIGSTUDIO_OT_landmark_geometry,
+           RIGSTUDIO_OT_region_ring,
            RIGSTUDIO_OT_landmark_pin_click,
            RIGSTUDIO_OT_landmark_refresh, RIGSTUDIO_OT_landmark)
 

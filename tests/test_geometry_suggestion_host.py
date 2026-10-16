@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from rig_studio import core, landmarks, model
+from rig_studio import geometry_suggestion as real_geometry
 from test_landmarks import LandmarkFixture
 
 
@@ -31,6 +32,7 @@ class GeometrySuggestionHostTests(LandmarkFixture, unittest.TestCase):
         fake_bpy = ModuleType("bpy")
         fake_bpy.app = NS(handlers=handlers)
         self.fake_kernel = ModuleType("rig_studio.geometry_suggestion")
+        self.fake_kernel.ring_guide = real_geometry.ring_guide
         self.fake_kernel.suggest = Mock(return_value={"status": "suggested",
             "world_position": [10.5, 0.5, 0], "diagnostics": {"hit_count": 2}})
         self.modules = patch.dict(sys.modules, {"bpy": fake_bpy,
@@ -63,6 +65,9 @@ class GeometrySuggestionHostTests(LandmarkFixture, unittest.TestCase):
         self.uuid_map = patch.object(model, "_uuid_map", return_value={self.anchor: self.obj})
         self.uuid_map.start()
         self.addCleanup(self.uuid_map.stop)
+        self.current_model = patch.object(model, "current_model", return_value=self.profile["settings"]["model"])
+        self.current_model.start()
+        self.addCleanup(self.current_model.stop)
 
     def command(self, **values):
         token = self.adapter.execute({"command": "profile.read", "character_id": self.id},
@@ -79,6 +84,52 @@ class GeometrySuggestionHostTests(LandmarkFixture, unittest.TestCase):
         result = self.adapter.execute(command or self.command(), self.context)
         self.assertEqual(self.context.scene.rig_studio_profiles, before)
         return result
+
+    def ring_command(self):
+        token = self.adapter.execute({"command": "profile.read", "character_id": self.id},
+                                     self.context)["result"]["scene_token"]
+        return {"command": "region.preview_ring", "character_id": self.id,
+            "expected_revision": self.profile["revision"], "expected_scene_token": token,
+            "expected_source_fingerprint": "d" * 64,
+            "selection": {"object_uuid": self.anchor, "polygon_indices": [0, 1, 2, 3]}}
+
+    def make_ring_mesh(self):
+        coords = [[-1,-1,0], [1,-1,0], [1,1,0], [-1,1,0],
+                  [-1,-1,2], [1,-1,2], [1,1,2], [-1,1,2]]
+        self.mesh.vertices = [NS(co=xyz) for xyz in coords]
+        self.mesh.polygons = [NS(vertices=tuple(face)) for face in
+            ([0,1,5,4], [1,2,6,5], [2,3,7,6], [3,0,4,7])]
+
+    def test_ring_preview_and_accept_persist_typed_record_once(self):
+        self.make_ring_mesh()
+        preview_command = self.ring_command()
+        preview = self.adapter.execute(preview_command, self.context)
+        self.assertTrue(preview["ok"], preview)
+        result = preview["result"]
+        self.assertEqual(result["status"], "suggested")
+        self.assertFalse(result["saved"])
+        accept = result["accept_command"]
+        response = self.adapter.execute(accept, self.context)
+        self.assertTrue(response["ok"], response)
+        saved = core.read_store(self.context.scene.rig_studio_profiles)["characters"][self.id]
+        record = next(iter(saved["regions"].values()))
+        self.assertEqual(record["type"], "ring_guide")
+        self.assertEqual(record["version"], 1)
+        self.assertEqual(record["source"]["object_uuid"], self.anchor)
+        self.assertEqual(record["polygon_indices"], [0, 1, 2, 3])
+        self.assertEqual(record["anatomical_validity"], "unverified")
+
+    def test_ring_accept_rejects_changed_preview_and_unregistered_source(self):
+        self.make_ring_mesh()
+        result = self.adapter.execute(self.ring_command(), self.context)["result"]
+        accept = result["accept_command"]
+        accept["expected_preview"]["axis_origin"][2] += 0.1
+        rejected = self.adapter.execute(accept, self.context)
+        self.assertEqual(rejected["error"]["code"], "stale_geometry_suggestion")
+        accept["expected_preview"]["axis_origin"][2] -= 0.1
+        accept["selection"]["object_uuid"] = "00000000-0000-4000-8000-000000000000"
+        rejected = self.adapter.execute(accept, self.context)
+        self.assertIn(rejected["error"]["code"], {"source_invalid", "source_missing"})
 
     def test_suggestion_collects_only_selected_base_triangles_and_is_read_only(self):
         result = self.execute()

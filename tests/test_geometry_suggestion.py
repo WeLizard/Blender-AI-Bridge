@@ -25,6 +25,23 @@ PLANE = {"origin_world": [0, 0, 0], "normal_world": [0, 0, 1]}
 
 
 class GeometrySuggestionTests(unittest.TestCase):
+    def test_annular_ring_preview_returns_geometry_only_candidate(self):
+        vertices = [[-1,-1,0], [1,-1,0], [1,1,0], [-1,1,0],
+                    [-1,-1,2], [1,-1,2], [1,1,2], [-1,1,2]]
+        faces = [[0,1,5,4], [1,2,6,5], [2,3,7,6], [3,0,4,7]]
+        result = geometry.ring_guide(vertices, faces)
+        self.assertEqual(result["status"], "suggested")
+        self.assertEqual(result["axis_origin"], [0.0, 0.0, 1.0])
+        self.assertEqual(result["axis_direction"], [0.0, 0.0, 1.0])
+        self.assertEqual(result["label"], "geometric_candidate_not_anatomical_center")
+
+    def test_ring_preview_rejects_disconnected_patch_and_wrong_cycle_count(self):
+        vertices = [[-1,-1,0], [1,-1,0], [1,1,0], [-1,1,0],
+                    [-1,-1,2], [1,-1,2], [1,1,2], [-1,1,2]]
+        faces = [[0,1,5,4], [1,2,6,5], [2,3,7,6], [3,0,4,7]]
+        self.assertEqual(geometry.ring_guide(vertices, faces[:2])["reason"], "expected_two_boundary_cycles")
+        self.assertEqual(geometry.ring_guide(vertices, faces + [faces[0]])["status"], "unsupported")
+
     def assertPosition(self, result, expected):
         self.assertEqual(result["status"], "suggested", result)
         for actual, target in zip(result["world_position"], expected):

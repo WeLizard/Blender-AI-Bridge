@@ -1,6 +1,7 @@
 """Read explicit registered body regions without evaluating or editing the scene."""
 import copy
 import math
+import uuid
 
 from . import core, landmarks, model
 
@@ -10,6 +11,37 @@ MAX_SELECTED_VERTICES = 200_000
 
 
 def validate_command(command):
+    if command.get("command") == "region.preview_ring":
+        fields = {"command", "character_id", "expected_revision", "expected_scene_token",
+                  "expected_source_fingerprint", "selection"}
+        core._keys(command, fields, "command")
+        fingerprint = command["expected_source_fingerprint"]
+        if not isinstance(fingerprint, str) or len(fingerprint) != 64 or any(c not in "0123456789abcdef" for c in fingerprint):
+            core.fail("schema", "Expected SHA-256 source fingerprint", "expected_source_fingerprint")
+        selection = command["selection"]
+        core._keys(selection, {"object_uuid", "polygon_indices"}, "selection")
+        core._uuid(selection["object_uuid"], "selection.object_uuid")
+        indices = selection["polygon_indices"]
+        if not isinstance(indices, list) or not 1 <= len(indices) <= MAX_SELECTED_POLYGONS or any(type(i) is not int or i < 0 for i in indices) or len(set(indices)) != len(indices):
+            core.fail("schema", "List 1–4096 unique polygon indices", "selection.polygon_indices")
+        return
+    if command.get("command") == "region.accept_ring":
+        fields = {"command", "character_id", "expected_revision", "expected_scene_token",
+                  "expected_source_fingerprint", "selection", "expected_preview"}
+        core._keys(command, fields, "command")
+        preview = {key: value for key, value in command.items() if key != "expected_preview"}
+        preview["command"] = "region.preview_ring"
+        validate_command(preview)
+        core._object(command["expected_preview"], "expected_preview")
+        core._keys(command["expected_preview"], {"axis_origin", "axis_direction", "boundary_centers"}, "expected_preview")
+        core._vector(command["expected_preview"]["axis_origin"], "expected_preview.axis_origin")
+        core._vector(command["expected_preview"]["axis_direction"], "expected_preview.axis_direction")
+        centers = command["expected_preview"]["boundary_centers"]
+        if not isinstance(centers, list) or len(centers) != 2:
+            core.fail("schema", "Expected two boundary centers", "expected_preview.boundary_centers")
+        for center in centers:
+            core._vector(center, "expected_preview.boundary_centers")
+        return
     fields = {"command", "character_id", "expected_revision", "expected_scene_token",
         "expected_source_fingerprint", "role", "selection", "method", "query"}
     if command.get("command") == "landmark.accept_geometry":
@@ -59,6 +91,63 @@ def suggest(profile, command, context):
                       expected_world_position=list(result["world_position"]))
         result["accept_command"] = accept
     return result
+
+
+def preview_ring(profile, command, context):
+    """Read-only annular face-patch inspection using registered-source guards."""
+    validate_command(command)
+    # Rehash the live registered scene here as well as at adapter preflight so
+    # direct callers cannot preview against an outdated profile snapshot.
+    model.current_model(profile, context)
+    source = profile["settings"]["model"]["source"]
+    if command["expected_source_fingerprint"] != source["fingerprint"]:
+        core.fail("stale_source", "Read the current model source fingerprint before previewing")
+    oid = command["selection"]["object_uuid"]
+    registered = next((r for r in source["objects"] if r["uuid"] == oid and r["role"] == "body"), None)
+    obj = model._uuid_map({oid}).get(oid)
+    if registered is None or obj is None or obj.name not in context.scene.objects:
+        core.fail("source_invalid", "Select one registered body source")
+    if obj.type != "MESH" or obj.mode != "OBJECT":
+        core.fail("context", "Ring preview requires a body mesh in Object Mode")
+    if any(m.show_viewport for m in obj.modifiers) or getattr(obj.data, "shape_keys", None) is not None:
+        return {"status": "unsupported", "reason": "modified_or_shape_key_mesh", "saved": False}
+    ids = command["selection"]["polygon_indices"]
+    if any(i >= len(obj.data.polygons) for i in ids): core.fail("schema", "Polygon index outside base mesh")
+    polygons = [list(obj.data.polygons[i].vertices) for i in ids]
+    used = sorted({v for p in polygons for v in p})
+    compact = {v: i for i, v in enumerate(used)}
+    vertices = [list(obj.matrix_world @ obj.data.vertices[i].co) for i in used]
+    from . import geometry_suggestion
+    result = geometry_suggestion.ring_guide(vertices, [[compact[v] for v in p] for p in polygons])
+    result.update(saved=False, source_fingerprint=source["fingerprint"], object_uuid=oid,
+                  selected_polygon_indices=list(ids))
+    if result.get("status") == "suggested":
+        result["accept_command"] = {"command": "region.accept_ring", "character_id": profile["id"],
+            "expected_revision": command["expected_revision"], "expected_scene_token": command["expected_scene_token"],
+            "expected_source_fingerprint": source["fingerprint"], "selection": copy.deepcopy(command["selection"]),
+            "expected_preview": {k: result[k] for k in ("axis_origin", "axis_direction", "boundary_centers")}}
+    return result
+
+
+def accept_ring(profile, command, context):
+    preview_command = {key: value for key, value in command.items() if key != "expected_preview"}
+    preview_command["command"] = "region.preview_ring"
+    result = preview_ring(profile, preview_command, context)
+    actual = {k: result.get(k) for k in ("axis_origin", "axis_direction", "boundary_centers")}
+    if result.get("status") != "suggested" or actual != command["expected_preview"]:
+        core.fail("stale_geometry_suggestion", "Ring geometry changed; preview it again")
+    record_id = str(uuid.uuid4())
+    regions = copy.deepcopy(profile["regions"])
+    regions[record_id] = {"id": record_id, "type": "ring_guide", "version": 1,
+        "source": {"object_uuid": command["selection"]["object_uuid"],
+                   "fingerprint": profile["settings"]["model"]["source"]["fingerprint"]},
+        "polygon_indices": list(command["selection"]["polygon_indices"]),
+        "boundaries": result["boundary_centers"], "axis_origin": result["axis_origin"],
+        "axis_direction": result["axis_direction"], "provenance": "selected_annular_patch_centroid_axis",
+        "anatomical_validity": "unverified"}
+    return {"command": "profile.update", "character_id": profile["id"],
+        "expected_revision": profile["revision"],
+        "patch": {"regions": regions}}
 
 
 def accept(profile, command, context):
