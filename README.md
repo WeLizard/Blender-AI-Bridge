@@ -1,4 +1,4 @@
-# Rig Studio 0.2.2 — модель и рабочее пространство (в разработке)
+# Rig Studio 0.2.3 — модель, виды и ручные точки (в разработке)
 
 Самостоятельный репозиторий: [WeLizard/Rig-Studio](https://github.com/WeLizard/Rig-Studio).
 [Полная спецификация](docs/SPECIFICATION.md) · [Этапы разработки](TASKS.md) ·
@@ -6,8 +6,11 @@
 
 Локальный Blender extension. Профиль хранит явный состав модели, измеренный рост,
 отдельный целевой рост и отпечаток исходной геометрии. Кнопка открывает собственное
-рабочее пространство с четырьмя видами одной сцены. Разметка суставов, сборка
-рига по модели, binding, веса, лицо и экспорт пока не реализованы. Диагностика
+рабочее пространство с четырьмя видами одной сцены и ручные точки суставов с общей
+GUI/API-реализацией. Автоматическое нахождение суставов, сборка рига по модели,
+skin bind и веса, лицо и экспорт пока не реализованы. `module.bind`/`module.unbind`
+связывают управляемые точки суставов со слотами модулей; это привязка данных
+профиля, а не skin bind меша. Диагностика
 Rigify по-прежнему создаёт только штатный тестовый риг.
 
 ## Установка
@@ -16,7 +19,7 @@ Rigify по-прежнему создаёт только штатный тест
 python scripts/build_extension.py
 ```
 
-ZIP после сборки: `.studio-cache/rig_studio-0.2.2.zip`. В Blender:
+ZIP после сборки: `.studio-cache/rig_studio-0.2.3.zip`. В Blender:
 Preferences → Get Extensions → Install from Disk. ZIP содержит manifest и собственный
 пакет; репозиторий, сеть и внешние Python-библиотеки не нужны. Требуется Blender 4.2+;
 целевые host gates проекта — Blender 5.2.2 и Mixar 4.2.3, каждый отдельно.
@@ -41,7 +44,48 @@ shape keys и Actions источника не изменяются. Целево
 Blender применяет переход вкладки после возврата оператора. Ответ API
 `activation_pending: true` означает запрошенный переход; следующий вызов после
 обработки событий подтверждает активную вкладку. Это не ошибка создания.
-Точки суставов в панели обозначены как следующий, ещё не готовый шаг.
+### Ручные точки суставов (часть RS2)
+
+После регистрации модели панель **Шаг 2 · Суставы** и API работают с одним
+профилем и одинаковыми проверками. **Добавить у 3D-курсора** открывает диалог с
+именем и мировыми координатами XYZ, скопированными из позиции курсора при открытии.
+Координаты можно отредактировать. Выбери точку, чтобы задать **Мировые XYZ**,
+закрепить/освободить или удалить её. Закреплённую точку сначала нужно освободить.
+
+Guided UI предлагает именные кнопки суставов на русском языке. Роль при добавлении
+необязательна; заданная роль уникальна. Нажми нужный сустав, затем щёлкни сначала
+во фронтальном виде и уточни глубину боковым щелчком. Enter сохраняет изменение
+один раз, Esc отменяет черновик. Маркеры сохраняются между сеансами. Прежние
+инструкции drag/release относятся к старой реализации. Новый guided UI пока не установлен
+и не проверен в работающем Blender; прямой выбор щелчком по маркеру и native Ctrl+Z
+не проверены.
+
+API хранит позицию в локальных координатах явного anchor-объекта; команда API
+`position` всегда задана в мировых координатах Blender и переводится в локальные
+при записи. Transform anchor входит в отпечаток источника: после его изменения
+источник становится stale, маркеры скрываются, а просмотр и редактирование точек
+отказывают до явного восстановления совместимого состояния. Первый body из
+зарегистрированной модели становится anchor,
+его UUID, fingerprint и frame фиксируются в `settings.landmark_space` с маркером
+`rig_studio.landmark_space.v1`. Несовпадение источника или frame делает точки
+несовместимыми. Каждая мутация требует `expected_revision` и `expected_scene_token`;
+последний читается из `profile.read`, устаревшие значения отклоняются.
+
+В актуальном Python 3.11 прогоне проходят 159 unit tests. Ранее выполнявшийся
+прогон из 104 тестов — исторический. Synthetic native smoke в Blender 5.2.2
+проверил world/local через translated, rotated и scaled (2/3/4) anchor, единицы
+сцены 0.01, неизменность исходника и отказ при stale-состоянии.
+
+Историческая проверка установленного 0.2.3 открывала аддон в пользовательском Blender. Снимок
+[GPU-маркеров в четырёх видах Нейри](.studio-cache/landmark-acceptance/live-markers.png)
+проверен визуально. Черновые точки плеча служат проверке отображения и не являются
+анатомически подтверждённой разметкой. Нативные `_Session.begin/motion` проверены
+на четырёх регионах: проекция курсора согласуется с preview, preview не записывает
+JSON, завершение сеанса очищает ресурсы. Это проверка методов сеанса и отрисовки,
+а не полный ввод мышью через Blender. Этот результат не подтверждает текущий guided UI.
+Прямой выбор щелчком по маркеру и native Ctrl+Z не проверены. Копия тестовой сцены сохранена как
+`.studio-cache/landmark-acceptance/neiri-landmarks.blend`; авторский исходник сцены
+не изменён. Mixar не проверен.
 
 Панель **Дополнительно** (закрыта по умолчанию) содержит схему, ревизию, ID,
 импорт/экспорт JSON, смену цели, переименование, откат и диагностику Rigify.
@@ -114,6 +158,19 @@ Commands:
 | `model.inspect` | Read-only selected meshes and hashes; optional `character_id` verifies registered source or returns `stale_source` |
 | `model.register` | `character_id`, `expected_revision`, `expected_scene_token`, `roles: [{name, role: body/other}]`, optional `target_height_m`; assigns UUID tags only on success |
 | `model.refresh` | `character_id`, `expected_revision`, `expected_scene_token`; rehashes the same UUID identities and preserves target height |
+| `landmark.inspect` | `character_id`; returns `compatible`, reason and managed joint points with stored local and derived world position |
+| `landmark.add` | `character_id`, `expected_revision`, `expected_scene_token`, `name`, `position` (world-space Blender XYZ) |
+| `landmark.move` | `character_id`, `expected_revision`, `expected_scene_token`, `landmark_id`, `position` (world-space Blender XYZ); locked points reject movement |
+| `landmark.lock` | `character_id`, `expected_revision`, `expected_scene_token`, `landmark_id`, `locked` |
+| `landmark.remove` | `character_id`, `expected_revision`, `expected_scene_token`, `landmark_id`; locked points reject removal |
+| `module.inspect` | `character_id`; validates and reports typed modules, ports, landmark slots and graph issues |
+| `module.template.preview` | `character_id`, `expected_revision`, `expected_scene_token`, `template_id`; previews a supported template without writing |
+| `module.template.apply` | Same inputs; atomically replaces the module graph with the selected template after validation |
+| `module.bind` | `character_id`, `expected_revision`, `expected_scene_token`, `module_id`, `slot`, `landmark_id`; binds a managed joint point to a module slot after role/side/source checks |
+| `module.unbind` | Same identity and concurrency fields plus `slot`; clears that slot link and preserves the point |
+| `module.auto_bind.preview` | `character_id`, `expected_revision`, `expected_scene_token`; reports unambiguous role-based slot matches and skips without writing |
+| `module.auto_bind.apply` | `character_id`, `expected_revision`, `expected_scene_token`; applies eligible role-based links without replacing manual links |
+| `rig.fit.preview` | `character_id`, `expected_revision`, `expected_scene_token`; returns a revision/source-bound Human candidate fit plan; does not generate a rig or weights |
 | `workspace.open` | Explicit, idempotent owned four-view Workspace in the same scene |
 | `window.inspect` | Read-only runtime Blender window IDs and, on Windows, top-level GHOST HWNDs owned by this process; reports PID, visibility, minimized and foreground state |
 | `window.restore` | Legacy recovery only; Windows-only explicit restore/focus of a verified HWND from `window.inspect`. It is not part of the live viewport observe-act loop |
@@ -260,12 +317,17 @@ name, frame, export_target, modules, landmarks, regions, settings. Map records r
 to key, nonempty `type`, positive integer `version`; IDs are unique across maps.
 Record keys/IDs are stable strings ≤128 characters; character IDs are canonical UUIDs.
 Additional per-record JSON fields and settings are extension data, never executable.
-Landmarks require finite XYZ `position`. Optional frame follows the same frame schema.
+Legacy landmarks require finite XYZ `position`. Joint points managed by the new
+commands are opt-in records with `type: "joint_point"`, `space:
+"rig_studio.landmark_space.v1"` and version 1; their stored position is local to the
+frozen anchor. `settings.landmark_space` records that contract. Older and
+unrecognized landmark records remain preserved as legacy extension data and are not
+silently converted or reinterpreted. Optional frame follows the same frame schema.
 Known reference fields: `parent_id`, `depends_on` refer within the same domain;
 `module_ids`, `landmark_ids`, `region_ids` refer to those typed maps;
 `mirror_id` must be a reciprocal pair in the same map. Parent/dependency cycles fail.
 Regions currently store definitions only: they do not evaluate geometry or create masks.
-Future module-specific typed port validation belongs to RS3.
+RS3 validates module-specific typed ports, port capacity, graph cycles and module configuration.
 
 `export_target`: unity/unreal/godot/threejs/custom. `settings.bone_names` is an optional
 role_id → nonempty custom bone name map (≤128 characters); IDs remain stable regardless
