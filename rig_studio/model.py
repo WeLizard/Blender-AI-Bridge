@@ -13,7 +13,8 @@ UUID_TAG = "rig_studio_source_uuid"
 
 def _eligible(obj):
     return obj.type == "MESH" and not obj.library and not obj.data.library and not obj.get(
-        "rig_studio_probe") and not obj.name.startswith("WGT-")
+        "rig_studio_probe") and not obj.get("rig_studio_candidate_id") and not obj.get(
+            "rig_studio_weights_id") and not obj.name.startswith("WGT-")
 
 
 def _digest(data):

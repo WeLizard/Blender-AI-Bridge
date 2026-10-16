@@ -22,6 +22,7 @@ COMMANDS = (
     "module.inspect", "module.template.preview", "module.template.apply", "module.bind", "module.unbind",
     "module.auto_bind.preview", "module.auto_bind.apply",
     "rig.fit.preview", "rig.fit.candidate",
+    "weights.preview", "weights.candidate", "weights.inspect", "weights.pose_check",
 )
 
 

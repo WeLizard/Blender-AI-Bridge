@@ -529,6 +529,68 @@ class RIGSTUDIO_OT_fit_preview(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class RIGSTUDIO_OT_weights_preview(bpy.types.Operator):
+    bl_idname = "rig_studio.weights_preview"
+    bl_label = "Проверить план весов тела"
+    bl_description = "Явный домен тела по зарегистрированным UUID; источники не изменяются"
+    bl_options = {"REGISTER"}
+    preview_json: StringProperty(options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        response = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+        if not response["ok"] or not response["result"].get("profile"):
+            self.report({"ERROR"}, "Выбери профиль персонажа")
+            return {"CANCELLED"}
+        profile = response["result"]["profile"]
+        registered = profile["settings"].get("model", {}).get("source", {}).get("objects", [])
+        domains = [{"source_uuid": row["uuid"], "domain": "body", "scope": "OBJECT"}
+                   for row in registered if row["role"] == "body"]
+        plan = adapter.execute({"command": "weights.preview", "character_id": profile["id"],
+            "expected_revision": profile["revision"],
+            "expected_scene_token": response["result"]["scene_token"],
+            "domains": domains, "top_k": 4}, context)
+        if not plan["ok"]:
+            self.report({"ERROR"}, _error_message(plan))
+            return {"CANCELLED"}
+        self.preview_json = core.dumps(plan["result"])
+        return context.window_manager.invoke_props_dialog(self, width=620)
+
+    def draw(self, context):
+        plan = core.loads(self.preview_json)
+        self.layout.label(text="Домен: тело · каждый объект целиком")
+        for domain in plan["domains"]:
+            self.layout.label(text="UUID: " + domain["source_uuid"])
+        self.layout.label(text="Новые копии Object/Mesh/Key, авто-веса, максимум 4 влияния")
+        self.layout.label(text="Числовая проверка весов выполняется после привязки")
+        self.layout.label(text="Новый план создаёт отдельного кандидата; повтор проверяет прежнего")
+        self.layout.label(text="Деформация, анатомия и экспорт ещё не проверены", icon="INFO")
+
+    def execute(self, context):
+        return {"FINISHED"}
+
+
+class RIGSTUDIO_OT_weights_candidate(bpy.types.Operator):
+    bl_idname = "rig_studio.weights_candidate"
+    bl_label = "Создать копии тела с весами"
+    bl_description = "Автоматические веса только на отдельных копиях всех объектов тела"
+    bl_options = {"REGISTER", "UNDO"}
+    preview_json: StringProperty(options={"HIDDEN"})
+    invoke = RIGSTUDIO_OT_weights_preview.invoke
+    draw = RIGSTUDIO_OT_weights_preview.draw
+
+    def execute(self, context):
+        plan = core.loads(self.preview_json)
+        response = adapter.execute({"command": "weights.candidate", "character_id": plan["character_id"],
+            "expected_revision": plan["source_revision"], "expected_scene_token": plan["scene_token"],
+            "expected_plan_fingerprint": plan["plan_fingerprint"],
+            "domains": plan["domains"], "top_k": plan["top_k"]}, context)
+        if not response["ok"]:
+            self.report({"ERROR"}, _error_message(response))
+            return {"CANCELLED"}
+        self.report({"INFO"}, "Веса копий проверены численно; деформация ещё не проверена")
+        return {"FINISHED"}
+
+
 class RIGSTUDIO_OT_fit_candidate(bpy.types.Operator):
     bl_idname = "rig_studio.fit_candidate"
     bl_label = "Создать кандидата без весов"
@@ -935,6 +997,8 @@ class RIGSTUDIO_PT_construction(bpy.types.Panel):
         layout.operator("rig_studio.auto_bind", text="Связать известные суставы", icon="LINKED")
         layout.operator("rig_studio.fit_preview", text="Проверить подгонку", icon="VIEWZOOM")
         layout.operator("rig_studio.fit_candidate", text="Создать кандидата без весов", icon="ARMATURE_DATA")
+        layout.operator("rig_studio.weights_preview", text="Проверить план весов тела", icon="VIEWZOOM")
+        layout.operator("rig_studio.weights_candidate", text="Создать копии тела с весами", icon="MOD_ARMATURE")
         if report["unmanaged_landmarks"]:
             layout.label(text="Чужих точек: %d" % len(report["unmanaged_landmarks"]), icon="ERROR")
         if report["role_conflicts"] or report["duplicate_slots"]:
@@ -949,7 +1013,7 @@ class RIGSTUDIO_PT_construction(bpy.types.Panel):
                 line.operator("rig_studio.bind_joint", text="Связать", icon="BONE_DATA").module_id = row["id"]
                 if module["landmark_refs"]:
                     line.operator("rig_studio.unbind_joint", text="Снять связь", icon="UNLINKED").module_id = row["id"]
-        layout.label(text="Кости и веса ещё не собраны", icon="INFO")
+        layout.label(text="Кандидаты требуют проверки деформации и экспорта", icon="INFO")
 
 
 class RIGSTUDIO_PT_landmark_advanced(bpy.types.Panel):
@@ -1042,6 +1106,7 @@ class RIGSTUDIO_PT_compatibility(bpy.types.Panel):
 CLASSES = (RIGSTUDIO_OT_command, RIGSTUDIO_OT_create, RIGSTUDIO_OT_template,
            RIGSTUDIO_OT_bind_joint, RIGSTUDIO_OT_unbind_joint, RIGSTUDIO_OT_auto_bind, RIGSTUDIO_OT_fit_preview,
            RIGSTUDIO_OT_fit_candidate,
+           RIGSTUDIO_OT_weights_preview, RIGSTUDIO_OT_weights_candidate,
            RIGSTUDIO_OT_model,
            RIGSTUDIO_OT_workspace, RIGSTUDIO_OT_action,
            RIGSTUDIO_OT_import, RIGSTUDIO_OT_export, RIGSTUDIO_OT_capture_views,
