@@ -19,6 +19,9 @@ def invalidate_scene_sessions(*_args):
     _SCENE_SESSIONS.clear()
     from . import agent_view
     agent_view.clear()
+    ui_module = sys.modules.get(__package__ + ".ui")
+    if ui_module is not None and hasattr(ui_module, "_FACE_SNAPSHOTS"):
+        ui_module._FACE_SNAPSHOTS.clear()
 
 
 def _scene_token(scene, serialized):
@@ -76,6 +79,33 @@ def _owned(item, character_id):
 def _generate_rig():
     import bpy
     return bpy.ops.pose.rigify_generate()
+
+
+def _face_collect(context, profile):
+    """Read authoring evidence without triggering evaluation or assigning any IDs."""
+    from . import face_inventory
+    registered = profile["settings"].get("model")
+    if registered is None:
+        core.fail("source_missing", "Register source meshes before inspecting facial keys")
+    collected = face_inventory.collect(registered["source"])
+    for source in collected["source_evidence"]["sources"]:
+        if source["object"]["name"] not in context.scene.objects:
+            core.fail("source_missing", "Registered facial source is not in this scene", source["uuid"])
+    return collected
+
+
+def _face_read_result(profile, collected):
+    from . import face_mapping
+    result = {"character_id": profile["id"], "profile_revision": profile["revision"],
+              "inventory": collected["inventory"], "source_evidence": face_mapping.source_summary(collected),
+              "sources": [{"source_uuid": row["uuid"], "name": row["object"]["name"],
+                           "basis_key": (row.get("keys") or {}).get("reference_key")}
+                          for row in collected["source_evidence"]["sources"]],
+              "unsupported": collected["unsupported"], "facial_rig_generated": False,
+              "deformation_verified": False, "export_verified": False}
+    result.update(face_mapping.mapping_status(profile["settings"].get("face"), collected))
+    core._bounded(result)
+    return result
 
 
 def _build_probe(command, context, store):
@@ -283,6 +313,57 @@ def execute(command, context=None):
         if expected_token is not None and expected_token != token:
             core.fail("stale_session", "Scene was changed or undone; read the profile again")
         op = command.get("command")
+        if op == "face.inspect":
+            core._keys(command, {"command", "character_id"}, "command")
+            profile = core._profile(store, command["character_id"])
+            return core.success(_face_read_result(profile, _face_collect(context, profile)))
+        if op in {"face.mapping.preview", "face.mapping.apply"}:
+            fields = {"command", "character_id", "expected_revision", "expected_scene_token", "mapping"}
+            if op == "face.mapping.apply":
+                fields.add("expected_plan_fingerprint")
+            core._keys(command, fields, "command")
+            profile = core._profile(store, command["character_id"])
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            from . import face_mapping
+            collected = _face_collect(context, profile)
+            summary = face_mapping.source_summary(collected)
+            mapping, fingerprint = face_mapping.plan_fingerprint(command["mapping"], collected["inventory"],
+                source_evidence=summary, profile_revision=profile["revision"], scene_token=token,
+                character_id=profile["id"])
+            face_mapping.validate_reference_targets(mapping, collected)
+            plan = {"character_id": profile["id"], "profile_revision": profile["revision"],
+                    "scene_token": token, "mapping": mapping, "plan_fingerprint": fingerprint,
+                    "source_evidence": summary, "unsupported": collected["unsupported"],
+                    "ready_for_apply": not collected["unsupported"], "facial_rig_generated": False,
+                    "deformation_verified": False, "export_verified": False}
+            core._bounded(plan)
+            if op == "face.mapping.preview":
+                return core.success(plan)
+            if not isinstance(command["expected_plan_fingerprint"], str) or command["expected_plan_fingerprint"] != fingerprint:
+                core.fail("stale_plan", "Read face.mapping.preview and pass its fingerprint")
+            if collected["unsupported"]:
+                core.fail("face_unsupported", "Facial source evidence is incomplete; inspect unsupported details")
+            settings = copy.deepcopy(profile["settings"])
+            settings["face"] = {"schema_version": 1, "mapping": mapping, "source_evidence": summary}
+            candidate, response = core.apply(store, {"command": "profile.update", "character_id": profile["id"],
+                "expected_revision": profile["revision"], "patch": {"settings": settings}})
+            if not response["ok"]:
+                return response
+            candidate["journal"][-1]["command"] = op
+            core.validate_store(candidate)
+            encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+            response["result"]["face"] = _face_read_result(response["result"]["profile"], collected)
+            try:
+                setattr(context.scene, STORE_PROPERTY, encoded)
+                _record_scene_write(context.scene, encoded)
+            except Exception:
+                setattr(context.scene, STORE_PROPERTY, original)
+                _SCENE_SESSIONS[context.scene.as_pointer()] = (
+                    hashlib.sha256(original.encode("utf-8")).hexdigest(), token)
+                raise
+            return response
         if op == "landmark.propose":
             profile = core._profile(store, command.get("character_id"))
             core._expected(command, profile)

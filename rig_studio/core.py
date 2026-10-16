@@ -23,6 +23,7 @@ COMMANDS = (
     "module.auto_bind.preview", "module.auto_bind.apply",
     "rig.fit.preview", "rig.fit.candidate",
     "weights.preview", "weights.candidate", "weights.inspect", "weights.pose_check",
+    "face.inspect", "face.mapping.preview", "face.mapping.apply",
 )
 
 
@@ -237,6 +238,9 @@ def validate_profile(profile):
     _object(profile["settings"], "settings")
     if "model" in profile["settings"]:
         _model(profile["settings"]["model"])
+    if "face" in profile["settings"]:
+        from . import face_mapping
+        face_mapping.validate_saved(profile["settings"]["face"])
     if "bone_names" in profile["settings"]:
         names = profile["settings"]["bone_names"]
         _object(names, "settings.bone_names")

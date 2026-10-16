@@ -5,7 +5,7 @@ import uuid
 import bpy
 from bpy.props import StringProperty, EnumProperty, FloatProperty
 from bpy_extras.io_utils import ImportHelper, ExportHelper
-from . import core, adapter, landmark_ui, modules, extensions
+from . import core, adapter, landmark_ui, modules, extensions, face_mapping
 
 _TARGET_LABELS = {"unity": "Unity", "unreal": "Unreal Engine", "godot": "Godot",
                   "threejs": "Three.js", "custom": "Своя"}
@@ -15,6 +15,52 @@ _CHARACTER_ENUM_DESCRIPTION = "Профиль персонажа"
 _CHARACTER_ENUM_STRINGS = {}
 _BIND_ENUM_STRINGS = {}
 _BIND_ENUM_CACHE = {}
+_FACE_ENUM_STRINGS = {}
+_FACE_ENUM_CACHE = {}
+_FACE_SNAPSHOTS = {}
+
+
+def _remember_face(context, report):
+    _FACE_SNAPSHOTS[(context.scene.as_pointer(), report["character_id"])] = report
+
+
+def _face_string(value):
+    return _FACE_ENUM_STRINGS.setdefault(value, value)
+
+
+def _face_sources(self, context):
+    try:
+        inventory = core.loads(self.inventory_json)
+    except core.StudioError:
+        return [("NONE", "Нет источников", "Выбери зарегистрированную модель", 0)]
+    rows = tuple((row["source_uuid"], row["name"]) for row in inventory.get("sources", []))
+    if not rows:
+        return [("NONE", "Нет источников", "Обнови данные зарегистрированной модели", 0)]
+    signature = ("face_sources", rows)
+    if signature not in _FACE_ENUM_CACHE:
+        _FACE_ENUM_CACHE[signature] = tuple((_face_string(identity), _face_string(name),
+            _face_string("Источник " + identity), index) for index, (identity, name) in enumerate(rows))
+    return _FACE_ENUM_CACHE[signature]
+
+
+def _face_keys(self, context):
+    try:
+        report = core.loads(self.inventory_json)
+    except core.StudioError:
+        report = {"inventory": {}, "sources": []}
+    names = tuple(_face_key_names(report, self.source_uuid))
+    signature = ("face_keys", names)
+    if signature not in _FACE_ENUM_CACHE:
+        _FACE_ENUM_CACHE[signature] = (("NONE", "Выбери форму", "Basis исключена", 0),) + tuple(
+            (_face_string("KEY_" + str(index)), _face_string(name), _face_string("Исходная форма " + name), index + 1)
+            for index, name in enumerate(names))
+    return _FACE_ENUM_CACHE[signature]
+
+
+def _face_key_names(report, source_uuid):
+    basis = next((row.get("basis_key") for row in report.get("sources", []) if row["source_uuid"] == source_uuid), None)
+    return [name for name in report.get("inventory", {}).get(source_uuid, {}).get("shape_keys", [])
+            if name not in {"Basis", basis}]
 
 _SLOT_LABELS = {"pelvis": "Таз", "base": "Начало", "tip": "Конец",
                 "head": "Голова", "shoulder": "Плечо", "elbow": "Локоть",
@@ -156,6 +202,15 @@ def _error_message(response):
                      "source_missing": "Исходная модель отсутствует в сцене",
                      "stale_source": "Геометрия, положение или единицы изменились: обнови модель",
                      "stale_session": "Сцена изменилась или был откат: перечитай профиль"})
+    messages.update({"face_mapping": "Проверь канал, UUID источника и название формы",
+                     "face_inventory": "Не удалось прочитать формы зарегистрированной модели",
+                     "face_source_missing": "Выбранный источник отсутствует среди зарегистрированных",
+                     "face_key_missing": "Выбранная форма отсутствует на источнике",
+                     "face_basis": "Базовую форму нельзя назначать каналу",
+                     "face_target_duplicate": "Эта форма уже назначена другому каналу",
+                     "face_stale_source": "Исходные формы или анимация изменились: проверь и сохрани карту заново",
+                     "face_unsupported": "Есть неподдерживаемые данные: сохранение карты заблокировано",
+                     "stale_plan": "План устарел: повтори предпросмотр"})
     return messages.get(code, "Операция Rig Studio не выполнена: " + code)
 
 
@@ -526,6 +581,151 @@ class RIGSTUDIO_OT_fit_preview(bpy.types.Operator):
         layout.label(text="Риг и веса ещё не создавались", icon="INFO")
 
     def execute(self, context):
+        return {"FINISHED"}
+
+
+class RIGSTUDIO_OT_face_inventory(bpy.types.Operator):
+    bl_idname = "rig_studio.face_inventory"
+    bl_label = "Исходные формы лица"
+    bl_options = {"REGISTER"}
+    inventory_json: StringProperty(options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        response = adapter.execute({"command": "face.inspect", "character_id": _active(context)}, context)
+        if not response["ok"]:
+            self.report({"ERROR"}, _error_message(response))
+            return {"CANCELLED"}
+        self.inventory_json = core.dumps(response["result"])
+        _remember_face(context, response["result"])
+        return context.window_manager.invoke_props_dialog(self, width=660)
+
+    def draw(self, context):
+        report = core.loads(self.inventory_json)
+        for source in report["sources"]:
+            box = self.layout.box()
+            box.label(text=source["name"] + " · " + source["source_uuid"][:8])
+            names = report["inventory"][source["source_uuid"]]["shape_keys"]
+            for name in names[:24]:
+                box.label(text=name + (" · базовая" if name in {"Basis", source.get("basis_key")} else ""))
+            if len(names) > 24:
+                box.label(text="Ещё форм: %d (доступны в выборе назначения)" % (len(names) - 24))
+            if not names:
+                box.label(text="Форм пока нет")
+        self.layout.label(text="Неназначенных каналов ARKit: %d" % len(report["unmapped_channels"]))
+        for conflict in report["conflicts"]:
+            self.layout.label(text=_error_message({"error": conflict}), icon="ERROR")
+        self.layout.label(text="Риг лица, деформация и экспорт не проверены", icon="INFO")
+
+    def execute(self, context):
+        return {"FINISHED"}
+
+
+class RIGSTUDIO_OT_face_mapping_save(bpy.types.Operator):
+    bl_idname = "rig_studio.face_mapping_save"
+    bl_label = "Предпросмотр и сохранение карты лица"
+    bl_description = "Сохраняет только проверенную карту каналов в профиль"
+    bl_options = {"REGISTER", "UNDO"}
+    preview_json: StringProperty(options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self, width=660)
+
+    def draw(self, context):
+        plan = core.loads(self.preview_json)
+        self.layout.label(text="Назначенных каналов: %d" % len(plan["mapping"]["channels"]))
+        for channel, targets in list(plan["mapping"]["channels"].items())[:14]:
+            self.layout.label(text=channel + " → " + ", ".join(row["shape_key_name"] for row in targets))
+        if len(plan["mapping"]["channels"]) > 14:
+            self.layout.label(text="Полная карта доступна в разделе «Лицо»")
+        for row in plan["unsupported"][:5]:
+            self.layout.label(text="Неподдерживаемые данные: " + row["path"], icon="ERROR")
+        self.layout.label(text="Сохраняются назначения; исходные формы не изменяются")
+        self.layout.label(text="Риг лица, деформация и экспорт не проверены", icon="INFO")
+
+    def execute(self, context):
+        plan = core.loads(self.preview_json)
+        response = adapter.execute({"command": "face.mapping.apply", "character_id": plan["character_id"],
+            "expected_revision": plan["profile_revision"], "expected_scene_token": plan["scene_token"],
+            "mapping": plan["mapping"], "expected_plan_fingerprint": plan["plan_fingerprint"]}, context)
+        if not response["ok"]:
+            self.report({"ERROR"}, _error_message(response))
+            return {"CANCELLED"}
+        _remember_face(context, response["result"]["face"])
+        self.report({"INFO"}, "Карта каналов сохранена; риг лица и деформации ещё не проверены")
+        return {"FINISHED"}
+
+
+class RIGSTUDIO_OT_face_mapping(bpy.types.Operator):
+    bl_idname = "rig_studio.face_mapping"
+    bl_label = "Назначить канал лица"
+    bl_description = "Явно выбрать канал, зарегистрированный источник и исходную форму"
+    bl_options = {"REGISTER"}
+    inventory_json: StringProperty(default="{}", options={"HIDDEN"})
+    state_json: StringProperty(options={"HIDDEN"})
+    channel: EnumProperty(name="Канал", items=[(name, name, "Канал ARKit")
+        for name in face_mapping.ARKIT52_CHANNELS] + [("CUSTOM", "Свой канал", "Явное имя custom:<пространство>:<канал>")])
+    custom_channel: StringProperty(name="Свой канал", default="custom:rig_studio:ear_left", maxlen=144)
+    source_uuid: EnumProperty(name="Источник", items=_face_sources)
+    shape_key_name: EnumProperty(name="Форма", items=_face_keys)
+    operation: EnumProperty(name="Действие", items=[
+        ("SET", "Назначить", "Заменить все цели выбранного канала"),
+        ("ADD", "Добавить цель", "Добавить форму другого источника к этому каналу"),
+        ("REMOVE", "Удалить канал", "Удалить назначение канала из карты")])
+
+    def invoke(self, context, event):
+        state = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+        inventory = adapter.execute({"command": "face.inspect", "character_id": _active(context)}, context)
+        if not state["ok"] or not inventory["ok"]:
+            self.report({"ERROR"}, _error_message(state if not state["ok"] else inventory))
+            return {"CANCELLED"}
+        self.inventory_json = core.dumps(inventory["result"])
+        _remember_face(context, inventory["result"])
+        self.state_json = core.dumps({"character_id": state["result"]["profile"]["id"],
+            "profile_revision": state["result"]["profile"]["revision"],
+            "scene_token": state["result"]["scene_token"]})
+        sources = inventory["result"]["sources"]
+        if sources:
+            self.source_uuid = sources[0]["source_uuid"]
+        self.shape_key_name = "NONE"
+        return context.window_manager.invoke_props_dialog(self, width=660)
+
+    def draw(self, context):
+        self.layout.prop(self, "channel")
+        if self.channel == "CUSTOM":
+            self.layout.prop(self, "custom_channel")
+        self.layout.prop(self, "operation")
+        if self.operation != "REMOVE":
+            self.layout.prop(self, "source_uuid")
+            self.layout.prop(self, "shape_key_name")
+        self.layout.label(text="Следующий шаг покажет план перед сохранением")
+
+    def execute(self, context):
+        state = core.loads(self.state_json)
+        inventory = core.loads(self.inventory_json)
+        mapping = inventory.get("mapping") or {"schema_version": 1,
+            "vocabulary": face_mapping.ARKIT_VOCABULARY, "channels": {}}
+        channel = self.custom_channel if self.channel == "CUSTOM" else self.channel
+        if self.operation == "REMOVE":
+            mapping["channels"].pop(channel, None)
+        else:
+            if self.shape_key_name == "NONE":
+                self.report({"ERROR"}, "Выбери исходную форму")
+                return {"CANCELLED"}
+            names = _face_key_names(inventory, self.source_uuid)
+            index = int(self.shape_key_name.removeprefix("KEY_"))
+            if index >= len(names):
+                self.report({"ERROR"}, "Выбери форму на текущем источнике")
+                return {"CANCELLED"}
+            target = {"source_uuid": self.source_uuid, "shape_key_name": names[index]}
+            targets = mapping["channels"].get(channel, []) if self.operation == "ADD" else []
+            mapping["channels"][channel] = targets + [target]
+        preview = adapter.execute({"command": "face.mapping.preview", "character_id": state["character_id"],
+            "expected_revision": state["profile_revision"], "expected_scene_token": state["scene_token"],
+            "mapping": mapping}, context)
+        if not preview["ok"]:
+            self.report({"ERROR"}, _error_message(preview))
+            return {"CANCELLED"}
+        bpy.ops.rig_studio.face_mapping_save("INVOKE_DEFAULT", preview_json=core.dumps(preview["result"]))
         return {"FINISHED"}
 
 
@@ -1016,6 +1216,45 @@ class RIGSTUDIO_PT_construction(bpy.types.Panel):
         layout.label(text="Кандидаты требуют проверки деформации и экспорта", icon="INFO")
 
 
+class RIGSTUDIO_PT_face(bpy.types.Panel):
+    bl_label = "Лицо"
+    bl_idname = "RIGSTUDIO_PT_face"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Rig Studio"
+    bl_parent_id = "RIGSTUDIO_PT_main"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        character_id = _active(context)
+        response = adapter.execute({"command": "profile.read", "character_id": character_id}, context)
+        if not response["ok"]:
+            self.layout.label(text=_error_message(response), icon="INFO")
+            return
+        self.layout.operator("rig_studio.face_inventory", text="Обновить формы и карту", icon="FILE_REFRESH")
+        self.layout.operator("rig_studio.face_mapping", text="Изменить назначения каналов", icon="LINKED")
+        report = _FACE_SNAPSHOTS.get((context.scene.as_pointer(), character_id))
+        if report is None or report["profile_revision"] != response["result"]["profile"]["revision"]:
+            self.layout.label(text="Обнови данные лица для просмотра источников и назначений")
+            return
+        self.layout.label(text="Результат последней явной проверки", icon="INFO")
+        for row in report["sources"]:
+            names = report["inventory"][row["source_uuid"]]["shape_keys"]
+            self.layout.label(text=row["name"] + " · форм: %d" % len(_face_key_names(report, row["source_uuid"])))
+        if report["mapping_present"]:
+            self.layout.label(text="Карта прошла последнюю проверку" if report["mapping_valid"] else "Карта требует проверки",
+                              icon="CHECKMARK" if report["mapping_valid"] else "ERROR")
+        else:
+            self.layout.label(text="Карта каналов ещё не сохранена")
+        self.layout.label(text="Назначено: %d · не назначено ARKit: %d" % (
+            report["mapped_channel_count"], len(report["unmapped_channels"])))
+        for conflict in report["conflicts"]:
+            self.layout.label(text=_error_message({"error": conflict}), icon="ERROR")
+        for channel, targets in (report.get("mapping") or {}).get("channels", {}).items():
+            self.layout.label(text=channel + " → " + ", ".join(row["shape_key_name"] for row in targets))
+        self.layout.label(text="Риг лица и деформации ещё не проверены", icon="INFO")
+
+
 class RIGSTUDIO_PT_landmark_advanced(bpy.types.Panel):
     bl_label = "Суставы · Дополнительно"
     bl_idname = "RIGSTUDIO_PT_landmark_advanced"
@@ -1107,10 +1346,12 @@ CLASSES = (RIGSTUDIO_OT_command, RIGSTUDIO_OT_create, RIGSTUDIO_OT_template,
            RIGSTUDIO_OT_bind_joint, RIGSTUDIO_OT_unbind_joint, RIGSTUDIO_OT_auto_bind, RIGSTUDIO_OT_fit_preview,
            RIGSTUDIO_OT_fit_candidate,
            RIGSTUDIO_OT_weights_preview, RIGSTUDIO_OT_weights_candidate,
+           RIGSTUDIO_OT_face_inventory, RIGSTUDIO_OT_face_mapping_save, RIGSTUDIO_OT_face_mapping,
            RIGSTUDIO_OT_model,
            RIGSTUDIO_OT_workspace, RIGSTUDIO_OT_action,
            RIGSTUDIO_OT_import, RIGSTUDIO_OT_export, RIGSTUDIO_OT_capture_views,
            RIGSTUDIO_OT_restore_window, RIGSTUDIO_PT_main, RIGSTUDIO_PT_construction,
+           RIGSTUDIO_PT_face,
            RIGSTUDIO_PT_landmark_advanced, RIGSTUDIO_PT_additional, RIGSTUDIO_PT_compatibility)
 
 
@@ -1159,5 +1400,8 @@ def unregister():
     _CHARACTER_ENUM_STRINGS.clear()
     _BIND_ENUM_STRINGS.clear()
     _BIND_ENUM_CACHE.clear()
+    _FACE_ENUM_STRINGS.clear()
+    _FACE_ENUM_CACHE.clear()
+    _FACE_SNAPSHOTS.clear()
     _characters.signature = None
     _characters.items = ()
