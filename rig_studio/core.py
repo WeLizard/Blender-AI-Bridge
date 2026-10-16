@@ -17,7 +17,11 @@ COMMANDS = (
     "profile.import", "profile.export", "profile.validate", "profile.restore",
     "rig.build_probe", "model.inspect", "model.register", "model.refresh", "workspace.open",
     "window.inspect", "window.restore", "view.inspect", "view.capture",
-    "view.navigate", "view.observe",
+    "view.navigate", "view.observe", "view.locate",
+    "landmark.inspect", "landmark.propose", "landmark.add", "landmark.move", "landmark.lock", "landmark.remove",
+    "module.inspect", "module.template.preview", "module.template.apply", "module.bind", "module.unbind",
+    "module.auto_bind.preview", "module.auto_bind.apply",
+    "rig.fit.preview",
 )
 
 
@@ -306,6 +310,10 @@ def validate_profile(profile):
                 state[node] = 1
                 stack.append((node, True))
                 stack.extend((child, False) for child in graph[node])
+    from . import landmarks
+    landmarks.validate(profile)
+    from . import modules
+    modules.validate(profile)
     return {"valid": True, "schema_version": SCHEMA_VERSION, "revision": profile["revision"],
             "counts": {name: len(profile[name]) for name in ("modules", "landmarks", "regions")}}
 
@@ -373,7 +381,7 @@ def _expected(command, profile):
         fail("revision_limit", "Revision limit reached")
 
 
-def apply(store, command):
+def apply(store, command, *, landmark_action=None):
     """Return (new_store, response); failure/read always returns original store.
 
     Never mutate input. Existing-character writes require expected_revision.
@@ -406,7 +414,7 @@ def apply(store, command):
                                    "stage": "RS1+model-workspace", "region_masks_implemented": False,
                                    "model_registration_implemented": True,
                                    "workspace_implemented": True,
-                                   "landmarks_implemented": False,
+                                   "landmarks_implemented": True,
                                    "export_targets": list(EXPORT_TARGETS), "exporters_implemented": False})
         if op == "profile.validate":
             if "profile_json" in command and "character_id" in command:
@@ -478,6 +486,9 @@ def apply(store, command):
                 profile["revision"] += 1
         if profile is not None:
             validate_profile(profile)
+            if op == "profile.update":
+                from . import landmarks
+                landmarks.guard_update(previous, profile, landmark_action)
         candidate = copy.deepcopy(store)
         if profile is None:
             del candidate["characters"][character_id]

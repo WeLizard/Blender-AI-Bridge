@@ -332,6 +332,8 @@ def navigate(context, command):
             view.update()
             area.tag_redraw()
             raise
+    from . import agent_view
+    agent_view.clear()
     return {"action": action, "target": _target_report(window, area, region),
             "before": before, "after": _state(view),
             "display_before": before_display,
@@ -339,7 +341,93 @@ def navigate(context, command):
                               "shading": space.shading.type}}
 
 
-def _render(context, window, area, region, view, width, height, path):
+def _draw_annotations(points, width, height):
+    """Draw pixel coordinates and visible point IDs into the bound offscreen."""
+    import blf
+    import gpu
+    from mathutils import Matrix
+    from gpu_extras.batch import batch_for_shader
+
+    projection = Matrix(((2 / width, 0, 0, -1), (0, 2 / height, 0, -1),
+                         (0, 0, 1, 0), (0, 0, 0, 1)))
+    shader = gpu.shader.from_builtin("UNIFORM_COLOR")
+    previous_blend = gpu.state.blend_get()
+    previous_depth = gpu.state.depth_test_get()
+    previous_mask = gpu.state.depth_mask_get()
+    gpu.matrix.push()
+    gpu.matrix.push_projection()
+    try:
+        gpu.matrix.load_matrix(Matrix.Identity(4))
+        gpu.matrix.load_projection_matrix(projection)
+        gpu.state.blend_set("ALPHA")
+        gpu.state.depth_test_set("NONE")
+        gpu.state.depth_mask_set(False)
+        step = max(64, ((max(width, height) // 8 + 31) // 32) * 32)
+        lines = []
+        for x in range(0, width, step):
+            lines.extend(((x, 0), (x, height)))
+        for y in range(0, height, step):
+            lines.extend(((0, y), (width, y)))
+        shader.bind()
+        shader.uniform_float("color", (.8, .8, .8, .25))
+        batch_for_shader(shader, "LINES", {"pos": lines}).draw(shader)
+        blf.size(0, 11)
+        for x in range(0, width, step):
+            blf.position(0, x + 3, height - 14, 0)
+            blf.color(0, 1, 1, 1, .9)
+            blf.draw(0, str(x))
+        for y in range(0, height, step):
+            blf.position(0, 3, height - y - 27, 0)
+            blf.color(0, 1, 1, 1, .9)
+            blf.draw(0, str(y))
+        occupied = []
+        for point in points:
+            if not point["in_frame"]:
+                continue
+            x, top_y = point["pixel_xy"]
+            y = height - top_y
+            ring = [(x + 8 * math.cos(i * math.tau / 24),
+                     y + 8 * math.sin(i * math.tau / 24)) for i in range(25)]
+            shader.bind()
+            shader.uniform_float("color", (.65, .65, .65, 1) if point["locked"] else (.1, .9, 1, 1))
+            batch_for_shader(shader, "LINE_STRIP", {"pos": ring}).draw(shader)
+            label = "#%d (%d,%d)" % (point["index"], round(x), round(top_y))
+            label_width = blf.dimensions(0, label)[0]
+            label_x = min(max(2, x + 12), max(2, width - label_width - 2))
+            if label_x < x + 10:
+                label_x = max(2, x - label_width - 12)
+            base_y = min(max(2, y + 7), max(2, height - 14))
+            candidate_y = base_y
+            for offset in range(0, height + 14, 14):
+                found = False
+                for delta in (offset, -offset):
+                    trial = base_y + delta
+                    if trial < 2 or trial > height - 14:
+                        continue
+                    if all(label_x + label_width < left or label_x > right or
+                           trial + 13 < bottom or trial > top
+                           for left, bottom, right, top in occupied):
+                        candidate_y = trial
+                        found = True
+                        break
+                if found:
+                    break
+            occupied.append((label_x, candidate_y, label_x + label_width, candidate_y + 13))
+            shader.bind()
+            shader.uniform_float("color", (1, .95, .5, .8))
+            batch_for_shader(shader, "LINES", {"pos": [(x, y), (label_x, candidate_y + 5)]}).draw(shader)
+            blf.position(0, label_x, candidate_y, 0)
+            blf.color(0, 1, .95, .5, 1)
+            blf.draw(0, label)
+    finally:
+        gpu.state.depth_mask_set(previous_mask)
+        gpu.state.depth_test_set(previous_depth)
+        gpu.state.blend_set(previous_blend)
+        gpu.matrix.pop_projection()
+        gpu.matrix.pop()
+
+
+def _render(context, window, area, region, view, width, height, path, annotations=None):
     import bpy
     import gpu
 
@@ -352,11 +440,20 @@ def _render(context, window, area, region, view, width, height, path):
             view.update()
             view_matrix = view.view_matrix.copy()
             projection_matrix = view.window_matrix.copy()
+            matrices = {"view_matrix": [[float(v) for v in row] for row in view_matrix],
+                        "projection_matrix": [[float(v) for v in row] for row in projection_matrix]}
+            points = None
+            if annotations is not None:
+                from . import agent_view
+                points = agent_view.annotated_points(annotations, matrices["view_matrix"],
+                                                     matrices["projection_matrix"], width, height)
             with offscreen.bind():
                 offscreen.draw_view3d(window.scene, context.view_layer,
                                       area.spaces.active, region, view_matrix,
                                       projection_matrix, do_color_management=True,
                                       draw_background=True)
+                if points is not None:
+                    _draw_annotations(points, width, height)
                 buffer = gpu.state.active_framebuffer_get().read_color(
                     0, 0, width, height, 4, 0, "FLOAT")
                 buffer.dimensions = width * height * 4
@@ -373,6 +470,7 @@ def _render(context, window, area, region, view, width, height, path):
             core.fail("capture_failed", "Blender did not save a valid PNG")
         if int.from_bytes(header[16:20], "big") != width or int.from_bytes(header[20:24], "big") != height:
             core.fail("capture_failed", "Saved PNG has unexpected dimensions")
+        return {"matrices": matrices, "points": points}
     except core.StudioError:
         raise
     except Exception as exc:
@@ -392,7 +490,8 @@ def observe(context, command):
 
     if not isinstance(command, dict):
         core.fail("schema", "Command must be an object")
-    fields = {"command", "window_id", "area_id", "region_id", "path", "max_size", "overwrite"}
+    fields = {"command", "window_id", "area_id", "region_id", "path", "max_size", "overwrite",
+              "annotations", "character_id"}
     if set(command) - fields or "path" not in command:
         core.fail("schema", "Invalid view.observe fields")
     if bpy.app.background:
@@ -406,6 +505,12 @@ def observe(context, command):
     overwrite = command.get("overwrite", False)
     if type(overwrite) is not bool:
         core.fail("schema", "overwrite must be Boolean", "overwrite")
+    annotated = "annotations" in command
+    if annotated:
+        if command["annotations"] != "landmarks_v1" or "character_id" not in command:
+            core.fail("schema", "annotations requires landmarks_v1 and character_id")
+    elif "character_id" in command:
+        core.fail("schema", "character_id requires annotations=landmarks_v1")
     if os.path.lexists(path) and not overwrite:
         core.fail("file_exists", "Capture path exists; pass overwrite=true explicitly")
     directory = os.path.dirname(path)
@@ -418,10 +523,21 @@ def observe(context, command):
     width = max(2, round(region.width * scale))
     height = max(2, round(region.height * scale))
     state = _state(view)
+    prepared = None
+    if annotated:
+        from . import agent_view
+        with context.temp_override(window=window, area=area, region=region):
+            if window.scene != context.scene:
+                core.fail("context", "Observed character must belong to the target window scene")
+            prepared = agent_view.prepare(context, command["character_id"])
     fd, temporary = tempfile.mkstemp(prefix=".rig_studio_observe_", suffix=".png", dir=directory)
     os.close(fd)
     try:
-        _render(context, window, area, region, view, width, height, temporary)
+        if annotated:
+            rendered = _render(context, window, area, region, view, width, height, temporary,
+                               annotations=prepared["points"])
+        else:
+            _render(context, window, area, region, view, width, height, temporary)
         with open(temporary, "rb") as file:
             digest = hashlib.file_digest(file, "sha256").hexdigest()
         if overwrite:
@@ -432,11 +548,25 @@ def observe(context, command):
             except FileExistsError:
                 core.fail("file_exists", "Capture path was created during drawing; existing file was preserved")
             os.unlink(temporary)
-        return {"path": path, "source": "viewport_offscreen", "sha256": digest,
+        response = {"path": path, "source": "viewport_offscreen", "sha256": digest,
                 "image": {"width": width, "height": height, "format": "PNG"},
                 "target": _target_report(window, area, region), "view": state,
                 "display": {"overlays": bool(area.spaces.active.overlay.show_overlays),
                             "shading": area.spaces.active.shading.type}}
+        if annotated:
+            with context.temp_override(window=window, area=area, region=region):
+                token, snapshot = agent_view.publish(context, window, area, region, view, path, digest,
+                                                      width, height, rendered["matrices"], prepared)
+            response["annotations"] = {"version": "landmarks_v1", "character_id": prepared["character_id"],
+                                       "profile_revision": prepared["revision"],
+                                       "scene_token": prepared["scene_token"],
+                                       "source_fingerprint": prepared["source_fingerprint"],
+                                       "points": rendered["points"],
+                                       "pixel_frame": "top_left_edges_x_right_y_down"}
+            response["snapshot_token"] = token
+            response["snapshot"] = {key: value for key, value in snapshot.items()
+                                    if key != "created"}
+        return response
     finally:
         if os.path.lexists(temporary):
             os.unlink(temporary)

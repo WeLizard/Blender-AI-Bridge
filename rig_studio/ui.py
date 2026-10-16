@@ -5,34 +5,114 @@ import uuid
 import bpy
 from bpy.props import StringProperty, EnumProperty, FloatProperty
 from bpy_extras.io_utils import ImportHelper, ExportHelper
-from . import core, adapter
+from . import core, adapter, landmark_ui, modules, extensions
 
 _TARGET_LABELS = {"unity": "Unity", "unreal": "Unreal Engine", "godot": "Godot",
                   "threejs": "Three.js", "custom": "Своя"}
+_CHARACTER_ENUM_DESCRIPTION = "Профиль персонажа"
+# Blender may keep pointers to enum strings after an items callback returns.
+# Keep every dynamic identifier/name alive until the RNA property is removed.
+_CHARACTER_ENUM_STRINGS = {}
+_BIND_ENUM_STRINGS = {}
+_BIND_ENUM_CACHE = {}
+
+_SLOT_LABELS = {"pelvis": "Таз", "base": "Начало", "tip": "Конец",
+                "head": "Голова", "shoulder": "Плечо", "elbow": "Локоть",
+                "wrist": "Запястье", "hip": "Бедро", "knee": "Колено",
+                "ankle": "Голеностоп", "toe": "Носок", "pivot": "Шарнир",
+                "origin": "Начало взгляда", "target": "Цель взгляда"}
+
+
+def _character_enum_string(value):
+    return _CHARACTER_ENUM_STRINGS.setdefault(value, value)
+
+
+def _bind_enum_string(value):
+    return _BIND_ENUM_STRINGS.setdefault(value, value)
+
+
+def _binding_profile(context):
+    if context is None:
+        return None
+    response = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+    return response["result"].get("profile") if response["ok"] else None
+
+
+def _binding_slots(self, context):
+    profile = _binding_profile(context)
+    row = profile["modules"].get(self.module_id) if profile else None
+    kind = row.get("module_type") if row else None
+    slots = modules.SPECS[kind][2] if kind in modules.SPECS else ()
+    signature = ("slots", kind)
+    if signature not in _BIND_ENUM_CACHE:
+        _BIND_ENUM_CACHE[signature] = (("NONE", "Выбери часть", "Сначала выбери слот модуля", 0),) + tuple((_bind_enum_string(slot),
+            _bind_enum_string(_SLOT_LABELS.get(slot, slot)),
+            _bind_enum_string("Сустав для модуля " + kind), index)
+            for index, slot in enumerate(slots, 1))
+    return _BIND_ENUM_CACHE[signature]
+
+
+def _bound_slots(self, context):
+    profile = _binding_profile(context)
+    row = profile["modules"].get(self.module_id) if profile else None
+    refs = row.get("landmark_refs", {}) if row else {}
+    points = profile["landmarks"] if profile else {}
+    entries = tuple((slot, points[point_id].get("name", point_id))
+                    for slot, point_id in refs.items())
+    signature = ("bound_slots", entries)
+    if signature not in _BIND_ENUM_CACHE:
+        _BIND_ENUM_CACHE[signature] = (("NONE", "Выбери связь", "Выбери заполненный слот", 0),) + tuple(
+            (_bind_enum_string(slot),
+             _bind_enum_string(_SLOT_LABELS.get(slot, slot) + " · " + name),
+             _bind_enum_string("Снять связь, сохранив точку на модели"), index)
+            for index, (slot, name) in enumerate(entries, 1))
+    return _BIND_ENUM_CACHE[signature]
+
+
+def _binding_points(self, context):
+    from . import landmarks
+    profile = _binding_profile(context)
+    points = landmarks.points(profile) if profile else {}
+    signature = ("points", tuple((key, row["name"], row.get("role"))
+                                 for key, row in points.items()))
+    if signature not in _BIND_ENUM_CACHE:
+        _BIND_ENUM_CACHE[signature] = (("NONE", "Выбери точку", "Сначала выбери сустав модели", 0),) + tuple((_bind_enum_string(key),
+            _bind_enum_string(row["name"] + (" · " + row["role"] if row.get("role") else "")),
+            _bind_enum_string("Точка на зарегистрированной модели"), index)
+            for index, (key, row) in enumerate(points.items(), 1))
+    return _BIND_ENUM_CACHE[signature]
+
+
+def _character_rows(self):
+    try:
+        store = core.read_store(getattr(self, adapter.STORE_PROPERTY, ""))
+        return tuple((profile["id"], profile["name"], profile["revision"], index)
+                     for index, profile in enumerate(store["characters"].values(), 1))
+    except core.StudioError:
+        return ()
 
 
 def _characters(self, context):
-    try:
-        store = core.read_store(getattr(self, adapter.STORE_PROPERTY, ""))
-        items = [(p["id"], p["name"], "Ревизия " + str(p["revision"]), "NONE", i)
-                 for i, p in enumerate(store["characters"].values(), 1)]
-    except core.StudioError:
-        items = []
-    # Blender's dynamic enum strings need persistent references.
-    _characters.items = [("NONE", "Не выбран", "Создай, выбери или импортируй профиль", "NONE", 0)] + items
+    signature = _character_rows(self)
+    # Blender retains pointers to these strings. Reuse the exact tuple until its
+    # visible contents change; RNA getters/setters must never rebuild this cache.
+    if getattr(_characters, "signature", None) != signature:
+        _characters.items = (("NONE", "Не выбран", "Создай, выбери или импортируй профиль", "NONE", 0),) + tuple(
+            (_character_enum_string(identifier), _character_enum_string(name),
+             _CHARACTER_ENUM_DESCRIPTION, "NONE", index)
+            for identifier, name, revision, index in signature)
+        _characters.signature = signature
     return _characters.items
 
 
 def _get_character(self):
-    for item in _characters(self, None):
-        if item[0] == self.rig_studio_active_id:
-            return item[4]
-    return 0
+    return next((index for identifier, _, _, index in _character_rows(self)
+                 if identifier == self.rig_studio_active_id), 0)
 
 
 def _set_character(self, value):
-    self.rig_studio_active_id = next((item[0] for item in _characters(self, None)
-                                     if item[4] == value and item[0] != "NONE"), "")
+    self.rig_studio_active_id = next((identifier for identifier, _, _, index in _character_rows(self)
+                                     if index == value), "")
 
 
 def _active(context):
@@ -53,7 +133,25 @@ def _error_message(response):
                 "capability": "Установи и включи совместимый Rigify",
                 "ownership": "Диагностическая коллекция неоднозначна или неполна",
                 "host_error": "Ошибка Blender; подробности доступны в ответе API",
-                "build_failed": "Rigify не завершил диагностическую сборку"}
+                "build_failed": "Rigify не завершил диагностическую сборку",
+                "landmark_locked": "Сначала освободи закреплённый сустав",
+                "landmark_space": "Система координат суставов несовместима с моделью",
+                "stale_landmarks": "Источник суставов изменился: восстанови совместимый профиль",
+                "duplicate_landmark_role": "Этот сустав уже задан — выбери его для перемещения",
+                "landmark_role": "Роль сустава нельзя менять после создания",
+                "module_conflict": "Схема уже существует; сначала проверь её",
+                "module_root": "В схеме должен быть один корневой модуль",
+                "port_type": "Выбранные соединения модулей несовместимы",
+                "port_capacity": "К этому соединению уже прикреплён модуль"}
+    messages.update({"module_missing": "Выбери поддерживаемый модуль схемы",
+                     "module_unsupported": "Этот тип модуля пока не поддерживается",
+                     "module_slot": "У модуля нет такого сустава",
+                     "unmanaged_landmark": "Выбери отмеченный сустав зарегистрированной модели",
+                     "duplicate_module_point": "Для разных частей одного модуля нужны разные точки"})
+    messages.update({"fit_frame": "Для первой подгонки нужен человек в метрах, Z вверх и -Y вперёд",
+                     "fit_unsupported": "Первая подгонка поддерживает исходную схему «Человек»",
+                     "fit_bindings": "Исправь чужие или противоречивые связи суставов",
+                     "fit_geometry": "Проверь расположение суставов нейтральной позы"})
     messages.update({"source_invalid": "Модель не подходит: " + response["error"]["message"],
                      "source_missing": "Исходная модель отсутствует в сцене",
                      "stale_source": "Геометрия, положение или единицы изменились: обнови модель",
@@ -110,6 +208,325 @@ class RIGSTUDIO_OT_create(bpy.types.Operator):
     def execute(self, context):
         return _run(self, {"command": "profile.create", "name": self.name,
                            "export_target": self.export_target}, context)
+
+
+def _template_changed(operator, context):
+    if not operator.character_id or not operator.expected_scene_token:
+        return
+    try:
+        revision = int(operator.expected_revision)
+    except ValueError:
+        return
+    preview = adapter.execute({"command": "module.template.preview",
+        "character_id": operator.character_id, "expected_revision": revision,
+        "expected_scene_token": operator.expected_scene_token,
+        "template_id": operator.template_id}, context)
+    operator.preview_json = core.dumps(preview["result"]) if preview["ok"] else ""
+
+
+class RIGSTUDIO_OT_template(bpy.types.Operator):
+    bl_idname = "rig_studio.template"
+    bl_label = "Создать схему рига"
+    bl_description = "Добавить дерево модулей; кости и веса пока не создаются"
+    bl_options = {"REGISTER", "UNDO"}
+    template_id: EnumProperty(name="Основа", items=[
+        ("human", "Человек", "Две руки и две ноги"),
+        ("biped_animal", "Двуногий зверь", "Две руки, две ноги и хвост"),
+        ("synthetic_six_limb", "Шесть конечностей", "Четыре руки и две ноги")],
+        update=_template_changed)
+    character_id: StringProperty(options={"HIDDEN"})
+    expected_revision: StringProperty(options={"HIDDEN"})
+    expected_scene_token: StringProperty(options={"HIDDEN"})
+    preview_json: StringProperty(options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        response = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+        if not response["ok"] or not response["result"].get("profile"):
+            self.report({"ERROR"}, "Выбери профиль персонажа")
+            return {"CANCELLED"}
+        profile = response["result"]["profile"]
+        if profile["modules"]:
+            self.report({"ERROR"}, "Схема уже существует")
+            return {"CANCELLED"}
+        self.character_id = profile["id"]
+        self.expected_revision = str(profile["revision"])
+        self.expected_scene_token = response["result"]["scene_token"]
+        _template_changed(self, context)
+        if not self.preview_json:
+            self.report({"ERROR"}, "Не удалось показать схему")
+            return {"CANCELLED"}
+        return context.window_manager.invoke_props_dialog(self)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, "template_id", text="Основа")
+        try:
+            plan = core.loads(self.preview_json)
+        except core.StudioError:
+            layout.label(text="Предпросмотр устарел — открой заново", icon="ERROR")
+            return
+        if plan["template_id"] != self.template_id:
+            layout.label(text="Выбор изменился — открой создание заново", icon="ERROR")
+            return
+        box = layout.box()
+        box.label(text="Будет добавлено: %d модулей" % len(plan["tree"]))
+        for row in plan["tree"]:
+            box.label(text=("· " * min(row["depth"], 4)) + row["name"])
+        layout.label(text="Суставы, кости и веса не создаются", icon="INFO")
+        layout.label(text="Подтверди схему кнопкой OK")
+
+    def execute(self, context):
+        try:
+            preview = core.loads(self.preview_json)
+        except core.StudioError:
+            self.report({"ERROR"}, "Предпросмотр устарел — открой создание заново")
+            return {"CANCELLED"}
+        if preview.get("template_id") != self.template_id:
+            self.report({"ERROR"}, "Выбор изменился — открой создание заново")
+            return {"CANCELLED"}
+        try:
+            revision = int(self.expected_revision)
+        except ValueError:
+            self.report({"ERROR"}, "Открой создание схемы заново")
+            return {"CANCELLED"}
+        return _run(self, {"command": "module.template.apply", "character_id": self.character_id,
+                           "expected_revision": revision,
+                           "expected_scene_token": self.expected_scene_token,
+                           "template_id": self.template_id}, context)
+
+
+class RIGSTUDIO_OT_bind_joint(bpy.types.Operator):
+    bl_idname = "rig_studio.bind_joint"
+    bl_label = "Связать сустав с модулем"
+    bl_description = "Выбрать отмеченный сустав для части будущего рига; кости пока не создаются"
+    bl_options = {"REGISTER", "UNDO"}
+    module_id: StringProperty(options={"HIDDEN"})
+    character_id: StringProperty(options={"HIDDEN"})
+    expected_revision: StringProperty(options={"HIDDEN"})
+    expected_scene_token: StringProperty(options={"HIDDEN"})
+    slot: EnumProperty(name="Часть", description="Какой сустав модуля назначить",
+                       items=_binding_slots)
+    landmark_id: EnumProperty(name="Точка на модели", description="Отмеченный сустав персонажа",
+                              items=_binding_points)
+
+    def invoke(self, context, event):
+        response = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+        if not response["ok"] or not response["result"].get("profile"):
+            self.report({"ERROR"}, "Выбери профиль персонажа")
+            return {"CANCELLED"}
+        profile = response["result"]["profile"]
+        module = profile["modules"].get(self.module_id)
+        if not module or module.get("module_type") not in modules.SPECS:
+            self.report({"ERROR"}, "Выбери модуль схемы")
+            return {"CANCELLED"}
+        if len(_binding_points(self, context)) <= 1:
+            self.report({"ERROR"}, "Сначала отметь суставы на модели")
+            return {"CANCELLED"}
+        self.character_id = profile["id"]
+        self.expected_revision = str(profile["revision"])
+        self.expected_scene_token = response["result"]["scene_token"]
+        return context.window_manager.invoke_props_dialog(self)
+
+    def draw(self, context):
+        layout = self.layout
+        profile = _binding_profile(context)
+        module = profile["modules"].get(self.module_id) if profile else None
+        layout.label(text=module["name"] if module else "Модуль изменился", icon="BONE_DATA")
+        layout.prop(self, "slot")
+        layout.prop(self, "landmark_id")
+        layout.label(text="Точка будет связана со слотом схемы", icon="INFO")
+        layout.label(text="Кости и веса пока не создаются")
+
+    def execute(self, context):
+        try:
+            revision = int(self.expected_revision)
+        except ValueError:
+            self.report({"ERROR"}, "Открой назначение сустава заново")
+            return {"CANCELLED"}
+        if self.slot in ("", "NONE") or self.landmark_id in ("", "NONE"):
+            self.report({"ERROR"}, "Выбери часть модуля и точку на модели")
+            return {"CANCELLED"}
+        return _run(self, {"command": "module.bind", "character_id": self.character_id,
+                           "expected_revision": revision,
+                           "expected_scene_token": self.expected_scene_token,
+                           "module_id": self.module_id, "slot": self.slot,
+                           "landmark_id": self.landmark_id}, context)
+
+
+class RIGSTUDIO_OT_unbind_joint(bpy.types.Operator):
+    bl_idname = "rig_studio.unbind_joint"
+    bl_label = "Снять связь сустава с модулем"
+    bl_description = "Освободить слот модуля; точка на модели сохраняется"
+    bl_options = {"REGISTER", "UNDO"}
+    module_id: StringProperty(options={"HIDDEN"})
+    character_id: StringProperty(options={"HIDDEN"})
+    expected_revision: StringProperty(options={"HIDDEN"})
+    expected_scene_token: StringProperty(options={"HIDDEN"})
+    slot: EnumProperty(name="Связь", description="Заполненный слот модуля", items=_bound_slots)
+
+    def invoke(self, context, event):
+        response = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+        if not response["ok"] or not response["result"].get("profile"):
+            self.report({"ERROR"}, "Выбери профиль персонажа")
+            return {"CANCELLED"}
+        profile = response["result"]["profile"]
+        module = profile["modules"].get(self.module_id)
+        if not module or module.get("module_type") not in modules.SPECS:
+            self.report({"ERROR"}, "Выбери модуль схемы")
+            return {"CANCELLED"}
+        if not module.get("landmark_refs"):
+            self.report({"ERROR"}, "В модуле нет связей с точками")
+            return {"CANCELLED"}
+        self.character_id = profile["id"]
+        self.expected_revision = str(profile["revision"])
+        self.expected_scene_token = response["result"]["scene_token"]
+        return context.window_manager.invoke_props_dialog(self)
+
+    def draw(self, context):
+        self.layout.prop(self, "slot")
+        self.layout.label(text="Точка на модели сохраняется", icon="INFO")
+        self.layout.label(text="Удалить её можно после снятия всех связей")
+
+    def execute(self, context):
+        try:
+            revision = int(self.expected_revision)
+        except ValueError:
+            self.report({"ERROR"}, "Открой снятие связи заново")
+            return {"CANCELLED"}
+        if self.slot in ("", "NONE"):
+            self.report({"ERROR"}, "Выбери существующую связь")
+            return {"CANCELLED"}
+        return _run(self, {"command": "module.unbind", "character_id": self.character_id,
+                           "expected_revision": revision,
+                           "expected_scene_token": self.expected_scene_token,
+                           "module_id": self.module_id, "slot": self.slot}, context)
+
+
+class RIGSTUDIO_OT_auto_bind(bpy.types.Operator):
+    bl_idname = "rig_studio.auto_bind"
+    bl_label = "Связать по ролям"
+    bl_description = "Предложить связи для отмеченных плеч, локтей, коленей и других известных суставов"
+    bl_options = {"REGISTER", "UNDO"}
+    character_id: StringProperty(options={"HIDDEN"})
+    expected_revision: StringProperty(options={"HIDDEN"})
+    expected_scene_token: StringProperty(options={"HIDDEN"})
+    preview_json: StringProperty(options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        response = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+        if not response["ok"] or not response["result"].get("profile"):
+            self.report({"ERROR"}, "Выбери профиль персонажа")
+            return {"CANCELLED"}
+        profile = response["result"]["profile"]
+        self.character_id = profile["id"]
+        self.expected_revision = str(profile["revision"])
+        self.expected_scene_token = response["result"]["scene_token"]
+        preview = adapter.execute({"command": "module.auto_bind.preview",
+            "character_id": self.character_id, "expected_revision": profile["revision"],
+            "expected_scene_token": self.expected_scene_token}, context)
+        if not preview["ok"]:
+            self.report({"ERROR"}, _error_message(preview))
+            return {"CANCELLED"}
+        if not preview["result"]["assigned"]:
+            self.report({"INFO"}, "Подходящих свободных слотов нет")
+            return {"CANCELLED"}
+        self.preview_json = core.dumps(preview["result"])
+        return context.window_manager.invoke_props_dialog(self, width=680)
+
+    def draw(self, context):
+        layout = self.layout
+        try:
+            plan = core.loads(self.preview_json)
+        except core.StudioError:
+            layout.label(text="Предпросмотр устарел — открой заново", icon="ERROR")
+            return
+        profile = _binding_profile(context)
+        if profile is None or profile["id"] != self.character_id:
+            layout.label(text="Профиль изменился — открой предпросмотр заново", icon="ERROR")
+            return
+        layout.label(text="Новые связи: %d" % len(plan["assigned"]))
+        assigned = layout.box()
+        for item in plan["assigned"]:
+            module = profile["modules"].get(item["module_id"], {})
+            point = profile["landmarks"].get(item["landmark_id"], {})
+            assigned.label(text="%s · %s ← %s (%s)" % (
+                module.get("name", "?"), _SLOT_LABELS.get(item["slot"], item["slot"]),
+                point.get("name", "?"), item["role"]))
+        if plan["skipped"]:
+            skipped = layout.box()
+            skipped.label(text="Без изменения: %d" % len(plan["skipped"]))
+            reasons = {"point_missing": "точка не отмечена", "repeated_limb": "несколько конечностей",
+                       "manual_binding": "сохранена ручная связь",
+                       "duplicate_in_module": "точка уже в этом модуле"}
+            for item in plan["skipped"]:
+                module = profile["modules"].get(item["module_id"], {})
+                skipped.label(text="%s · %s: %s" % (
+                    module.get("name", "?"), _SLOT_LABELS.get(item["slot"], item["slot"]),
+                    reasons.get(item["reason"], item["reason"])))
+        layout.label(text="Это сопоставление подписей, не проверка анатомии", icon="INFO")
+        layout.label(text="Кости и веса пока не создаются")
+
+    def execute(self, context):
+        try:
+            revision = int(self.expected_revision)
+            preview = core.loads(self.preview_json)
+        except (ValueError, core.StudioError):
+            self.report({"ERROR"}, "Открой назначение по ролям заново")
+            return {"CANCELLED"}
+        if not preview.get("assigned"):
+            self.report({"ERROR"}, "В предпросмотре нет связей")
+            return {"CANCELLED"}
+        return _run(self, {"command": "module.auto_bind.apply", "character_id": self.character_id,
+                           "expected_revision": revision,
+                           "expected_scene_token": self.expected_scene_token}, context)
+
+
+class RIGSTUDIO_OT_fit_preview(bpy.types.Operator):
+    bl_idname = "rig_studio.fit_preview"
+    bl_label = "Проверить подгонку"
+    bl_description = "Показать готовность точек к первой сборке человека; сцену не изменяет"
+    bl_options = {"REGISTER"}
+    preview_json: StringProperty(options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        response = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+        if not response["ok"] or not response["result"].get("profile"):
+            self.report({"ERROR"}, "Выбери профиль персонажа")
+            return {"CANCELLED"}
+        profile = response["result"]["profile"]
+        preview = adapter.execute({"command": "rig.fit.preview", "character_id": profile["id"],
+            "expected_revision": profile["revision"],
+            "expected_scene_token": response["result"]["scene_token"]}, context)
+        if not preview["ok"]:
+            self.report({"ERROR"}, _error_message(preview))
+            return {"CANCELLED"}
+        self.preview_json = core.dumps(preview["result"])
+        return context.window_manager.invoke_props_dialog(self, width=620)
+
+    def draw(self, context):
+        layout = self.layout
+        try:
+            plan = core.loads(self.preview_json)
+        except core.StudioError:
+            layout.label(text="Предпросмотр недоступен", icon="ERROR")
+            return
+        if plan["missing_roles"] or plan["missing_bindings"]:
+            layout.label(text="Для подгонки ещё нужны точки и связи", icon="ERROR")
+            for role in plan["missing_roles"]:
+                layout.label(text="Отметь сустав: " + role)
+            if plan["missing_bindings"]:
+                layout.label(text="Свяжи слоты: %d" % len(plan["missing_bindings"]))
+                for item in plan["missing_bindings"]:
+                    layout.label(text=item["role"] + " → " + item["slot"])
+        else:
+            layout.label(text="15 основных суставов прошли числовые проверки", icon="CHECKMARK")
+            layout.label(text="Расчётные точки требуют проверки:")
+            for item in plan["estimates"]:
+                layout.label(text=item["name"] + " · не проверено")
+        layout.label(text="Риг и веса ещё не создавались", icon="INFO")
+
+    def execute(self, context):
+        return {"FINISHED"}
 
 
 def _selected_meshes(self, context):
@@ -330,7 +747,12 @@ class RIGSTUDIO_OT_import(bpy.types.Operator, ImportHelper):
                 text = file.read(core.MAX_JSON_BYTES + 1)
             profile = core.loads(text)
             core.validate_profile(profile)
-            command = {"command": "profile.import", "profile_json": text}
+            read = adapter.execute({"command": "profile.read"}, context)
+            if not read["ok"]:
+                self.report({"ERROR"}, _error_message(read))
+                return {"CANCELLED"}
+            command = {"command": "profile.import", "profile_json": text,
+                       "expected_scene_token": read["result"]["scene_token"]}
             store = core.read_store(getattr(context.scene, adapter.STORE_PROPERTY))
             if profile["id"] in store["characters"]:
                 command["expected_revision"] = store["characters"][profile["id"]]["revision"]
@@ -442,12 +864,81 @@ class RIGSTUDIO_PT_main(bpy.types.Panel):
                 layout.operator("rig_studio.model", text="Целевой рост", icon="DRIVER_DISTANCE").action = "HEIGHT"
             else:
                 layout.label(text="Выдели тело; оно станет основой измерения")
-            layout.operator("rig_studio.model", text="Зарегистрировать выделенную модель",
+            layout.operator("rig_studio.model", text="Выбрать выделенную модель",
                             icon="OUTLINER_OB_MESH").action = "REGISTER"
-            layout.label(text="Шаг 2 · Точки — в разработке", icon="INFO")
+            landmark_ui.draw_panel(layout, context, profile)
+            for section in extensions.panel_sections():
+                try:
+                    section.draw_fn(layout, context, profile)
+                except Exception as exc:
+                    layout.label(text=section.section_id + ": " + str(exc)[:80], icon="ERROR")
         else:
             layout.label(text="Профиль не выбран")
             layout.label(text="Создай профиль, чтобы продолжить")
+
+
+class RIGSTUDIO_PT_construction(bpy.types.Panel):
+    bl_label = "Шаг 3 · Конструкция"
+    bl_idname = "RIGSTUDIO_PT_construction"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Rig Studio"
+    bl_parent_id = "RIGSTUDIO_PT_main"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        layout = self.layout
+        response = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+        if not response["ok"] or not response["result"].get("profile"):
+            layout.label(text="Сначала выбери профиль персонажа")
+            return
+        profile = response["result"]["profile"]
+        report = modules.inspect(profile)
+        if not profile["modules"]:
+            layout.label(text="Выбери основу будущего рига")
+            layout.operator("rig_studio.template", text="Создать схему", icon="OUTLINER_OB_ARMATURE")
+            layout.label(text="Создаётся дерево, без костей и весов", icon="INFO")
+            return
+        layout.label(text="Модули: %d" % report["typed_count"])
+        if report["legacy_count"]:
+            layout.label(text="Старый формат: %d" % report["legacy_count"], icon="ERROR")
+        if report["unsupported"]:
+            layout.label(text="Неподдерживаемых: %d" % len(report["unsupported"]), icon="ERROR")
+        layout.label(text="Суставов для привязки: %d" % len(report["missing_landmarks"]))
+        layout.operator("rig_studio.auto_bind", text="Связать известные суставы", icon="LINKED")
+        layout.operator("rig_studio.fit_preview", text="Проверить подгонку", icon="VIEWZOOM")
+        if report["unmanaged_landmarks"]:
+            layout.label(text="Чужих точек: %d" % len(report["unmanaged_landmarks"]), icon="ERROR")
+        if report["role_conflicts"] or report["duplicate_slots"]:
+            layout.label(text="Проверь привязки суставов", icon="ERROR")
+        tree = layout.box()
+        for row in report["tree"]:
+            line = tree.row(align=True)
+            line.label(text=("· " * min(row["depth"], 4)) + row["name"])
+            module = profile["modules"][row["id"]]
+            spec = modules.SPECS.get(module.get("module_type"))
+            if spec and spec[2]:
+                line.operator("rig_studio.bind_joint", text="Связать", icon="BONE_DATA").module_id = row["id"]
+                if module["landmark_refs"]:
+                    line.operator("rig_studio.unbind_joint", text="Снять связь", icon="UNLINKED").module_id = row["id"]
+        layout.label(text="Кости и веса ещё не собраны", icon="INFO")
+
+
+class RIGSTUDIO_PT_landmark_advanced(bpy.types.Panel):
+    bl_label = "Суставы · Дополнительно"
+    bl_idname = "RIGSTUDIO_PT_landmark_advanced"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Rig Studio"
+    bl_parent_id = "RIGSTUDIO_PT_main"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        response = adapter.execute({"command": "profile.read", "character_id": _active(context)}, context)
+        if response["ok"] and response["result"].get("profile"):
+            landmark_ui.draw_advanced(self.layout, context, response["result"]["profile"])
+        else:
+            self.layout.label(text="Выбери профиль персонажа")
 
 
 class RIGSTUDIO_PT_additional(bpy.types.Panel):
@@ -520,14 +1011,17 @@ class RIGSTUDIO_PT_compatibility(bpy.types.Panel):
                 box.label(text="Адаптер Faceit в разработке", icon="INFO")
 
 
-CLASSES = (RIGSTUDIO_OT_command, RIGSTUDIO_OT_create, RIGSTUDIO_OT_model,
+CLASSES = (RIGSTUDIO_OT_command, RIGSTUDIO_OT_create, RIGSTUDIO_OT_template,
+           RIGSTUDIO_OT_bind_joint, RIGSTUDIO_OT_unbind_joint, RIGSTUDIO_OT_auto_bind, RIGSTUDIO_OT_fit_preview,
+           RIGSTUDIO_OT_model,
            RIGSTUDIO_OT_workspace, RIGSTUDIO_OT_action,
            RIGSTUDIO_OT_import, RIGSTUDIO_OT_export, RIGSTUDIO_OT_capture_views,
-           RIGSTUDIO_OT_restore_window, RIGSTUDIO_PT_main,
-           RIGSTUDIO_PT_additional, RIGSTUDIO_PT_compatibility)
+           RIGSTUDIO_OT_restore_window, RIGSTUDIO_PT_main, RIGSTUDIO_PT_construction,
+           RIGSTUDIO_PT_landmark_advanced, RIGSTUDIO_PT_additional, RIGSTUDIO_PT_compatibility)
 
 
 def register():
+    landmark_ui.register()
     for cls in CLASSES:
         if not cls.is_registered:
             bpy.utils.register_class(cls)
@@ -554,6 +1048,7 @@ def register():
 
 
 def unregister():
+    landmark_ui.unregister()
     for handlers in (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post,
                      bpy.app.handlers.load_post):
         if adapter.invalidate_scene_sessions in handlers:
@@ -566,3 +1061,9 @@ def unregister():
     for cls in reversed(CLASSES):
         if cls.is_registered:
             bpy.utils.unregister_class(cls)
+    # Drop the pointer pool only after Blender no longer has the RNA property.
+    _CHARACTER_ENUM_STRINGS.clear()
+    _BIND_ENUM_STRINGS.clear()
+    _BIND_ENUM_CACHE.clear()
+    _characters.signature = None
+    _characters.items = ()

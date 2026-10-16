@@ -3,8 +3,9 @@ import threading
 import sys
 import hashlib
 import uuid
+import copy
 from bpy.app.handlers import persistent
-from . import core, model, workspace
+from . import core, model, workspace, landmarks, modules, extensions
 
 STORE_PROPERTY = "rig_studio_profiles"
 OWNER_TAG = "rig_studio_character_id"
@@ -16,6 +17,8 @@ _SCENE_SESSIONS = {}
 def invalidate_scene_sessions(*_args):
     """Undo/redo/load may recreate an earlier store with the same revision (ABA)."""
     _SCENE_SESSIONS.clear()
+    from . import agent_view
+    agent_view.clear()
 
 
 def _scene_token(scene, serialized):
@@ -61,6 +64,8 @@ def capabilities():
                    "faceit": {"detected": bool(faceit_modules), "modules": faceit_modules,
                               "enabled": any(addon_utils.check(n)[1] for n in faceit_modules),
                               "usable": False, "reason": "RS1 discovers Faceit only; no Faceit adapter"}})
+    result["commands"].extend(extensions.command_names())
+    result["extensions"] = list(extensions.command_names())
     return result
 
 
@@ -243,9 +248,10 @@ def execute(command, context=None):
         core._bounded(command)
         core._object(command, "command")
         op = command.get("command")
-        if op in {"view.navigate", "view.observe"}:
-            from . import live_view
-            handler = live_view.navigate if op == "view.navigate" else live_view.observe
+        if op in {"view.navigate", "view.observe", "view.locate"}:
+            from . import agent_view, live_view
+            handler = {"view.navigate": live_view.navigate, "view.observe": live_view.observe,
+                       "view.locate": agent_view.locate}[op]
             return core.success(handler(context, command))
         if op in {"window.inspect", "window.restore", "view.inspect", "view.capture"}:
             from . import window, view
@@ -277,6 +283,134 @@ def execute(command, context=None):
         if expected_token is not None and expected_token != token:
             core.fail("stale_session", "Scene was changed or undone; read the profile again")
         op = command.get("command")
+        if op == "landmark.propose":
+            profile = core._profile(store, command.get("character_id"))
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            landmarks.preflight(profile, context)
+            return core.success(landmarks.propose(profile, command))
+        extension = extensions.command(op)
+        if extension is not None:
+            extensions.validate_fields(extension, command)
+            profile = core._profile(store, command["character_id"])
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            current_model = model.current_model(profile, context)
+            result = extension.handler(context, copy.deepcopy(profile),
+                                       copy.deepcopy(command), current_model)
+            core._bounded(result)
+            if extension.access == "profile_write":
+                core._object(result, "patch")
+                response = execute({"command": "profile.update", "character_id": profile["id"],
+                    "expected_revision": profile["revision"],
+                    "expected_scene_token": expected_token, "patch": result}, context)
+                if response["ok"]:
+                    response["result"]["extension_command"] = op
+                return response
+            return core.success(result)
+        if op == "landmark.inspect":
+            core._keys(command, {"command", "character_id"}, "command")
+            return core.success(landmarks.inspect(core._profile(store, command["character_id"]), context))
+        if op == "module.inspect":
+            core._keys(command, {"command", "character_id"}, "command")
+            return core.success(modules.inspect(core._profile(store, command["character_id"])))
+        if op in {"module.bind", "module.unbind"}:
+            fields = {"command", "character_id", "expected_revision",
+                      "expected_scene_token", "module_id", "slot"}
+            if op == "module.bind":
+                fields.add("landmark_id")
+            core._keys(command, fields, "command")
+            profile = core._profile(store, command["character_id"])
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            landmarks.preflight(profile, context)
+            if op == "module.bind":
+                plan = modules.bind_landmark(profile, command["module_id"],
+                                             command["slot"], command["landmark_id"])
+            else:
+                plan = modules.unbind_landmark(profile, command["module_id"], command["slot"])
+            candidate, response = core.apply(store, {"command": "profile.update",
+                "character_id": profile["id"], "expected_revision": profile["revision"],
+                "patch": {"modules": plan["modules"]}})
+            if response["ok"]:
+                encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+                setattr(context.scene, STORE_PROPERTY, encoded)
+                _record_scene_write(context.scene, encoded)
+                response["result"]["binding"] = plan["binding"]
+                response["result"]["module_report"] = plan["report"]
+            return response
+        if op in {"module.auto_bind.preview", "module.auto_bind.apply"}:
+            core._keys(command, {"command", "character_id", "expected_revision",
+                                 "expected_scene_token"}, "command")
+            profile = core._profile(store, command["character_id"])
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            landmarks.preflight(profile, context)
+            plan = modules.auto_bind_roles(profile)
+            if op == "module.auto_bind.preview" or not plan["assigned"]:
+                return core.success(plan)
+            candidate, response = core.apply(store, {"command": "profile.update",
+                "character_id": profile["id"], "expected_revision": profile["revision"],
+                "patch": {"modules": plan["modules"]}})
+            if response["ok"]:
+                encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+                setattr(context.scene, STORE_PROPERTY, encoded)
+                _record_scene_write(context.scene, encoded)
+                response["result"]["assigned"] = plan["assigned"]
+                response["result"]["skipped"] = plan["skipped"]
+                response["result"]["module_report"] = plan["report"]
+            return response
+        if op == "rig.fit.preview":
+            core._keys(command, {"command", "character_id", "expected_revision",
+                                 "expected_scene_token"}, "command")
+            profile = core._profile(store, command["character_id"])
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            anchor = landmarks.preflight(profile, context)
+            from . import fit_plan
+            matrix = [float(value) for row in anchor.matrix_world for value in row]
+            result = fit_plan.preview(profile, matrix)
+            result["scene_token"] = expected_token
+            return core.success(result)
+        if op in {"module.template.preview", "module.template.apply"}:
+            core._keys(command, {"command", "character_id", "expected_revision",
+                                 "expected_scene_token", "template_id"}, "command")
+            profile = core._profile(store, command["character_id"])
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            plan = modules.template(profile, command["template_id"])
+            if op == "module.template.preview":
+                return core.success(plan)
+            candidate, response = core.apply(store, {"command": "profile.update",
+                "character_id": profile["id"], "expected_revision": profile["revision"],
+                "patch": {"modules": plan["modules"]}})
+            if response["ok"]:
+                encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+                setattr(context.scene, STORE_PROPERTY, encoded)
+                _record_scene_write(context.scene, encoded)
+                response["result"]["template_id"] = command["template_id"]
+            return response
+        if op in landmarks.MUTATIONS:
+            profile = core._profile(store, command.get("character_id"))
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            anchor = landmarks.preflight(profile, context)
+            patch = landmarks.transition(profile, command, anchor)
+            candidate, response = core.apply(store, {"command": "profile.update",
+                "character_id": profile["id"], "expected_revision": profile["revision"],
+                "patch": patch}, landmark_action=op)
+            if response["ok"]:
+                encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+                setattr(context.scene, STORE_PROPERTY, encoded)
+                _record_scene_write(context.scene, encoded)
+            return response
         if op == "model.inspect":
             if set(command) - {"command", "character_id"}:
                 core.fail("schema", "Unknown model.inspect fields")
@@ -342,6 +476,20 @@ def execute(command, context=None):
             command = {key: value for key, value in command.items() if key != "expected_scene_token"}
         candidate, response = core.apply(store, command)
         if response["ok"] and candidate is not store:
+            updated = response["result"].get("profile")
+            previous = store["characters"].get(response["result"]["character_id"])
+            before_managed = previous is not None and "landmark_space" in previous["settings"]
+            after_managed = updated is not None and "landmark_space" in updated["settings"]
+            touches_landmarks = (before_managed or after_managed) and (
+                op in {"profile.import", "profile.restore"} or (op == "profile.update" and (
+                    landmarks.points(previous) != landmarks.points(updated) or
+                    previous["settings"].get("landmark_space") != updated["settings"].get("landmark_space") or
+                    previous["frame"] != updated["frame"])))
+            if touches_landmarks:
+                if expected_token is None:
+                    core.fail("stale_session", "Read profile and pass expected_scene_token")
+                if after_managed:
+                    landmarks.preflight(updated, context)
             encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
             setattr(context.scene, STORE_PROPERTY, encoded)
             _record_scene_write(context.scene, encoded)

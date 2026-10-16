@@ -254,6 +254,32 @@ class CoreTests(unittest.TestCase):
 
 
 class ExtensionTests(unittest.TestCase):
+    def test_nested_addon_modules_are_included(self):
+        from scripts import build_extension
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "scripts").mkdir()
+            package = root / "rig_studio"
+            nested = package / "suggest"
+            nested.mkdir(parents=True)
+            for name in ("__init__.py", "README.md", "LICENSE"):
+                (root / name).write_text(name, encoding="utf-8")
+            (root / "blender_manifest.toml").write_text('version = "0.2.3"\n', encoding="utf-8")
+            (package / "core.py").write_text("CORE = True\n", encoding="utf-8")
+            (nested / "__init__.py").write_text("", encoding="utf-8")
+            (nested / "skintokens.py").write_text("SUGGEST = True\n", encoding="utf-8")
+            hidden = package / ".studio-cache"
+            hidden.mkdir()
+            (hidden / "scratch.py").write_text("", encoding="utf-8")
+            with patch.object(build_extension, "__file__", str(root / "scripts" / "build_extension.py")):
+                output = build_extension.build(root / "out")
+            with zipfile.ZipFile(output) as archive:
+                names = archive.namelist()
+            self.assertIn("rig_studio/suggest/__init__.py", names)
+            self.assertIn("rig_studio/suggest/skintokens.py", names)
+            self.assertNotIn("rig_studio/.studio-cache/scratch.py", names)
+
     def test_source_uuid_conflicts_are_scoped(self):
         first, unrelated = str(uuid.uuid4()), str(uuid.uuid4())
 

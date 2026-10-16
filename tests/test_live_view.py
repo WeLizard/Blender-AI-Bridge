@@ -318,6 +318,38 @@ class LiveViewTests(unittest.TestCase):
         self.assertEqual(error.exception.code, "schema")
         render.assert_not_called()
 
+    def test_observe_legacy_response_and_annotated_publication(self):
+        from rig_studio import agent_view
+        context, _, _, _ = fixture()
+        context.scene = context.window_manager.windows[0].scene
+        fake_bpy = types.SimpleNamespace(app=types.SimpleNamespace(background=False))
+        prepared = {"character_id": "character", "revision": 3, "scene_token": "token",
+                    "source_fingerprint": "a" * 64, "points": []}
+        rendered = {"matrices": {"view_matrix": [[1] * 4] * 4,
+                                 "projection_matrix": [[1] * 4] * 4}, "points": []}
+
+        def render(*args, **kwargs):
+            with open(args[7], "wb") as image:
+                image.write(b"png")
+            return rendered
+
+        with tempfile.TemporaryDirectory() as directory, patch.dict(sys.modules, {"bpy": fake_bpy}), \
+                patch.object(live_view, "_render", side_effect=render) as draw, \
+                patch.object(agent_view, "prepare", return_value=prepared), \
+                patch.object(agent_view, "publish", return_value=("snapshot", {"width": 320})) as publish:
+            command = {"command": "view.observe", "window_id": "0x1", "area_id": "0x14",
+                       "region_id": "0x1e", "path": os.path.join(directory, "legacy.png")}
+            legacy = live_view.observe(context, command)
+            self.assertNotIn("annotations", legacy)
+            self.assertNotIn("snapshot_token", legacy)
+            self.assertEqual(len(draw.call_args.args), 8)
+            annotated = live_view.observe(context, {**command, "path": os.path.join(directory, "marked.png"),
+                                                     "annotations": "landmarks_v1", "character_id": "character"})
+            self.assertEqual(annotated["snapshot_token"], "snapshot")
+            self.assertEqual(annotated["annotations"]["points"], [])
+            self.assertEqual(draw.call_args.kwargs["annotations"], [])
+            publish.assert_called_once()
+
     def test_gpu_failure_releases_offscreen(self):
         context, area, regions, views = fixture()
         context.view_layer.update = lambda: None
