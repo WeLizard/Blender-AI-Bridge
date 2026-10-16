@@ -529,6 +529,33 @@ class RIGSTUDIO_OT_fit_preview(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class RIGSTUDIO_OT_fit_candidate(bpy.types.Operator):
+    bl_idname = "rig_studio.fit_candidate"
+    bl_label = "Создать кандидата без весов"
+    bl_description = "Изолированный Rigify-кандидат; расчётные точки ещё требуют проверки"
+    bl_options = {"REGISTER", "UNDO"}
+    preview_json: StringProperty(options={"HIDDEN"})
+    invoke = RIGSTUDIO_OT_fit_preview.invoke
+
+    def draw(self, context):
+        RIGSTUDIO_OT_fit_preview.draw(self, context)
+        self.layout.label(text="Будут созданы метариг и риг без привязки кожи")
+        self.layout.label(text="Анатомия, деформация и веса не проверены")
+
+    def execute(self, context):
+        plan = core.loads(self.preview_json)
+        response = adapter.execute({"command": "rig.fit.candidate",
+            "character_id": plan["character_id"],
+            "expected_revision": plan["profile_revision"],
+            "expected_scene_token": plan["scene_token"],
+            "expected_plan_fingerprint": plan["plan_fingerprint"]}, context)
+        if not response["ok"]:
+            self.report({"ERROR"}, _error_message(response))
+            return {"CANCELLED"}
+        self.report({"INFO"}, "Кандидат без весов: " + response["result"]["rig"])
+        return {"FINISHED"}
+
+
 def _selected_meshes(self, context):
     objects = [obj for obj in context.selected_objects if obj.type == "MESH"]
     _selected_meshes.items = [(obj.name, obj.name, "Измерять по этой сетке", "MESH_DATA", index)
@@ -907,6 +934,7 @@ class RIGSTUDIO_PT_construction(bpy.types.Panel):
         layout.label(text="Суставов для привязки: %d" % len(report["missing_landmarks"]))
         layout.operator("rig_studio.auto_bind", text="Связать известные суставы", icon="LINKED")
         layout.operator("rig_studio.fit_preview", text="Проверить подгонку", icon="VIEWZOOM")
+        layout.operator("rig_studio.fit_candidate", text="Создать кандидата без весов", icon="ARMATURE_DATA")
         if report["unmanaged_landmarks"]:
             layout.label(text="Чужих точек: %d" % len(report["unmanaged_landmarks"]), icon="ERROR")
         if report["role_conflicts"] or report["duplicate_slots"]:
@@ -1013,6 +1041,7 @@ class RIGSTUDIO_PT_compatibility(bpy.types.Panel):
 
 CLASSES = (RIGSTUDIO_OT_command, RIGSTUDIO_OT_create, RIGSTUDIO_OT_template,
            RIGSTUDIO_OT_bind_joint, RIGSTUDIO_OT_unbind_joint, RIGSTUDIO_OT_auto_bind, RIGSTUDIO_OT_fit_preview,
+           RIGSTUDIO_OT_fit_candidate,
            RIGSTUDIO_OT_model,
            RIGSTUDIO_OT_workspace, RIGSTUDIO_OT_action,
            RIGSTUDIO_OT_import, RIGSTUDIO_OT_export, RIGSTUDIO_OT_capture_views,

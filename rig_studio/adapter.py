@@ -364,6 +364,36 @@ def execute(command, context=None):
                 response["result"]["skipped"] = plan["skipped"]
                 response["result"]["module_report"] = plan["report"]
             return response
+        if op == "rig.fit.candidate":
+            core._keys(command, {"command", "character_id", "expected_revision",
+                                 "expected_scene_token", "expected_plan_fingerprint"}, "command")
+            profile = core._profile(store, command["character_id"])
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            anchor = landmarks.preflight(profile, context)
+            from . import fit_plan, rigify_candidate
+            matrix = [float(value) for row in anchor.matrix_world for value in row]
+            plan = fit_plan.preview(profile, matrix)
+            rigify_candidate.guard(profile, plan, command["expected_plan_fingerprint"])
+            candidate = copy.deepcopy(store)
+            candidate["journal"].append({"command": op, "character_id": profile["id"],
+                "from_revision": profile["revision"], "to_revision": profile["revision"]})
+            candidate["journal"] = candidate["journal"][-100:]
+            core.validate_store(candidate)
+            encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+
+            def commit(_result):
+                try:
+                    setattr(context.scene, STORE_PROPERTY, encoded)
+                    _record_scene_write(context.scene, encoded)
+                except Exception:
+                    setattr(context.scene, STORE_PROPERTY, original)
+                    _SCENE_SESSIONS[context.scene.as_pointer()] = (
+                        hashlib.sha256(original.encode("utf-8")).hexdigest(), token)
+                    raise
+
+            return core.success(rigify_candidate.build(context, profile, plan, anchor, commit))
         if op == "rig.fit.preview":
             core._keys(command, {"command", "character_id", "expected_revision",
                                  "expected_scene_token"}, "command")

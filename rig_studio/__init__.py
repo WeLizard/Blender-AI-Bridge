@@ -1,7 +1,7 @@
 """Standalone Blender extension. Importing this package does not import bpy."""
 from .core import API_VERSION, SCHEMA_VERSION
 
-bl_info = {"name": "Rig Studio", "author": "WeLizard", "version": (0, 2, 3),
+bl_info = {"name": "Rig Studio", "author": "WeLizard", "version": (0, 2, 4),
            "blender": (4, 2, 0), "location": "View3D > Sidebar > Rig Studio",
            "description": "Versioned character models, landmarks and four-view workspace",
            "category": "Rigging"}

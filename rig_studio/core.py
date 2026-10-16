@@ -21,7 +21,7 @@ COMMANDS = (
     "landmark.inspect", "landmark.propose", "landmark.add", "landmark.move", "landmark.lock", "landmark.remove",
     "module.inspect", "module.template.preview", "module.template.apply", "module.bind", "module.unbind",
     "module.auto_bind.preview", "module.auto_bind.apply",
-    "rig.fit.preview",
+    "rig.fit.preview", "rig.fit.candidate",
 )
 
 
