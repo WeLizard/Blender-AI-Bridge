@@ -1,4 +1,4 @@
-# Rig Studio 0.2.4 — кандидат Rigify по модели (в разработке)
+# Rig Studio 0.2.5 — численный кандидат весов тела и карта shape keys (в разработке)
 
 Самостоятельный репозиторий: [WeLizard/Rig-Studio](https://github.com/WeLizard/Rig-Studio).
 [Полная спецификация](docs/SPECIFICATION.md) · [Этапы разработки](TASKS.md) ·
@@ -8,8 +8,10 @@
 отдельный целевой рост и отпечаток исходной геометрии. Кнопка открывает собственное
 рабочее пространство с четырьмя видами одной сцены и ручные точки суставов с общей
 GUI/API-реализацией. `rig.fit.candidate` создаёт отдельного unweighted Rigify-кандидата
-по актуальному Human fit preview. Автоматическое нахождение суставов,
-skin bind и веса, лицо и экспорт пока не реализованы. `module.bind`/`module.unbind`
+по актуальному Human fit preview. RS4 добавляет численный body-only кандидат весов,
+но деформация, одежда, лицо и жёсткие части не реализованы. RS5 пока ограничен
+инвентаризацией лица и явным сопоставлением существующих shape keys; facial rig,
+Faceit execution, проигрывание выражений и экспорт не реализованы. `module.bind`/`module.unbind`
 связывают управляемые точки суставов со слотами модулей; это привязка данных
 профиля, а не skin bind меша. Диагностика
 Rigify по-прежнему создаёт только штатный тестовый риг.
@@ -20,7 +22,7 @@ Rigify по-прежнему создаёт только штатный тест
 python scripts/build_extension.py
 ```
 
-ZIP после сборки: `.studio-cache/rig_studio-0.2.4.zip`. В Blender:
+ZIP после сборки: `.studio-cache/rig_studio-0.2.5.zip`. В Blender:
 Preferences → Get Extensions → Install from Disk. ZIP содержит manifest и собственный
 пакет; репозиторий, сеть и внешние Python-библиотеки не нужны. Требуется Blender 4.2+;
 целевые host gates проекта — Blender 5.2.2 и Mixar 4.2.3, каждый отдельно.
@@ -72,7 +74,7 @@ API хранит позицию в локальных координатах я�
 несовместимыми. Каждая мутация требует `expected_revision` и `expected_scene_token`;
 последний читается из `profile.read`, устаревшие значения отклоняются.
 
-В актуальном Python 3.11 прогоне проходят 159 unit tests. Ранее выполнявшийся
+В актуальном Python 3.11 прогоне проходят 224 unit tests. Ранее выполнявшийся
 прогон из 104 тестов — исторический. Synthetic native smoke в Blender 5.2.2
 проверил world/local через translated, rotated и scaled (2/3/4) anchor, единицы
 сцены 0.01, неизменность исходника и отказ при stale-состоянии.
@@ -90,8 +92,8 @@ JSON, завершение сеанса очищает ресурсы. Это п
 
 ### Кандидат Rigify 0.2.4 (16.10.2026)
 
-Проверен ZIP `.studio-cache/candidate-package-review/rig_studio-0.2.4.zip`,
-SHA256 указан в TASKS.md и спецификации после финальной сборки.
+Проверен исторический ZIP `.studio-cache/candidate-package-review/rig_studio-0.2.4.zip`;
+его SHA256 сохранён в TASKS.md и спецификации.
 Установленный ZIP, RS1 smoke и candidate smoke завершились с exit 0 отдельно
 в Blender 5.2.2 и Mixar 4.2.3. Кандидат создаёт отдельные метариг, 222-bone rig,
 widgets, штатный Rigify UI и owned manifest на основе актуального Human fit preview.
@@ -113,6 +115,36 @@ Python 3.11: 165/165 unit tests. Артефакты находятся в
 
 Это не подтверждает skin bind, деформацию, экспорт или завершение RS3/RS4;
 GUI/Ctrl+Z и pilot acceptance остаются непроверенными.
+
+В 0.2.5 Rigify и weights candidates используют manifest schema 2 с dependency
+fingerprint фактических входов, включая измеренный и целевой рост. `expected_revision`
+и `expected_scene_token` всё ещё строго проверяются для каждого запроса, но изменение
+профиля только ради face mapping не инвалидирует уже созданный schema-2 Rigify/weights
+candidate. Повторный запрос строит новый план и сравнивает его dependency fingerprint.
+Сохранённые кандидаты 0.2.4 / schema 1 несовместимы с этой проверкой: они остаются
+в сцене без удаления или перезаписи, автоматически не мигрируют. Для их безопасного
+перехода нужен отдельный upgrade path.
+
+### RS4/RS5 groundwork 0.2.5 (16.10.2026)
+
+RS4 построил отдельного численного кандидата весов только для тела. Synthetic smoke
+на модели из 178 вершин проверил top-K4, неизменность исходных meshes, shape keys,
+материалов, весов и Actions; это не проверка позовой деформации и не готовность RS4.
+Интеграционные проверки и source smoke прошли последовательно в Blender 5.2.2 и
+Mixar 4.2.3. Одежда, face weights, rigid parts, позы и GUI clickthrough остаются
+непроверенными.
+
+RS5 перечисляет существующие shape keys и применяет только явное сопоставление.
+Устаревшие маски и связанные animation данные блокируют небезопасную операцию;
+Faceit только обнаруживается, его генерация/bind не вызываются. Проверки интеграции
+и host source smoke прошли последовательно в Blender 5.2.2 и Mixar 4.2.3. Это не
+создаёт facial rig и не подтверждает воспроизведение выражений. GUI clickthrough
+не проверен.
+
+RS6 остаётся открытым: `export_plan.py` — чистая внутренняя диагностика плана,
+команды экспорта и экспортных файлов нет. RS7 остаётся открытым. Этот раздел
+описывает возможности 0.2.5; проверка конкретной сборки ZIP и её SHA256
+фиксируются в `TASKS.md`.
 
 ### Host-проверка установленного 0.2.3 (16.10.2026)
 
@@ -215,6 +247,13 @@ Commands:
 | `module.auto_bind.apply` | `character_id`, `expected_revision`, `expected_scene_token`; applies eligible role-based links without replacing manual links |
 | `rig.fit.preview` | `character_id`, `expected_revision`, `expected_scene_token`; returns a revision/source-bound Human candidate fit plan |
 | `rig.fit.candidate` | `character_id`, `expected_revision`, `expected_scene_token`, `expected_plan_fingerprint`; creates or integrity-checks/reuses a separate unweighted Rigify candidate; source meshes and weights are not bound or modified |
+| `weights.preview` | `character_id`, `expected_revision`, `expected_scene_token`, `domains: [{source_uuid, domain: "body", scope: "OBJECT"}]` (every registered body mesh exactly once), `top_k` (1–8); returns a plan fingerprint for a numeric-only body candidate; requires an existing Rigify candidate |
+| `weights.candidate` | Same inputs as `weights.preview` plus its returned `expected_plan_fingerprint`; builds/reuses an isolated body-only candidate with numeric weight checks. The source is preserved; `deformation_verified` and `anatomy_verified` remain `false` |
+| `weights.inspect` | Same planning fields/guards as `weights.preview`; checks whether the candidate for that plan exists and passes ownership/integrity checks |
+| `weights.pose_check` | Same planning fields/guards as `weights.preview`; numeric prerequisites only, returns `poses_run: []`; no pose deformation is tested |
+| `face.inspect` | `character_id`; reads registered sources and existing shape-key inventory/mapping status. Faceit is discovery-only; `facial_rig_generated`, `deformation_verified` and `export_verified` are `false` |
+| `face.mapping.preview` | `character_id`, `expected_revision`, `expected_scene_token`, `mapping: {schema_version: 1, vocabulary: "arkit52_v1", channels: {channel: [{source_uuid, shape_key_name}]}}`; validates explicit targets against the inventory and returns a `plan_fingerprint` |
+| `face.mapping.apply` | Same fields as `face.mapping.preview` plus its returned `expected_plan_fingerprint`; saves the explicit mapping in the profile after stale-source checks. It does not generate a facial rig or play expressions |
 | `workspace.open` | Explicit, idempotent owned four-view Workspace in the same scene |
 | `window.inspect` | Read-only runtime Blender window IDs and, on Windows, top-level GHOST HWNDs owned by this process; reports PID, visibility, minimized and foreground state |
 | `window.restore` | Legacy recovery only; Windows-only explicit restore/focus of a verified HWND from `window.inspect`. It is not part of the live viewport observe-act loop |
@@ -280,7 +319,7 @@ was verified.
 
 `view.navigate` now rejects background mode before calling unsupported `view.update`;
 the earlier native crash identified why this guard is required. Both background smoke
-runs now exit 0, and the current unit suite passes 48/48. This live GUI result does
+runs now exit 0, and the historical unit suite passed 48/48. This live GUI result does
 not verify full UI event simulation, a streaming capture path, Mixar GUI or native
 GUI Ctrl+Z. Legacy `viewport_area` remains unverified. The default newly-created
 workspace now gives its fourth region an unlocked perspective view; existing saved

@@ -8,7 +8,7 @@
 - [~] **RS1 — Основа.** Профили, UUID/ревизии, API, JSON, rollback и диагностика
   Rigify реализованы; native install/headless smoke проверены в Blender 5.2.2.
   Базовая приёмка 0.2.1 прошла 32 unit tests; набор 0.2.2 исторически прошёл
-  48/48. В актуальном Python 3.11 прогоне проходят 159 unit tests; результат
+  48/48. В актуальном Python 3.11 прогоне проходят 224 unit tests; результат
   прогона из 104 тестов относится к историческому состоянию. Synthetic smoke в Blender
   5.2.2 подтвердил world/local anchor, неизменность исходника и отказ для stale-состояния. Реальный
   GUI Ctrl+Z и полный пользовательский цикл требуют отдельной проверки.
@@ -35,7 +35,7 @@
   в общем GUI/API-пути. Повторный synthetic smoke Blender 5.2.2 проверил
   world/local преобразование через translated/rotated/scaled anchor, scene scale
   0.01, неизменность источника и сохранение stale-защиты. В актуальном
-  Python 3.11 прогоне проходят 159 unit tests; 104 — исторический результат.
+  Python 3.11 прогоне проходят 224 unit tests; 104 — исторический результат.
   Предыдущий UI установленного 0.2.3 исторически проверялся в GUI: GPU-кольца
   точек видны на снимке четырёх
   видов Нейри, а `_Session.begin/motion` проверены по всем четырём регионам —
@@ -89,14 +89,44 @@
   `BB703315EAC27E93ECCA73F3D2EE49D6C0E70CC9CD1B69417195C6945C8AB9AC`; артефакты
   host-проверки находятся в `.studio-cache/candidate-blender-final/`,
   `.studio-cache/candidate-mixar-final/` и `candidate-roundtrip-*.blend`.
-- [ ] **RS4 — Веса.** Разделение тела/одежды/лица/жёстких деталей, исправления,
-  топологическая совместимость, сохранность исходников, деформационные позы.
-- [ ] **RS5 — Лицо.** Существующие morphs без Faceit, optional Faceit adapter,
-  ARKit52 и дополнительные каналы, проверка нейтрали/век/взгляда/челюсти/сочетаний.
+- [~] **RS4 — Веса.** В 0.2.5 добавлен отдельный численный body-only
+  candidate. Synthetic smoke на 178-вершинной модели проверил top-K4 и сохранение
+  исходных meshes, shape keys, материалов, весов и Actions. Интеграционные проверки
+  и host source smoke прошли последовательно в Blender 5.2.2 и Mixar 4.2.3.
+  Деформационные позы, garment/face/rigid веса и acceptance не выполнены; RS4
+  остаётся незавершённым. В 0.2.5 schema-2 weight manifest привязан к fingerprint
+  фактических входов, включая measured/target height и rig dependencies; face mapping
+  revision не инвалидирует его. Request guards `expected_revision` и
+  `expected_scene_token` остаются строгими. Старые manifests 0.2.4/schema 1
+  несовместимы и сохраняются без удаления/перезаписи; автоконвертации нет, нужен
+  отдельный безопасный upgrade path.
+- [~] **RS5 — Лицо (0.2.5 groundwork).** Инвентаризация перечисляет имеющиеся
+  shape keys; применение требует явного mapping. Защита обнаруживает устаревшие
+  маски и animation данные. Faceit только обнаруживается: execution, генерация,
+  bind, facial rig и expression playback отсутствуют. Интеграционные проверки и
+  host source smoke прошли последовательно в Blender 5.2.2 и Mixar 4.2.3;
+  интерактивный GUI clickthrough не проверен. Новая face mapping revision не
+  инвалидирует schema-2 Rigify/weights candidates по dependency fingerprint, хотя
+  request revision/token guards остаются обязательными. RS5 остаётся незавершённым.
 - [ ] **RS6 — Экспорт.** FBX Unity и GLB Three.js обязательны; engine presets
   Unreal/Godot/custom, реальные bind/axes/scale/имена, roundtrip и playback.
+  `export_plan.py` — только чистая внутренняя диагностика; команды экспорта и
+  экспортных артефактов нет.
 - [ ] **RS7 — Приёмка.** Полный GUI/API цикл на Нейри, Коле, Дымке, Шустрике;
   отдельная проверка обоих хостов, сохранение/reopen, ошибки и восстановление.
+
+**Проверка ZIP 0.2.5 (16.10.2026).** Архив
+`.studio-cache/package-025/rig_studio-0.2.5.zip`, SHA256
+`1B8634219F3879DBC943E71CD428BE1D7F4BBFCE137D20CD7BEC8352F8298FA9`:
+24 файла, CRC без ошибок. Штатная установка из этого архива, RS1 smoke,
+Rigify candidate (222 кости), body weights и face mapping прошли последовательно
+с exit 0 в Blender 5.2.2 и Mixar 4.2.3. Установленные файлы обеих сред
+побайтно совпали с ZIP; candidate/weights проверены после сохранения и открытия
+тестовой сцены. Артефакты и логи: `.studio-cache/package-025/`.
+Это проверка синтетических сценариев, не завершение деформации, facial rig,
+экспорта или RS7. Нейри относится к kiosk scene: её существующий риг на копии
+проверен отдельно, но источник уже привязан к armature и не подходит для
+текущего RS4 body-only bind без отдельного copy-based rebind пути.
 
 GitHub Actions не включать. Проверенные артефакты публикуются только с честно
 описанной готовностью. Полный аддон пока не готов.
