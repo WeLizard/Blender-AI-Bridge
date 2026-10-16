@@ -170,20 +170,35 @@ def propose(profile, command):
     if any(not math.isclose(expected, actual, rel_tol=1e-6, abs_tol=1e-4)
            for expected, actual in zip(projected, world)):
         core.fail("landmark_space", "Suggestion point and source transform disagree")
+    accept = suggestion_accept_command(profile, command, world)
+    return {"role": role, "world_position": list(world), "source": copy.deepcopy(source),
+            "source_fingerprint": profile["settings"]["model"]["source"]["fingerprint"],
+            "accept_command": accept, "saved": False}
+
+
+def suggestion_target(profile, role):
+    """Both suggestion sources respect the same role identity and point lock."""
+    if not isinstance(role, str) or role not in ROLES:
+        core.fail("schema", "Unsupported humanoid landmark role", "role")
     existing = next(((key, row) for key, row in points(profile).items()
                      if row.get("role") == role), None)
     if existing and existing[1]["locked"]:
         core.fail("landmark_locked", "Unlock the joint point before accepting a suggestion", existing[0])
+    return existing
+
+
+def suggestion_accept_command(profile, command, world):
+    """Explicit acceptance reuses the normal guarded add/move implementation."""
+    existing = suggestion_target(profile, command["role"])
+    core._vector(world, "world_position")
     accept = {"command": "landmark.move" if existing else "landmark.add",
               "character_id": profile["id"], "expected_revision": profile["revision"],
               "expected_scene_token": command["expected_scene_token"], "position": list(world)}
     if existing:
         accept["landmark_id"] = existing[0]
     else:
-        accept.update(name=role, role=role)
-    return {"role": role, "world_position": list(world), "source": copy.deepcopy(source),
-            "source_fingerprint": profile["settings"]["model"]["source"]["fingerprint"],
-            "accept_command": accept, "saved": False}
+        accept.update(name=command["role"], role=command["role"])
+    return accept
 
 
 def transition(profile, command, anchor):

@@ -364,12 +364,22 @@ def execute(command, context=None):
                     hashlib.sha256(original.encode("utf-8")).hexdigest(), token)
                 raise
             return response
-        if op == "landmark.propose":
+        if op in {"landmark.propose", "landmark.suggest_geometry", "landmark.accept_geometry"}:
+            if op != "landmark.propose":
+                from . import geometry_suggestion_host
+                geometry_suggestion_host.validate_command(command)
             profile = core._profile(store, command.get("character_id"))
             core._expected(command, profile)
             if expected_token is None:
                 core.fail("stale_session", "Read profile and pass expected_scene_token")
             landmarks.preflight(profile, context)
+            if op == "landmark.accept_geometry":
+                mutation = geometry_suggestion_host.accept(profile, command, context)
+                return execute(mutation, context)
+            if op == "landmark.suggest_geometry":
+                result = geometry_suggestion_host.suggest(profile, command, context)
+                core._bounded(result)
+                return core.success(result)
             return core.success(landmarks.propose(profile, command))
         extension = extensions.command(op)
         if extension is not None:

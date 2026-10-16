@@ -1,4 +1,4 @@
-# Rig Studio 0.2.5 — численный кандидат весов тела и карта shape keys (в разработке)
+# Rig Studio 0.2.6 — подсказки суставов по сечению и толщине (в разработке)
 
 Самостоятельный репозиторий: [WeLizard/Rig-Studio](https://github.com/WeLizard/Rig-Studio).
 [Полная спецификация](docs/SPECIFICATION.md) · [Этапы разработки](TASKS.md) ·
@@ -22,7 +22,7 @@ Rigify по-прежнему создаёт только штатный тест
 python scripts/build_extension.py
 ```
 
-ZIP после сборки: `.studio-cache/rig_studio-0.2.5.zip`. В Blender:
+ZIP после сборки: `.studio-cache/rig_studio-0.2.6.zip`. В Blender:
 Preferences → Get Extensions → Install from Disk. ZIP содержит manifest и собственный
 пакет; репозиторий, сеть и внешние Python-библиотеки не нужны. Требуется Blender 4.2+;
 целевые host gates проекта — Blender 5.2.2 и Mixar 4.2.3, каждый отдельно.
@@ -59,9 +59,26 @@ Guided UI предлагает именные кнопки суставов на
 необязательна; заданная роль уникальна. Нажми нужный сустав, затем щёлкни сначала
 во фронтальном виде и уточни глубину боковым щелчком. Enter сохраняет изменение
 один раз, Esc отменяет черновик. Маркеры сохраняются между сеансами. Прежние
-инструкции drag/release относятся к старой реализации. Новый guided UI пока не установлен
-и не проверен в работающем Blender; прямой выбор щелчком по маркеру и native Ctrl+Z
-не проверены.
+инструкции drag/release относятся к старой реализации. Интерактивный guided UI
+ещё не проверен мышью в работающем Blender; прямой выбор щелчком по маркеру
+и native Ctrl+Z не проверены.
+
+В 0.2.6 рядом с каждым именным суставом есть кнопка с сеткой. Для геометрической
+подсказки выдели грани **зарегистрированного тела** в Edit Mode, вернись в
+Object Mode, поставь 3D-курсор на уровень сустава, выбери метод и мировую ось
+в панели, затем нажми кнопку с сеткой. **Сечение** строит контур пересечения
+выбранных граней плоскостью через курсор и предлагает центр площади одного
+замкнутого простого контура. **Толщина** проводит луч через курсор вдоль
+выбранной оси и предлагает середину двух пересечений одного замкнутого
+ориентированного объёма. Розовая метка и диалог показывают черновик;
+подтверждение записывает обычный landmark, отмена ничего не сохраняет.
+Анатомическая правильность остаётся ручной проверкой. Разомкнутое или
+неоднозначное сечение, дополнительные пересечения, включённые модификаторы
+и активные shape keys дают явный отказ, без подмены центром объекта.
+Подсказка использует базовую сетку и отпечаток источника; она пока не
+создаёт постоянной привязки к полигонам при последующем изменении модели.
+Нативный synthetic smoke команды прошёл отдельно в Blender 5.2.2 и Mixar
+4.2.3; интерактивный диалог в GUI пока не проверен.
 
 API хранит позицию в локальных координатах явного anchor-объекта; команда API
 `position` всегда задана в мировых координатах Blender и переводится в локальные
@@ -74,8 +91,8 @@ API хранит позицию в локальных координатах я�
 несовместимыми. Каждая мутация требует `expected_revision` и `expected_scene_token`;
 последний читается из `profile.read`, устаревшие значения отклоняются.
 
-В актуальном Python 3.11 прогоне проходят 224 unit tests. Ранее выполнявшийся
-прогон из 104 тестов — исторический. Synthetic native smoke в Blender 5.2.2
+В актуальном локальном прогоне проходят 266 unit tests. Ранее выполнявшиеся
+прогоны из 224 и 104 тестов — исторические. Synthetic native smoke в Blender 5.2.2
 проверил world/local через translated, rotated и scaled (2/3/4) anchor, единицы
 сцены 0.01, неизменность исходника и отказ при stale-состоянии.
 
@@ -238,6 +255,8 @@ Commands:
 | `landmark.move` | `character_id`, `expected_revision`, `expected_scene_token`, `landmark_id`, `position` (world-space Blender XYZ); locked points reject movement |
 | `landmark.lock` | `character_id`, `expected_revision`, `expected_scene_token`, `landmark_id`, `locked` |
 | `landmark.remove` | `character_id`, `expected_revision`, `expected_scene_token`, `landmark_id`; locked points reject removal |
+| `landmark.suggest_geometry` | `character_id`, `expected_revision`, `expected_scene_token`, `expected_source_fingerprint`, `role`, `selection: {object_uuid, polygon_indices}`, `method: section_centroid/ray_midpoint`, `query` (plane origin/normal or segment endpoints in world XYZ); read-only result includes `status`, diagnostics, and an explicit `accept_command` only for a valid suggestion |
+| `landmark.accept_geometry` | `accept_command` from the suggestion, optionally with a display `name`; rechecks the same source, visible base geometry and measured point before writing one guarded landmark |
 | `module.inspect` | `character_id`; validates and reports typed modules, ports, landmark slots and graph issues |
 | `module.template.preview` | `character_id`, `expected_revision`, `expected_scene_token`, `template_id`; previews a supported template without writing |
 | `module.template.apply` | Same inputs; atomically replaces the module graph with the selected template after validation |

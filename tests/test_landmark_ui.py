@@ -380,7 +380,7 @@ class LandmarkUITests(unittest.TestCase):
     def test_enter_allows_explicit_unrefined_depth(self):
         self.session.clicked = True
         self.ui.adapter.execute.return_value = {"ok": True, "result": {}}
-        self.assertEqual(self.session.status, "Глубина ещё не уточнена")
+        self.assertEqual(self.session.status, "Глубина задана вручную")
         self.assertEqual(self.modal("RET"), {"FINISHED"})
         self.ui.adapter.execute.assert_called_once()
 
@@ -593,8 +593,66 @@ class LandmarkUITests(unittest.TestCase):
         self.assertEqual({call[2].role for call in guided}, set(self.ui.landmarks.ROLES))
         self.assertEqual(len(guided), 15)
         self.assertIn("Левое плечо", [call[1]["text"] for call in guided])
-        self.assertFalse(any("курсор" in text.lower() for text in labels))
+        self.assertFalse(any("Свободная точка у 3D-курсора" in text for text in labels))
+        geometry = [call for call in calls if call[0] == "rig_studio.landmark_geometry"]
+        self.assertEqual({call[2].role for call in geometry}, set(self.ui.landmarks.ROLES))
         self.assertFalse(any(call[0] == "rig_studio.landmark" for call in calls))
+
+    def test_geometry_preview_requires_explicit_accept_and_uses_same_landmark_api(self):
+        self.context.mode = "OBJECT"
+        self.context.scene.cursor = Fake(location=(1.0, 2.0, 3.0))
+        self.context.scene.rig_studio_geometry_method = "section_centroid"
+        self.context.scene.rig_studio_geometry_axis = "Z"
+        mesh = Fake(polygons=[Fake(index=0, select=True), Fake(index=1, select=False)])
+        obj = Fake(type="MESH", data=mesh)
+        obj.get = lambda key: "source-id"
+        self.context.active_object = obj
+        self.context.window_manager.invoke_props_dialog = Mock(return_value={"RUNNING_MODAL"})
+        result = result_fixture()
+        result["profile"]["settings"]["model"]["source"]["fingerprint"] = "f" * 64
+        proposed = {"command": "landmark.accept_geometry", "character_id": "character",
+                    "expected_revision": 7, "expected_scene_token": "token",
+                    "role": "elbow.L", "expected_world_position": [4.0, 5.0, 6.0]}
+        self.ui.adapter.execute.side_effect = [
+            {"ok": True, "result": {"status": "suggested",
+                                     "world_position": [4.0, 5.0, 6.0],
+                                     "accept_command": proposed}},
+            {"ok": True, "result": {}}]
+        operator = self.ui.RIGSTUDIO_OT_landmark_geometry()
+        operator.role = "elbow.L"
+        with patch.object(self.ui, "_read", return_value=(result, [])):
+            self.assertEqual(operator.invoke(self.context, Fake()), {"RUNNING_MODAL"})
+        suggestion = self.ui.adapter.execute.call_args_list[0].args[0]
+        self.assertEqual(suggestion["command"], "landmark.suggest_geometry")
+        self.assertEqual(suggestion["selection"], {"object_uuid": "source-id", "polygon_indices": [0]})
+        self.assertEqual(suggestion["query"], {"origin_world": [1.0, 2.0, 3.0],
+                                                "normal_world": [0.0, 0.0, 1.0]})
+        self.assertEqual(self.ui.adapter.execute.call_count, 1)
+        self.assertIsNotNone(self.ui._GEOMETRY_DRAFT)
+        self.assertEqual(operator.execute(self.context), {"FINISHED"})
+        accepted = self.ui.adapter.execute.call_args_list[1].args[0]
+        self.assertEqual(accepted["command"], "landmark.accept_geometry")
+        self.assertEqual(accepted["name"], "Левый локоть")
+        self.assertIsNone(self.ui._GEOMETRY_DRAFT)
+
+    def test_geometry_unsupported_does_not_save(self):
+        self.context.mode = "OBJECT"
+        self.context.scene.cursor = Fake(location=(0.0, 0.0, 0.0))
+        self.context.scene.rig_studio_geometry_method = "section_centroid"
+        self.context.scene.rig_studio_geometry_axis = "Z"
+        obj = Fake(type="MESH", data=Fake(polygons=[Fake(index=0, select=True)]))
+        obj.get = lambda key: "source-id"
+        self.context.active_object = obj
+        result = result_fixture()
+        result["profile"]["settings"]["model"]["source"]["fingerprint"] = "f" * 64
+        self.ui.adapter.execute.return_value = {
+            "ok": True, "result": {"status": "unsupported", "reason": "open section"}}
+        operator = self.ui.RIGSTUDIO_OT_landmark_geometry()
+        operator.role = "elbow.L"
+        with patch.object(self.ui, "_read", return_value=(result, [])):
+            self.assertEqual(operator.invoke(self.context, Fake()), {"CANCELLED"})
+        self.ui.adapter.execute.assert_called_once()
+        self.assertIsNone(self.ui._GEOMETRY_DRAFT)
 
     def test_locked_role_selects_visible_pin_without_starting_placement(self):
         point = {"id": "existing", "role": "shoulder.L", "name": "Old name",

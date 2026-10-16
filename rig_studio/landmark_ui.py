@@ -19,6 +19,7 @@ _OVERLAY_HANDLE = None
 _OVERLAY_ERROR = None
 _CLICK_KEYMAP = None
 _CLICK_KEYMAP_ITEM = None
+_GEOMETRY_DRAFT = None
 _RADIUS = 9.0
 _ROLE_PAIRS = (
     ("shoulder.L", "Левое плечо", "shoulder.R", "Правое плечо"),
@@ -31,6 +32,25 @@ _ROLE_PAIRS = (
 _ROLE_CENTRAL = (("pelvis", "Таз"), ("neck", "Основание шеи"), ("head", "Голова"))
 _ROLE_LABELS = {role: label for row in _ROLE_PAIRS for role, label in (row[:2], row[2:])}
 _ROLE_LABELS.update(_ROLE_CENTRAL)
+_GEOMETRY_REASONS = {
+    "empty_surface": "участок пуст",
+    "no_section": "плоскость не пересекает выделенные грани",
+    "open_or_branching_section": "контур сечения разомкнут или ветвится",
+    "multiple_section_loops": "получилось несколько контуров",
+    "crossing_or_touching_section": "контур сам себя пересекает или касается",
+    "centroid_outside_section": "центр площади лежит вне сечения",
+    "surface_not_closed_manifold": "для толщины нужен замкнутый объём",
+    "expected_two_transversal_hits": "луч должен пересечь объём ровно дважды",
+    "hits_do_not_enclose_one_component": "пересечения не ограничивают один объём",
+    "enabled_modifiers": "включены модификаторы вида",
+    "active_shape_keys": "активны shape keys",
+    "show_only_shape_key": "включён показ только активной shape key",
+    "absolute_shape_keys": "абсолютные shape keys пока не поддерживаются",
+}
+
+
+def _geometry_reason(reason):
+    return _GEOMETRY_REASONS.get(reason, "неоднозначная геометрия (" + reason + ")")
 
 
 def _pointer(value):
@@ -307,7 +327,7 @@ class _Session:
 
     @property
     def status(self):
-        return "Глубина уточнена в двух видах" if self.depth_confirmed else "Глубина ещё не уточнена"
+        return "Проверено в двух видах · глубина задана вручную" if self.depth_confirmed else "Глубина задана вручную"
 
     def command(self):
         if not self.clicked:
@@ -422,6 +442,14 @@ def _draw():
                 blf.size(0, 13)
                 blf.color(0, 1.0, .85, .35, 1.0)
                 blf.draw(0, text)
+        preview = _GEOMETRY_DRAFT
+        if (preview is not None and preview["scene"] == _pointer(context.scene)
+                and preview["character_id"] == display.character_id):
+            projected_preview = _project([{"id": "geometry", "world_position": preview["world_position"]}],
+                                         context.region, context.region_data).get("geometry")
+            if projected_preview is not None:
+                _draw_marker(shader, projected_preview, (1.0, .35, .8, 1.0),
+                             preview["name"] + " · предложение", draft=True)
     except Exception as exc:
         if _ACTIVE is not None:
             _ACTIVE.close()
@@ -433,7 +461,7 @@ def _draw():
 class RIGSTUDIO_OT_landmark_place(bpy.types.Operator):
     bl_idname = "rig_studio.landmark_place"
     bl_label = "Поставить сустав"
-    bl_description = "Выбери место спереди, уточни глубину сбоку; Enter — сохранить, Esc — отменить"
+    bl_description = "Задай положение вручную в двух видах; Enter — сохранить, Esc — отменить"
     bl_options = {"REGISTER", "UNDO"}
     role: StringProperty(options={"HIDDEN"})
     landmark_id: StringProperty(options={"HIDDEN"})
@@ -499,7 +527,7 @@ class RIGSTUDIO_OT_landmark_place(bpy.types.Operator):
                     return {"CANCELLED"}
                 result = _write(self, context, command)
                 if result == {"FINISHED"} and not refined:
-                    self.report({"INFO"}, "Сохранено: глубина ещё не уточнена")
+                    self.report({"INFO"}, "Сохранено положение из одного вида; объём не проверен")
                 return result
             if event.type in {"MOUSEMOVE", "LEFTMOUSE"}:
                 region = next((region for region in session.area.regions if region.type == "WINDOW"
@@ -537,6 +565,118 @@ class RIGSTUDIO_OT_landmark_select(bpy.types.Operator):
         _ensure_overlay()
         _select(context, context.scene.rig_studio_active_id, self.landmark_id)
         return {"FINISHED"}
+
+
+class RIGSTUDIO_OT_landmark_geometry(bpy.types.Operator):
+    """Preview a source-mesh measurement and accept it through the normal landmark API."""
+    bl_idname = "rig_studio.landmark_geometry"
+    bl_label = "Предложить сустав по геометрии"
+    bl_description = "Измерить выделенные грани тела у 3D-курсора и предложить точку"
+    bl_options = {"REGISTER", "UNDO"}
+    role: StringProperty(options={"HIDDEN"})
+
+    def _clear(self, context):
+        global _GEOMETRY_DRAFT
+        if _GEOMETRY_DRAFT is not None and _GEOMETRY_DRAFT.get("owner") == id(self):
+            _GEOMETRY_DRAFT = None
+            _tag_views(context, context.scene)
+
+    def invoke(self, context, event):
+        global _GEOMETRY_DRAFT
+        try:
+            if self.role not in _ROLE_LABELS:
+                raise ValueError("Выбери сустав")
+            if context.mode != "OBJECT":
+                raise ValueError("Выдели грани тела в Edit Mode, затем вернись в Object Mode")
+            obj = context.active_object
+            if obj is None or obj.type != "MESH":
+                raise ValueError("Выбери зарегистрированный mesh тела")
+            from .model import UUID_TAG
+            object_uuid = obj.get(UUID_TAG)
+            if not isinstance(object_uuid, str) or not object_uuid:
+                raise ValueError("Активный mesh не зарегистрирован")
+            polygon_indices = [polygon.index for polygon in obj.data.polygons if polygon.select]
+            if not polygon_indices:
+                raise ValueError("Выдели грани вокруг сустава")
+            result, points = _read(context)
+            profile = result["profile"]
+            existing = next((point for point in points if point.get("role") == self.role), None)
+            if existing and existing["locked"]:
+                raise ValueError("Сустав закреплён — сначала освободи его")
+            axis = getattr(context.scene, "rig_studio_geometry_axis", "Z")
+            direction = {"X": (1.0, 0.0, 0.0), "Y": (0.0, 1.0, 0.0),
+                         "Z": (0.0, 0.0, 1.0)}.get(axis)
+            if direction is None:
+                raise ValueError("Ось измерения недоступна")
+            cursor = tuple(float(value) for value in context.scene.cursor.location)
+            method = getattr(context.scene, "rig_studio_geometry_method", "section_centroid")
+            if method == "section_centroid":
+                query = {"origin_world": list(cursor), "normal_world": list(direction)}
+            elif method == "ray_midpoint":
+                from mathutils import Vector
+                corners = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+                extent = max((corner - Vector(cursor)).length for corner in corners) + 1.0
+                query = {"start_world": [cursor[i] - extent * direction[i] for i in range(3)],
+                         "end_world": [cursor[i] + extent * direction[i] for i in range(3)]}
+            else:
+                raise ValueError("Метод измерения недоступен")
+            request = dict(_base(result), command="landmark.suggest_geometry",
+                           expected_source_fingerprint=profile["settings"]["model"]["source"]["fingerprint"],
+                           role=self.role, selection={"object_uuid": object_uuid,
+                                                       "polygon_indices": polygon_indices},
+                           method=method, query=query)
+            response = adapter.execute(request, context)
+            if not response["ok"]:
+                raise ValueError(_message(response))
+            suggestion = response["result"]
+            if suggestion["status"] != "suggested":
+                raise ValueError("Нельзя измерить сустав: " + _geometry_reason(
+                    suggestion.get("reason", "unknown")))
+            command = dict(suggestion["accept_command"])
+            if existing is None:
+                command["name"] = _ROLE_LABELS[self.role]
+            self._command = command
+            self._scene = _pointer(context.scene)
+            self._window = _pointer(context.window)
+            self._character_id = profile["id"]
+            self._position = tuple(suggestion["world_position"])
+            self._method = method
+            _GEOMETRY_DRAFT = {"owner": id(self), "scene": self._scene,
+                               "character_id": self._character_id,
+                               "world_position": self._position,
+                               "name": _ROLE_LABELS[self.role],
+                               "source_ids": {_pointer(obj), _pointer(obj.data)}}
+            context.scene.rig_studio_show_points = True
+            _ensure_overlay()
+            _tag_views(context, context.scene)
+            return context.window_manager.invoke_props_dialog(self, width=420)
+        except (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError) as exc:
+            self._clear(context)
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+
+    def draw(self, context):
+        self.layout.label(text=_ROLE_LABELS.get(self.role, self.role))
+        self.layout.label(text="Центр сечения" if self._method == "section_centroid"
+                          else "Середина толщины замкнутого объёма")
+        self.layout.label(text="XYZ: " + ", ".join(f"{value:.4f}" for value in self._position))
+        self.layout.label(text="Анатомическую точность проверь вручную", icon="INFO")
+        self.layout.label(text="Подтверди, чтобы сохранить предложенную точку")
+
+    def execute(self, context):
+        try:
+            if (_pointer(context.scene) != self._scene or _pointer(context.window) != self._window
+                    or context.scene.rig_studio_active_id != self._character_id):
+                raise ValueError("Сцена или персонаж изменились: измерь заново")
+            return _write(self, context, self._command)
+        except (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        finally:
+            self._clear(context)
+
+    def cancel(self, context):
+        self._clear(context)
 
 
 class RIGSTUDIO_OT_landmark_pin_click(bpy.types.Operator):
@@ -658,14 +798,17 @@ class RIGSTUDIO_OT_landmark(bpy.types.Operator):
 
 @persistent
 def _reset(*_args):
+    global _GEOMETRY_DRAFT
     if _ACTIVE is not None:
         _ACTIVE.close()
     _SELECTION.clear()
     _DISPLAYS.clear()
+    _GEOMETRY_DRAFT = None
 
 
 @persistent
 def _source_update(scene, depsgraph):
+    global _GEOMETRY_DRAFT
     session = _ACTIVE
     try:
         if session is not None and not session.valid(bpy.context):
@@ -673,6 +816,8 @@ def _source_update(scene, depsgraph):
             session = None
         changed = {_pointer(getattr(update.id, "original", update.id)) for update in depsgraph.updates
                    if update.is_updated_geometry or update.is_updated_transform}
+        if _GEOMETRY_DRAFT is not None and changed & _GEOMETRY_DRAFT["source_ids"]:
+            _GEOMETRY_DRAFT = None
         for display in tuple(_DISPLAYS.values()):
             if changed & display.source_ids:
                 display.invalidate("Модель изменилась — обнови измерение")
@@ -699,6 +844,8 @@ def draw_panel(layout, context, profile):
         return
     box.prop(context.scene, "rig_studio_show_points", text="Показывать метки в 3D")
     box.label(text="Лево / право — со стороны персонажа")
+    box.prop(context.scene, "rig_studio_geometry_method", text="По геометрии")
+    box.prop(context.scene, "rig_studio_geometry_axis", text="Ось сечения / луча")
     points = landmarks.points(profile)
     roles = {point.get("role"): point for point in points.values() if point.get("role")}
     chosen = selected(context, profile["id"])
@@ -706,16 +853,22 @@ def draw_panel(layout, context, profile):
         row = box.row(align=True)
         for role, label in (pair[:2], pair[2:]):
             point = roles.get(role)
-            op = row.operator("rig_studio.landmark_place", text=label,
+            pair_controls = row.row(align=True)
+            op = pair_controls.operator("rig_studio.landmark_place", text=label,
                               icon="LOCKED" if point and point["locked"] else "CHECKMARK" if point else "EMPTY_AXIS",
                               depress=chosen == (point["id"] if point else "role:" + role))
             op.role = role
+            geom = pair_controls.operator("rig_studio.landmark_geometry", text="", icon="MESH_GRID")
+            geom.role = role
     for role, label in _ROLE_CENTRAL:
         point = roles.get(role)
-        op = box.operator("rig_studio.landmark_place", text=label,
+        row = box.row(align=True)
+        op = row.operator("rig_studio.landmark_place", text=label,
                           icon="LOCKED" if point and point["locked"] else "CHECKMARK" if point else "EMPTY_AXIS",
                           depress=chosen == (point["id"] if point else "role:" + role))
         op.role = role
+        geom = row.operator("rig_studio.landmark_geometry", text="", icon="MESH_GRID")
+        geom.role = role
     point = points.get(chosen)
     if point:
         op = box.operator("rig_studio.landmark", text="Освободить сустав" if point["locked"] else "Закрепить сустав",
@@ -724,9 +877,11 @@ def draw_panel(layout, context, profile):
     if _ACTIVE is not None and _pointer(_ACTIVE.scene) == _pointer(context.scene):
         box.label(text="Черновик: " + _ACTIVE.name)
         box.label(text=_ACTIVE.status, icon="CHECKMARK" if _ACTIVE.depth_confirmed else "INFO")
-    box.label(text="Поставь спереди, уточни глубину сбоку")
+    box.label(text="Вручную: поставь спереди, уточни сбоку")
     box.label(text="ЛКМ — поставить / уточнить")
     box.label(text="Enter — сохранить; Esc — отменить")
+    box.label(text="Геометрия: выдели грани в Edit Mode, Tab,")
+    box.label(text="курсор на срез и нажми значок сетки")
     display = _DISPLAYS.get(_pointer(context.scene))
     reason = _OVERLAY_ERROR or (display.reason if display and display.matches(context) else None)
     if reason:
@@ -758,6 +913,7 @@ def draw_advanced(layout, context, profile):
 
 
 CLASSES = (RIGSTUDIO_OT_landmark_place, RIGSTUDIO_OT_landmark_select,
+           RIGSTUDIO_OT_landmark_geometry,
            RIGSTUDIO_OT_landmark_pin_click,
            RIGSTUDIO_OT_landmark_refresh, RIGSTUDIO_OT_landmark)
 
@@ -793,6 +949,17 @@ def register():
     if not hasattr(bpy.types.Scene, "rig_studio_show_points"):
         bpy.types.Scene.rig_studio_show_points = BoolProperty(
             name="Показывать метки в 3D", default=True, options={"SKIP_SAVE"}, update=_show_update)
+    if not hasattr(bpy.types.Scene, "rig_studio_geometry_method"):
+        bpy.types.Scene.rig_studio_geometry_method = EnumProperty(
+            name="Геометрическая подсказка", options={"SKIP_SAVE"},
+            items=(("section_centroid", "Сечение", "Центр замкнутого контура сечения"),
+                   ("ray_midpoint", "Толщина", "Середина входа и выхода замкнутого объёма")),
+            default="section_centroid")
+    if not hasattr(bpy.types.Scene, "rig_studio_geometry_axis"):
+        bpy.types.Scene.rig_studio_geometry_axis = EnumProperty(
+            name="Ось", options={"SKIP_SAVE"},
+            items=(("X", "X", "Мировая X"), ("Y", "Y", "Мировая Y"),
+                   ("Z", "Z", "Мировая Z")), default="Z")
     for name in ("undo_pre", "redo_pre", "load_pre"):
         handlers = getattr(bpy.app.handlers, name)
         if _reset not in handlers:
@@ -815,6 +982,10 @@ def unregister():
         bpy.app.handlers.depsgraph_update_post.remove(_source_update)
     if hasattr(bpy.types.Scene, "rig_studio_show_points"):
         del bpy.types.Scene.rig_studio_show_points
+    if hasattr(bpy.types.Scene, "rig_studio_geometry_method"):
+        del bpy.types.Scene.rig_studio_geometry_method
+    if hasattr(bpy.types.Scene, "rig_studio_geometry_axis"):
+        del bpy.types.Scene.rig_studio_geometry_axis
     for cls in reversed(CLASSES):
         if cls.is_registered:
             bpy.utils.unregister_class(cls)
