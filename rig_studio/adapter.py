@@ -54,6 +54,8 @@ def _commit_model_store(context, original, token, candidate, response, transacti
         if working:
             context.view_layer.objects.active = working[0]
         context.view_layer.update()
+        committed_profile = core._profile(candidate, response["result"]["character_id"])
+        model.current_model(committed_profile, context)
         model.finalize_registration(transaction)
     except Exception:
         setattr(context.scene, STORE_PROPERTY, original)

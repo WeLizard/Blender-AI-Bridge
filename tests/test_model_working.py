@@ -1,11 +1,14 @@
 """Working-copy lifecycle protections that run without Blender."""
 import sys
+import copy
+import importlib.util
+from pathlib import Path
 import hashlib
 import json
 import uuid
 from types import ModuleType, SimpleNamespace as NS
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 from rig_studio import core, model
 
@@ -17,6 +20,15 @@ class _Object:
 
     def get(self, key, default=None):
         return self.properties.get(key, default)
+
+    def __contains__(self, key):
+        return key in self.properties
+
+    def __setitem__(self, key, value):
+        self.properties[key] = value
+
+    def __delitem__(self, key):
+        del self.properties[key]
 
 
 class WorkingCopyLifecycle(unittest.TestCase):
@@ -108,6 +120,82 @@ class WorkingCopyLifecycle(unittest.TestCase):
         self.assertIn("edits are preserved", str(error.exception))
         build.assert_not_called()
         self.assertIs(self.working, self.fake_bpy.data.objects[1])
+
+    def legacy_profile(self):
+        profile = copy.deepcopy(self.profile)
+        profile["settings"]["model"]["version"] = 1
+        profile["landmarks"], profile["regions"] = {}, {}
+        return profile
+
+    def test_legacy_set_height_builds_requested_target_directly(self):
+        profile = self.legacy_profile()
+        original = copy.deepcopy(profile)
+        self.fake_bpy.data.objects = [self.source]
+        fresh = {"version": 2}
+        with patch.object(model, "current_model", return_value=profile["settings"]["model"]), \
+                patch.object(model, "_build_working", return_value=(fresh, [self.working])) as build, \
+                patch.object(model, "_visibility_snapshot", return_value={}), \
+                patch.object(model, "_selection_snapshot", return_value={}):
+            result, transaction = model.set_height({"target_height_m": 1.8}, self.context, profile)
+        self.assertIs(result, fresh)
+        self.assertEqual(build.call_args.args[-1], 1.8)
+        self.assertEqual(transaction["old_working"], [])
+        self.assertEqual(profile, original)
+
+    def test_legacy_guides_fail_before_build(self):
+        for field in ("landmarks", "regions"):
+            profile = self.legacy_profile()
+            profile[field] = {"existing": {"position": [0, 0, 1]}}
+            with patch.object(model, "current_model", return_value=profile["settings"]["model"]), \
+                    patch.object(model, "_build_working") as build:
+                with self.assertRaises(core.StudioError) as error:
+                    model.set_height({"target_height_m": 1.8}, self.context, profile)
+            self.assertEqual(error.exception.code, "legacy_guides")
+            build.assert_not_called()
+
+    def test_legacy_existing_working_copy_is_preserved(self):
+        profile = self.legacy_profile()
+        with patch.object(model, "current_model", return_value=profile["settings"]["model"]), \
+                patch.object(model, "_build_working") as build:
+            with self.assertRaises(core.StudioError) as error:
+                model.set_height({"target_height_m": 1.8}, self.context, profile)
+        self.assertEqual(error.exception.code, "working_duplicate")
+        build.assert_not_called()
+
+    def test_commit_retires_old_owner_and_rollback_restores_it(self):
+        self.working.hide_set = Mock()
+        transaction = {"sources": [], "working": [], "old_working": [self.working]}
+        model.commit_registration(transaction)
+        self.assertIsNone(self.working.get(model.WORKING_OWNER_TAG))
+        with patch.object(model, "_remove_working"):
+            model.rollback_registration(transaction)
+        self.assertEqual(self.working.get(model.WORKING_OWNER_TAG), self.character_id)
+
+    def test_commit_readback_failure_rolls_back_before_finalizing(self):
+        handlers = ModuleType("bpy.app.handlers")
+        handlers.persistent = lambda fn: fn
+        with patch.dict(sys.modules, {"bpy.app.handlers": handlers}):
+            spec = importlib.util.spec_from_file_location("rig_studio._model_adapter_test",
+                Path(__file__).resolve().parents[1] / "rig_studio" / "adapter.py")
+            adapter = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(adapter)
+        scene = NS(as_pointer=lambda: 1)
+        context = NS(scene=scene, selected_objects=[],
+                     view_layer=NS(update=lambda: None))
+        response = {"result": {"character_id": self.character_id}}
+        transaction = {"working": [], "old_working": []}
+        with patch.object(core, "dumps", return_value="candidate"), \
+                patch.object(core, "_profile", return_value=self.profile), \
+                patch.object(model, "commit_registration"), \
+                patch.object(model, "current_model", side_effect=core.StudioError("stale_working", "changed")) as read, \
+                patch.object(model, "finalize_registration") as finalize, \
+                patch.object(model, "rollback_registration") as rollback:
+            with self.assertRaises(core.StudioError):
+                adapter._commit_model_store(context, "original", "token", {}, response, transaction)
+        read.assert_called_once_with(self.profile, context)
+        finalize.assert_not_called()
+        rollback.assert_called_once_with(transaction)
+        self.assertEqual(scene.rig_studio_profiles, "original")
 
     def test_refresh_preserves_edited_working_mesh(self):
         with patch.object(model, "_build_working") as build:

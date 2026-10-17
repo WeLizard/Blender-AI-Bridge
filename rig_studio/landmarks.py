@@ -109,10 +109,10 @@ def check_space(profile):
 
 def preflight(profile, context):
     from . import model
-    model.current_model(profile, context)
+    registered = model.current_model(profile, context)
     check_space(profile)
     space = profile["settings"].get("landmark_space") or initial_space(profile)
-    return model.authoring_uuid_map(profile, context)[space["anchor_uuid"]]
+    return model._authoring_uuid_map_for_validated_model(profile, registered)[space["anchor_uuid"]]
 
 
 def inspect(profile, context):

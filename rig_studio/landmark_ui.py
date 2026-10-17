@@ -104,6 +104,75 @@ def _read(context):
     return result, inspected["result"]["points"]
 
 
+def _preview_sources(context, profile):
+    """UI identity checks only; geometry is deliberately unverified until Enter."""
+    from .model import UUID_TAG, WORKING_SOURCE_TAG, WORKING_OWNER_TAG
+    registered = profile["settings"]["model"]
+    rows = registered["source"]["objects"]
+    required = {row["uuid"]: row["role"] for row in rows}
+    if len(required) != len(rows) or not required or registered.get("version") not in (1, 2):
+        raise ValueError("Некорректная регистрация модели")
+    working = registered["version"] == 2
+    scene_ids = {_pointer(obj) for obj in context.scene.objects}
+    layer_ids = {_pointer(obj) for obj in context.view_layer.objects}
+    objects = {}
+    for obj in bpy.data.objects:
+        identifier = obj.get(WORKING_SOURCE_TAG if working else UUID_TAG)
+        if working:
+            if obj.get(WORKING_OWNER_TAG) != profile["id"]:
+                continue
+            if identifier not in required:
+                raise ValueError("Лишний объект рабочей модели")
+        elif identifier not in required:
+            continue
+        if identifier in objects:
+            raise ValueError("Два объекта имеют одинаковый UUID модели")
+        if (obj.type != "MESH" or obj.mode != "OBJECT" or obj.data is None
+                or _pointer(obj) not in scene_ids or _pointer(obj) not in layer_ids
+                or any(not math.isfinite(value) for value in _matrix(obj.matrix_world))):
+            raise ValueError("Рабочая модель недоступна для показа")
+        objects[identifier] = obj
+    if set(objects) != set(required):
+        raise ValueError("Рабочие сетки отсутствуют")
+    sources = [(objects[key], _pointer(objects[key].data), _matrix(objects[key].matrix_world), key)
+               for key in required]
+    ids = {_pointer(obj) for obj, _, _, _ in sources}
+    ids.update(data for _, data, _, _ in sources)
+    ids.update(_pointer(obj.data.shape_keys) for obj, _, _, _ in sources
+               if getattr(obj.data, "shape_keys", None))
+    return sources, ids, required
+
+
+def _read_preview(context):
+    """Read-only UI preview, never an authorization for a landmark mutation."""
+    from mathutils import Vector
+    response = adapter.execute({"command": "profile.read",
+                                "character_id": context.scene.rig_studio_active_id or None}, context)
+    if not response["ok"]:
+        raise ValueError(_message(response))
+    result = dict(response["result"], ui_preview=True)
+    profile = result.get("profile")
+    if not profile:
+        raise ValueError("Выбери профиль персонажа")
+    try:
+        sources, _, _ = _preview_sources(context, profile)
+        landmarks.check_space(profile)
+        space = profile["settings"].get("landmark_space") or landmarks.initial_space(profile)
+        anchor = next(obj for obj, _, _, key in sources if key == space["anchor_uuid"])
+        points = []
+        for key, row in landmarks.points(profile).items():
+            position = row["position"]
+            if len(position) != 3 or any(not math.isfinite(value) for value in position):
+                raise ValueError("Некорректная позиция сустава")
+            world = list(anchor.matrix_world @ Vector(position))
+            if any(not math.isfinite(value) for value in world):
+                raise ValueError("Некорректная мировая позиция сустава")
+            points.append(dict(row, id=key, world_position=world, verified=False))
+        return result, points
+    except (KeyError, TypeError, StopIteration) as exc:
+        raise ValueError("Некорректная модель для показа") from exc
+
+
 def _base(result):
     profile = result["profile"]
     return {"character_id": profile["id"], "expected_revision": profile["revision"],
@@ -138,11 +207,16 @@ def _pick(projected, x, y, radius=_RADIUS + 5):
 
 
 def _capture_sources(context, profile):
-    from .model import UUID_TAG, WORKING_SOURCE_TAG, authoring_uuid_map
+    """Capture cheap identities after _read validated this synchronous action.
+
+    This snapshot only supports display and modal invalidation. Every write
+    still goes through the adapter's fresh model preflight.
+    """
+    from .model import UUID_TAG, _authoring_uuid_map_for_validated_model
     required = {item["uuid"]: item["role"] for item in profile["settings"]["model"]["source"]["objects"]}
     if profile["settings"]["model"].get("version") == 2:
-        objects = authoring_uuid_map(profile, context) if required else {}
-        identity_tag = WORKING_SOURCE_TAG
+        objects = _authoring_uuid_map_for_validated_model(
+            profile, profile["settings"]["model"]) if required else {}
     else:
         # Legacy registrations have no isolated working copy; keep their original
         # scene scan behavior for backwards-compatible overlay display.
@@ -153,7 +227,6 @@ def _capture_sources(context, profile):
                 if value in objects:
                     raise ValueError("Два объекта имеют одинаковый UUID модели")
                 objects[value] = obj
-        identity_tag = UUID_TAG
     sources = [(objects[key], _pointer(objects[key].data), _matrix(objects[key].matrix_world), key)
                for key in required]
     scene_ids = {_pointer(obj) for obj in context.scene.objects}
@@ -167,11 +240,14 @@ def _capture_sources(context, profile):
 
 
 def _sources_current(scene, sources, unit_scale, profile=None):
-    from .model import UUID_TAG, WORKING_SOURCE_TAG
+    from .model import UUID_TAG, WORKING_SOURCE_TAG, WORKING_OWNER_TAG
     if scene.unit_settings.scale_length != unit_scale:
         return False
     present = {_pointer(obj) for obj in scene.objects}
     for obj, data, matrix, identifier in sources:
+        if (profile and profile.get("settings", {}).get("model", {}).get("version") == 2
+                and obj.get(WORKING_OWNER_TAG) != profile["id"]):
+            return False
         if (_pointer(obj) not in present or _pointer(obj.data) != data or obj.mode != "OBJECT"
                 or _matrix(obj.matrix_world) != matrix or obj.get(
                     WORKING_SOURCE_TAG if profile and profile.get("settings", {}).get("model", {}).get("version") == 2
@@ -181,18 +257,19 @@ def _sources_current(scene, sources, unit_scale, profile=None):
 
 
 class _Display:
-    """Validated world positions, never rehashed merely because a frame is drawn."""
+    """World position preview; geometry verification is reserved for writes."""
     def __init__(self, context, result=None, points=(), reason=None):
         self.scene = context.scene
         self.character_id = context.scene.rig_studio_active_id
         self.serialized = getattr(self.scene, adapter.STORE_PROPERTY)
         self.unit_scale = self.scene.unit_settings.scale_length
+        self.verified = not (result and result.get("ui_preview"))
         self.points = list(points)
         self.reason = reason
         self.profile = result["profile"] if result is not None else None
         self.sources, self.source_ids = [], set()
         if result is not None:
-            self.sources, self.source_ids, _ = _capture_sources(context, result["profile"])
+            self.sources, self.source_ids, _ = (_preview_sources if result.get("ui_preview") else _capture_sources)(context, result["profile"])
 
     def matches(self, context):
         return (self.character_id == context.scene.rig_studio_active_id
@@ -229,7 +306,7 @@ def _display_for(context):
     display = _DISPLAYS.get(key)
     if display is None or not display.matches(context):
         try:
-            result, points = _read(context)
+            result, points = _read_preview(context)
             display = _cache_display(context, result, points)
         except (ValueError, ReferenceError, RuntimeError) as exc:
             display = _Display(context, reason=str(exc))
@@ -280,7 +357,8 @@ class _Session:
         self.serialized = getattr(self.scene, adapter.STORE_PROPERTY)
         self.unit_scale = self.scene.unit_settings.scale_length
         self.points = points
-        self.sources, self.source_ids, roles = _capture_sources(context, result["profile"])
+        self.verified = not result.get("ui_preview", False)
+        self.sources, self.source_ids, roles = (_preview_sources if result.get("ui_preview") else _capture_sources)(context, result["profile"])
         existing = next((point for point in points if (role and point.get("role") == role)
                          or (landmark_id and point["id"] == landmark_id)), None)
         if existing and existing["locked"]:
@@ -289,6 +367,8 @@ class _Session:
         self.landmark_id = existing["id"] if existing else ""
         self.name = _ROLE_LABELS.get(self.role, existing["name"] if existing else "Сустав")
         self.initial = Vector(existing["world_position"]) if existing else _bounds_center(self.sources, roles)
+        if any(not math.isfinite(value) for value in self.initial):
+            raise ValueError("Некорректная начальная позиция сустава")
         self.draft = self.initial.copy()
         self.clicked = False
         self.dragging = False
@@ -450,6 +530,8 @@ def _draw():
             color = ((1.0, .65, .1, 1.0) if item["id"] == chosen else
                      (.65, .65, .65, 1.0) if item["locked"] else (.15, .85, 1.0, 1.0))
             label = _ROLE_LABELS.get(item.get("role"), item["name"])
+            if not display.verified:
+                label += " · модель не проверена"
             if item["locked"]:
                 label += " · закреплён"
             _draw_marker(shader, point, color, label)
@@ -457,7 +539,7 @@ def _draw():
             draft = {"id": "draft", "world_position": session.draft}
             point = _project([draft], context.region, context.region_data).get("draft")
             if point is not None:
-                _draw_marker(shader, point, (1.0, .8, .15, 1.0), session.name + " · черновик", draft=True)
+                _draw_marker(shader, point, (1.0, .8, .15, 1.0), session.name + " · черновик, модель не проверена", draft=True)
             import blf
             for index, text in enumerate((session.name, "ЛКМ — поставить / уточнить", session.status,
                                           "Enter — сохранить; Esc — отменить")):
@@ -499,7 +581,7 @@ class RIGSTUDIO_OT_landmark_place(bpy.types.Operator):
             landmark_id = getattr(self, "landmark_id", "")
             if role not in _ROLE_LABELS and not landmark_id:
                 raise ValueError("Выбери сустав в списке")
-            result, points = _read(context)
+            result, points = _read_preview(context)
             existing = next((point for point in points if (role and point.get("role") == role)
                              or (landmark_id and point["id"] == landmark_id)), None)
             if landmark_id and existing is None:
@@ -517,7 +599,7 @@ class RIGSTUDIO_OT_landmark_place(bpy.types.Operator):
             self._session = session
             _ACTIVE = session
             session.timer = context.window_manager.event_timer_add(.25, window=context.window)
-            context.area.header_text_set(session.name + ": ЛКМ — поставить, Enter — сохранить, Esc — отменить")
+            context.area.header_text_set(session.name + " (модель не проверена): ЛКМ — поставить, Enter — сохранить, Esc — отменить")
             context.window_manager.modal_handler_add(self)
             _tag_views(context, context.scene)
             return {"RUNNING_MODAL"}

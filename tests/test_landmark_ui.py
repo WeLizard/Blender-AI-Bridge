@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import rig_studio
-from rig_studio import core, live_view
+from rig_studio import core, landmarks, live_view, model
 
 
 class Fake:
@@ -483,7 +483,7 @@ class LandmarkUITests(unittest.TestCase):
         self.context.window_manager.event_timer_add.side_effect = RuntimeError("timer failed")
         operator = self.ui.RIGSTUDIO_OT_landmark_place()
         operator.role, operator.landmark_id = "shoulder.L", ""
-        with patch.object(self.ui, "_read", return_value=(result_fixture(), [])), \
+        with patch.object(self.ui, "_read_preview", return_value=(result_fixture(), [])), \
                 patch.object(self.ui, "_bounds_center", return_value=Vector((0, 0, 0))):
             self.assertEqual(operator.invoke(self.context, Fake()), {"CANCELLED"})
         self.assertIsNone(self.ui._ACTIVE)
@@ -546,7 +546,7 @@ class LandmarkUITests(unittest.TestCase):
 
     def test_overlay_cache_validates_only_first_draw_or_changed_profile(self):
         self.session.close()
-        with patch.object(self.ui, "_read", return_value=(result_fixture(), [])) as read:
+        with patch.object(self.ui, "_read_preview", return_value=(result_fixture(), [])) as read:
             first = self.ui._display_for(self.context)
             for _ in range(100):
                 self.assertIs(self.ui._display_for(self.context), first)
@@ -564,7 +564,7 @@ class LandmarkUITests(unittest.TestCase):
             is_updated_geometry=True, is_updated_transform=False)]))
         self.assertTrue(self.session.closed)
         self.assertEqual(display.points, [])
-        with patch.object(self.ui, "_read") as read:
+        with patch.object(self.ui, "_read_preview") as read:
             for _ in range(20):
                 self.assertIs(self.ui._display_for(self.context), display)
                 self.assertFalse(display.current())
@@ -575,6 +575,89 @@ class LandmarkUITests(unittest.TestCase):
                    mode="OBJECT", bound_box=[(x, y, z) for x in (0, 2) for y in (0, 2) for z in (0, 2)])
         obj.get = lambda key: identifier
         return obj
+
+    def preview_fixture(self):
+        self.session.close()
+        body = self.body(100, "body", (1, 2, 3))
+        body.type = "MESH"
+        tags = {model.WORKING_SOURCE_TAG: "body", model.WORKING_OWNER_TAG: "character"}
+        body.get = tags.get
+        self.context.scene.objects = [body]
+        self.context.view_layer = Fake(objects=[body])
+        self.ui.bpy.data = Fake(objects=[body])
+        result = result_fixture()
+        profile = result["profile"]
+        profile["settings"]["model"].update(version=2)
+        profile["settings"]["model"]["source"].update(
+            objects=[{"uuid": "body", "role": "body"}], fingerprint="a" * 64)
+        profile["frame"] = {}
+        profile["landmarks"] = {}
+        self.ui.adapter.execute.return_value = {"ok": True, "result": result}
+        return body, tags, result
+
+    def test_role_click_without_geometry_preflight(self):
+        body, tags, result = self.preview_fixture()
+        operator = self.ui.RIGSTUDIO_OT_landmark_place()
+        operator.role, operator.landmark_id = "shoulder.L", ""
+        with patch.object(model, "current_model", side_effect=AssertionError("full scan")), \
+                patch.object(model, "_authoring_uuid_map_for_validated_model", side_effect=AssertionError("unvalidated")):
+            self.assertEqual(operator.invoke(self.context, Fake()), {"RUNNING_MODAL"})
+        self.assertFalse(operator._session.verified)
+        self.assertFalse(self.ui._DISPLAYS[40].verified)
+        self.assertEqual([call.args[0]["command"] for call in self.ui.adapter.execute.call_args_list], ["profile.read"])
+
+    def test_preview_rejects_invalid_working_identities_without_writes(self):
+        for corruption in ("missing", "duplicate", "extra", "mode", "type", "layer", "matrix", "tag"):
+            with self.subTest(corruption=corruption):
+                body, tags, result = self.preview_fixture()
+                if corruption == "missing": self.ui.bpy.data.objects = []
+                if corruption == "duplicate": self.ui.bpy.data.objects = [body, body]
+                if corruption == "extra": tags[model.WORKING_SOURCE_TAG] = "extra"
+                if corruption == "mode": body.mode = "EDIT"
+                if corruption == "type": body.type = "EMPTY"
+                if corruption == "layer": self.context.view_layer.objects = []
+                if corruption == "matrix": body.matrix_world = Matrix((float("nan"), 0, 0))
+                if corruption == "tag": tags[model.WORKING_SOURCE_TAG] = None
+                before = self.context.scene.rig_studio_profiles
+                with self.assertRaises(ValueError): self.ui._read_preview(self.context)
+                self.assertEqual(self.context.scene.rig_studio_profiles, before)
+                self.assertEqual(result["profile"]["revision"], 7)
+                self.assertTrue(all(call.args[0]["command"] == "profile.read"
+                                    for call in self.ui.adapter.execute.call_args_list))
+                self.ui.adapter.execute.reset_mock()
+
+    def test_preview_world_points_are_unverified_and_finite(self):
+        body, tags, result = self.preview_fixture()
+        profile = result["profile"]
+        profile["settings"]["landmark_space"] = {"version": 1, "units": "blender_units",
+            "anchor_uuid": "body", "source_fingerprint": "a" * 64, "frame": {}}
+        profile["landmarks"]["point"] = {"id": "point", "type": landmarks.TYPE,
+            "space": landmarks.SPACE_MARKER, "position": [4, 5, 6], "locked": False,
+            "name": "Point"}
+        _, points = self.ui._read_preview(self.context)
+        self.assertEqual(points[0]["world_position"], [5, 7, 9])
+        self.assertFalse(points[0]["verified"])
+        profile["landmarks"]["point"]["position"][0] = float("inf")
+        with self.assertRaises(ValueError): self.ui._read_preview(self.context)
+
+    def test_preview_enter_propagates_stale_working_rejection(self):
+        body, tags, result = self.preview_fixture()
+        operator = self.ui.RIGSTUDIO_OT_landmark_place()
+        operator.role, operator.landmark_id = "shoulder.L", ""
+        self.assertEqual(operator.invoke(self.context, Fake()), {"RUNNING_MODAL"})
+        session = operator._session
+        session.clicked = True
+        session.draft = Vector((8, 9, 10))
+        before = self.context.scene.rig_studio_profiles
+        matrix = tuple(tuple(row) for row in body.matrix_world)
+        self.ui.adapter.execute.return_value = {"ok": False, "error": {"code": "stale_working"}}
+        with patch.object(self.ui, "_message", return_value="stale_working"):
+            self.assertEqual(operator.modal(self.context, Fake(type="RET", value="PRESS")), {"CANCELLED"})
+        command = self.ui.adapter.execute.call_args.args[0]
+        self.assertIn(command["command"], landmarks.MUTATIONS)
+        self.assertEqual(self.context.scene.rig_studio_profiles, before)
+        self.assertEqual(result["profile"]["revision"], 7)
+        self.assertEqual(tuple(tuple(row) for row in body.matrix_world), matrix)
 
     def test_initial_depth_uses_all_registered_body_bounds_excludes_other_meshes(self):
         first = self.body(100, "first", (0, 0, 0))
@@ -735,7 +818,7 @@ class LandmarkUITests(unittest.TestCase):
                  "world_position": [4, 5, 6], "locked": True}
         operator = self.ui.RIGSTUDIO_OT_landmark_place()
         operator.role, operator.landmark_id = "shoulder.L", ""
-        with patch.object(self.ui, "_read", return_value=(result_fixture(), [point])):
+        with patch.object(self.ui, "_read_preview", return_value=(result_fixture(), [point])):
             self.assertEqual(operator.invoke(self.context, Fake()), {"CANCELLED"})
         self.assertEqual(self.ui.selected(self.context, "character"), "existing")
         self.assertIsNotNone(self.ui._OVERLAY_HANDLE)

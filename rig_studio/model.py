@@ -105,6 +105,11 @@ def working_uuid_map(required, character_id=None):
 def authoring_uuid_map(profile, context=None):
     """Return source UUID -> visible working object for authoring operations."""
     registered = current_model(profile, context)
+    return _authoring_uuid_map_for_validated_model(profile, registered)
+
+
+def _authoring_uuid_map_for_validated_model(profile, registered):
+    """Resolve objects after current_model validated this synchronous action."""
     if registered.get("version") == 1:
         return _uuid_map({row["uuid"] for row in registered["source"]["objects"]})
     required = {row["uuid"] for row in registered["source"]["objects"]}
@@ -335,9 +340,7 @@ def _build_working(objects, roles, uuids, context, profile, source, source_heigh
         core._model(result)
         return result, created
     except Exception:
-        _remove_working(created + [obj for obj in bpy.data.objects
-                                   if obj.get(WORKING_OWNER_TAG) == profile["id"]
-                                   and obj not in created])
+        _remove_working(created)
         raise
 
 
@@ -416,6 +419,9 @@ def commit_registration(transaction):
     for obj in transaction.get("old_working", []):
         obj.hide_set(True)
         obj.hide_viewport = True
+        transaction.setdefault("retired_owners", {})[obj] = obj.get(WORKING_OWNER_TAG)
+        if WORKING_OWNER_TAG in obj:
+            del obj[WORKING_OWNER_TAG]
 
 
 def finalize_registration(transaction):
@@ -427,6 +433,8 @@ def rollback_registration(transaction):
     if not transaction:
         return
     _restore_visibility(transaction.get("visibility", {}))
+    for obj, owner in transaction.get("retired_owners", {}).items():
+        obj[WORKING_OWNER_TAG] = owner
     rollback_tags(transaction.get("tags", {}))
     _remove_working(transaction.get("working", []))
     selection = transaction.get("selection")
@@ -473,12 +481,18 @@ def set_height(command, context, profile):
     if set(command) - allowed:
         core.fail("schema", "Unknown model.set_height fields")
     old = current_model(profile, context)
-    if old.get("version") != 2:
-        core.fail("working_missing", "Refresh the registered source to create its working copy")
     target = command.get("target_height_m")
     if target is not None and (type(target) not in (int, float) or not math.isfinite(target) or target <= 0):
         core.fail("schema", "Target height must be positive meters or null")
     target = float(target) if target is not None else None
+    if old.get("version") == 1:
+        # Legacy points use the source's world transform; a v2 working copy uses
+        # its authored basis. Do not silently reinterpret existing guides.
+        if profile.get("landmarks") or profile.get("regions"):
+            core.fail("legacy_guides", "Legacy landmarks or regions require migration before changing height")
+        migrated = copy.deepcopy(profile)
+        migrated["settings"]["model"]["target_height_m"] = target
+        return refreshed_model(migrated, context)
     sources = _uuid_map({row["uuid"] for row in old["source"]["objects"]})
     objects, roles, uuids = [], {}, {}
     for row in old["source"]["objects"]:
@@ -597,6 +611,9 @@ def refreshed_model(profile, context):
     source, height = _source(objects, roles, uuids, context,
                              model["source"]["up_axis"], use_basis=True)
     if model.get("version") == 1:
+        import bpy
+        if any(obj.get(WORKING_OWNER_TAG) == profile["id"] for obj in bpy.data.objects):
+            core.fail("working_duplicate", "Legacy model already has working meshes; inspect before migration")
         target = model["target_height_m"]
         fresh, created = _build_working(objects, roles, uuids, context, profile, source,
                                         height, target)

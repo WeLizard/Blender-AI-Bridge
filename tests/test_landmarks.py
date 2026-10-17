@@ -60,6 +60,33 @@ class LandmarkFixture:
 
 
 class LandmarkTests(LandmarkFixture, unittest.TestCase):
+    def test_preflight_validates_model_only_once_before_resolving_anchor(self):
+        anchor = SimpleNamespace(matrix_world=_IdentityMatrix())
+        context = object()
+        registered = copy.deepcopy(self.source)
+
+        def validating_map(profile, context):
+            model.current_model(profile, context)
+            return {self.anchor: anchor}
+
+        with patch.object(model, "current_model", return_value=registered) as validate, \
+                patch.object(model, "authoring_uuid_map", side_effect=validating_map), \
+                patch.object(model, "_authoring_uuid_map_for_validated_model", create=True,
+                             return_value={self.anchor: anchor}) as resolve:
+            self.assertIs(landmarks.preflight(self.profile, context), anchor)
+        validate.assert_called_once_with(self.profile, context)
+        resolve.assert_called_once_with(self.profile, registered)
+
+    def test_preflight_rejects_stale_working_before_resolving_anchor(self):
+        with patch.object(model, "current_model", side_effect=core.StudioError(
+                "stale_working", "Working content changed")) as validate, \
+                patch.object(model, "_authoring_uuid_map_for_validated_model", create=True) as resolve:
+            with self.assertRaises(core.StudioError) as raised:
+                landmarks.preflight(self.profile, object())
+        self.assertEqual(raised.exception.code, "stale_working")
+        validate.assert_called_once()
+        resolve.assert_not_called()
+
     def test_optional_humanoid_role_is_validated_and_legacy_unroled_is_nullable(self):
         self.add()
         fake_mathutils = ModuleType("mathutils")
@@ -295,6 +322,18 @@ class LandmarkAdapterTests(LandmarkFixture, unittest.TestCase):
             self.assertFalse(response["ok"])
             check.assert_not_called()
             self.assertEqual(self.context.scene.rig_studio_profiles, before)
+
+    def test_host_landmark_write_revalidates_working_content_before_transition(self):
+        cmd = self.host_command("landmark.add", name="Elbow", position=[1, 2, 3])
+        before = self.context.scene.rig_studio_profiles
+        with patch.object(model, "current_model", side_effect=core.StudioError(
+                "stale_working", "Working content changed")) as validate, \
+                patch.object(landmarks, "transition") as transition:
+            response = self.adapter.execute(cmd, self.context)
+        self.assertEqual(response["error"]["code"], "stale_working", response)
+        validate.assert_called_once()
+        transition.assert_not_called()
+        self.assertEqual(self.context.scene.rig_studio_profiles, before)
 
     def test_host_import_checks_compatibility_before_write(self):
         self.add()
