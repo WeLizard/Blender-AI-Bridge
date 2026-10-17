@@ -1,4 +1,4 @@
-# Rig Studio 0.2.10 — исправления роста и точек суставов (в разработке)
+# Rig Studio 0.2.11 — исправления проверки рабочей модели (в разработке)
 
 Самостоятельный репозиторий: [WeLizard/Rig-Studio](https://github.com/WeLizard/Rig-Studio).
 [Полная спецификация](docs/SPECIFICATION.md) · [Этапы разработки](TASKS.md) ·
@@ -24,7 +24,7 @@ Rigify по-прежнему создаёт только штатный тест
 python scripts/build_extension.py
 ```
 
-ZIP после сборки: `.studio-cache/rig_studio-0.2.10.zip`. В Blender:
+ZIP после сборки: `.studio-cache/rig_studio-0.2.11.zip`. В Blender:
 Preferences → Get Extensions → Install from Disk. ZIP содержит manifest и собственный
 пакет; репозиторий, сеть и внешние Python-библиотеки не нужны. Требуется Blender 4.2+;
 целевые host gates проекта — Blender 5.2.2 и Mixar 4.2.3, каждый отдельно.
@@ -60,6 +60,19 @@ signed up axis профиля в локальных координатах пе�
 Для 0.2.10 установочный smoke ZIP также прошёл в Blender 5.2.2 и Mixar 4.2.3;
 целевые проверки legacy-роста и stale-защиты прошли на копии Marina в Blender.
 GUI мышью, деформация и экспорт пока не проверены.
+
+В 0.2.11 устранён ложный `stale_working` при изменении выделения граней:
+манифесты версии 2 исключают выделение из fingerprint, а старые манифесты версии 1
+сначала проверяются безопасно; явное обновление сохраняет их в версии 2. Legacy
+`model.refresh` блокируется при существующих guides, обновление `unit_scale` без
+guides работает. Ошибка commit/readback возвращается структурированно после отката, канонический
+источник скрывается при рендере. Если очистка прежних рабочих копий прервётся после
+записи профиля, актуальная модель сохраняется, а UI показывает предупреждение.
+Обновлены штатные geometry/model smoke. Прошли 309 unit tests и Blender synthetic native probe для selection, units, legacy guard,
+render и rollback. Legacy v1 selection-only refresh обновляет профиль до v2;
+изменение selection вместе с вершиной по-прежнему даёт stale. Geometry/model
+smoke прошли в Blender 5.2.2 и Mixar 4.2.3. GUI мышью, деформация и экспорт
+не проверялись.
 
 Рабочее пространство создаётся явно один раз, повторное открытие использует тот
 же tagged Workspace. После создания вкладки код вызывает штатную команду

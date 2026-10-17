@@ -237,7 +237,7 @@ def _model(value):
         _keys(working, ("version", "source_fingerprint", "working_fingerprint",
                         "target_height_m", "scale_ratio", "pivot_world", "objects",
                         "fingerprint"), path + ".working")
-        if type(working["version"]) is not int or working["version"] != 1:
+        if type(working["version"]) is not int or working["version"] not in (1, 2):
             fail("schema", "Unsupported working model manifest", path + ".working.version")
         for field in ("source_fingerprint", "working_fingerprint", "fingerprint"):
             digest = working[field]

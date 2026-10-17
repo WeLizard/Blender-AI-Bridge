@@ -75,7 +75,7 @@ class WorkingCopyLifecycle(unittest.TestCase):
             "source_height": {"measured_m": 1.0, "minimum_m": 0., "maximum_m": 1.},
             "height": {"measured_m": 1.69, "minimum_m": 0., "maximum_m": 1.69},
             "target_height_m": 1.69,
-            "working": {"source_fingerprint": "source-fingerprint",
+            "working": {"version": 2, "source_fingerprint": "source-fingerprint",
                         "working_fingerprint": "saved-working-fingerprint",
                         "scale_ratio": 1.69},
         }
@@ -99,12 +99,11 @@ class WorkingCopyLifecycle(unittest.TestCase):
         self.dependencies = patch.object(model, "_dependencies")
         self.dependencies.start()
         self.addCleanup(self.dependencies.stop)
-        self.source_reads = patch.object(model, "_source", side_effect=[
+        self.source_reads = patch.object(model, "_source", side_effect=lambda objects, *args, **kwargs:
             ({"fingerprint": "source-fingerprint"},
-             {"measured_m": 1.0, "minimum_m": 0., "maximum_m": 1.}),
+             {"measured_m": 1.0, "minimum_m": 0., "maximum_m": 1.}) if objects == [self.source] else
             ({"fingerprint": "edited-working-fingerprint"},
-             {"measured_m": 1.69, "minimum_m": 0., "maximum_m": 1.69}),
-        ])
+             {"measured_m": 1.69, "minimum_m": 0., "maximum_m": 1.69}))
         self.source_reads.start()
         self.addCleanup(self.source_reads.stop)
         self.content_fingerprint = patch.object(model, "_working_content_fingerprint",
@@ -171,7 +170,7 @@ class WorkingCopyLifecycle(unittest.TestCase):
             model.rollback_registration(transaction)
         self.assertEqual(self.working.get(model.WORKING_OWNER_TAG), self.character_id)
 
-    def test_commit_readback_failure_rolls_back_before_finalizing(self):
+    def test_commit_readback_failure_propagates_to_outer_rollback_owner(self):
         handlers = ModuleType("bpy.app.handlers")
         handlers.persistent = lambda fn: fn
         with patch.dict(sys.modules, {"bpy.app.handlers": handlers}):
@@ -194,7 +193,7 @@ class WorkingCopyLifecycle(unittest.TestCase):
                 adapter._commit_model_store(context, "original", "token", {}, response, transaction)
         read.assert_called_once_with(self.profile, context)
         finalize.assert_not_called()
-        rollback.assert_called_once_with(transaction)
+        rollback.assert_not_called()
         self.assertEqual(scene.rig_studio_profiles, "original")
 
     def test_refresh_preserves_edited_working_mesh(self):
@@ -205,6 +204,28 @@ class WorkingCopyLifecycle(unittest.TestCase):
         self.assertIn("edits are preserved", str(error.exception))
         build.assert_not_called()
         self.assertIs(self.working, self.fake_bpy.data.objects[1])
+
+    def test_unit_refresh_validates_old_units_and_builds_in_current_units(self):
+        self.saved_model["source"]["unit_scale_m"] = 1.
+        self.context.scene.unit_settings = NS(scale_length=.01)
+        self.content_fingerprint.stop()
+        self.source_reads.stop()
+        reads = []
+        def source_read(objects, *args, **kwargs):
+            reads.append((objects, kwargs.get("unit_scale")))
+            return ({"fingerprint": "source-fingerprint"},
+                    {"measured_m": 1.69 if objects == [self.working] else 1.})
+        fresh = {"working": {"version": 2}}
+        with patch.object(model, "_source", side_effect=source_read), \
+                patch.object(model, "_working_content_fingerprint", return_value="saved-working-fingerprint"), \
+                patch.object(model, "_build_working", return_value=(fresh, [])) as build, \
+                patch.object(model, "_visibility_snapshot", return_value={}), \
+                patch.object(model, "_selection_snapshot", return_value={}):
+            result, transaction = model.refreshed_model(self.profile, self.context)
+        self.assertIs(result, fresh)
+        self.assertEqual(reads, [([self.source], None), ([self.source], 1.), ([self.working], 1.)])
+        self.assertEqual(build.call_args.args[-1], 1.69)
+        self.assertEqual(transaction["old_working"], [self.working])
 
     def test_profile_validation_checks_working_manifest_and_scale_ratio(self):
         _, created = core.apply(core.empty_store(),

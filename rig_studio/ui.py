@@ -218,6 +218,12 @@ def _error_message(response):
     return messages.get(code, "Операция Rig Studio не выполнена: " + code)
 
 
+def _report_model_cleanup(operator, result):
+    if result.get("cleanup_pending"):
+        operator.report({"WARNING"}, "Рабочая модель готова; очистка старых копий не завершена: " +
+                        result.get("cleanup_warning", "проверь скрытые старые копии"))
+
+
 def _run(operator, command, context):
     result = adapter.execute(command, context)
     if not result["ok"]:
@@ -232,6 +238,7 @@ def _run(operator, command, context):
     operator.report({"INFO"}, ("Рабочая модель готова: %.1f см" % (height * 100)
                                 if isinstance(height, (int, float)) else
                                 "Rig Studio: операция выполнена"))
+    _report_model_cleanup(operator, result["result"])
     return {"FINISHED"}
 
 
@@ -315,6 +322,7 @@ class RIGSTUDIO_OT_create(bpy.types.Operator):
         context.scene.rig_studio_active_character = response["result"]["character_id"]
         self.report({"INFO"}, "Рабочая модель готова: %.1f см" %
                     (response["result"]["actual_height_m"] * 100))
+        _report_model_cleanup(self, response["result"])
         return {"FINISHED"}
 
 

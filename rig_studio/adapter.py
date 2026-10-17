@@ -56,17 +56,23 @@ def _commit_model_store(context, original, token, candidate, response, transacti
         context.view_layer.update()
         committed_profile = core._profile(candidate, response["result"]["character_id"])
         model.current_model(committed_profile, context)
-        model.finalize_registration(transaction)
+        response["result"]["model"] = committed_profile["settings"]["model"]
+        response["result"]["actual_height_m"] = response["result"]["model"]["height"]["measured_m"]
+        response["result"]["working_objects"] = [obj.name for obj in working]
     except Exception:
         setattr(context.scene, STORE_PROPERTY, original)
         _SCENE_SESSIONS[context.scene.as_pointer()] = (
             hashlib.sha256(original.encode("utf-8")).hexdigest(), token)
-        model.rollback_registration(transaction)
+        # execute owns object rollback through pending_model_transaction, including
+        # failures before this commit helper is reached. Do not remove RNA twice.
         raise
-    response["result"]["model"] = core._profile(candidate, response["result"]["character_id"])[
-        "settings"]["model"]
-    response["result"]["actual_height_m"] = response["result"]["model"]["height"]["measured_m"]
-    response["result"]["working_objects"] = [obj.name for obj in working]
+    # The new model is committed. Cleanup may partially delete the retired set;
+    # restoring its old profile after that point would bind missing objects.
+    try:
+        model.finalize_registration(transaction)
+    except Exception as exc:
+        response["result"]["cleanup_pending"] = True
+        response["result"]["cleanup_warning"] = str(exc)[:512]
     return response
 
 

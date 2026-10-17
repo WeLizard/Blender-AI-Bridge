@@ -54,11 +54,17 @@ def main():
                     expected_revision=current["profile"]["revision"],
                     expected_scene_token=current["scene_token"], **payload)
 
-    run(command("model.register", roles=[{"name": body.name, "role": "body"}]))
     model = sys.modules[spec.name + ".rig_studio.model"]
-    fingerprint = read()["profile"]["settings"]["model"]["source"]["fingerprint"]
     geometry_before = model._mesh_hashes(body)
+    transform_before = body.matrix_basis.copy()
+    registered = run(command("model.register", roles=[{"name": body.name, "role": "body"}]))
+    assert registered["model"]["version"] == 2
+    fingerprint = read()["profile"]["settings"]["model"]["source"]["fingerprint"]
     object_uuid = body[model.UUID_TAG]
+    working = model.working_uuid_map({object_uuid}, character_id)[object_uuid]
+    assert working is not body and working.data is not body.data
+    assert body.hide_get() and not working.hide_get()
+    working_before = model._mesh_hashes(working)
     revision = read()["profile"]["revision"]
 
     def suggest(method, query, role):
@@ -91,11 +97,14 @@ def main():
     assert not replay["ok"] and replay["error"]["code"] in {
         "stale_revision", "stale_session"}, replay
     assert model._mesh_hashes(body) == geometry_before
-    assert len(scene.objects) == 1
+    assert body.matrix_basis == transform_before
+    assert model._mesh_hashes(working) == working_before
+    assert set(scene.objects) == {body, working}
     print("RS_GEOMETRY_RESULT " + json.dumps({
         "ok": True, "host": bpy.app.version_string,
         "section": section["world_position"], "ray": ray["world_position"],
         "source_unchanged": True, "explicit_accept": True,
+        "separate_working_copy": True,
         "stale_replay_rejected": True}))
 
 

@@ -48,20 +48,86 @@ def _stable_matrix_component(value):
     return 0.0 if rounded == 0.0 else rounded
 
 
-def _working_content_fingerprint(objects, uuids):
-    """Hash editable object, mesh and datablock content, excluding visibility state."""
+# Exact RNA fields and built-in attributes which represent presentation state.
+# Do not broaden these by prefix: custom attributes and UV state remain evidence.
+_OBJECT_TRANSIENT = frozenset({"hide_viewport", "hide_render", "hide_select"})
+_MESH_TRANSIENT = frozenset({"total_vert_sel", "total_edge_sel", "total_face_sel"})
+_SELECTION_ATTRIBUTES = {".select_vert": ("BOOLEAN", "POINT"),
+                         ".select_edge": ("BOOLEAN", "EDGE"),
+                         ".select_poly": ("BOOLEAN", "FACE"),
+                         ".hide_vert": ("BOOLEAN", "POINT"),
+                         ".hide_edge": ("BOOLEAN", "EDGE"),
+                         ".hide_poly": ("BOOLEAN", "FACE")}
+
+
+def _transient_attribute(row):
+    return _SELECTION_ATTRIBUTES.get(row.get("name")) == (row.get("type"), row.get("domain"))
+
+
+def _working_payload(obj, version):
     from . import weights_candidate
-    content = {}
-    for obj in objects:
-        payload = weights_candidate._object_payload(obj)
-        # The full-content payload duplicates matrix_world separately from RNA.
-        # Normalize it with the same tolerance used by the source matrix hash.
-        payload["matrix"] = [_stable_matrix_component(value) for value in payload["matrix"]]
-        # Hiding or locking a working object is a presentation choice, not an edit
-        # that refresh/height changes may destroy.
+    # _object_payload builds a fresh nested payload from the scene on each call.
+    payload = weights_candidate._object_payload(obj)
+    payload["matrix"] = [_stable_matrix_component(value) for value in payload["matrix"]]
+    if version == 1:
+        # The historical v2 model / v1 manifest algorithm is immutable.
         for key in tuple(payload["settings"]):
             if key.startswith("hide_"):
                 payload["settings"].pop(key, None)
+    else:
+        for key in _OBJECT_TRANSIENT:
+            payload["settings"].pop(key, None)
+        mesh = payload["mesh"]
+        for key in _MESH_TRANSIENT:
+            mesh["settings"].pop(key, None)
+        for polygon in mesh["geometry"]["polygons"]:
+            for key in ("select", "hide"):
+                polygon.pop(key, None)
+        mesh["attributes"] = [row for row in mesh["attributes"] if not _transient_attribute(row)]
+    return payload
+
+
+def _working_content_fingerprint(objects, uuids, version=2):
+    """Working integrity, independent of explicitly allowed presentation state."""
+    from . import weights_candidate
+    return weights_candidate._digest({uuids[obj]: _working_payload(obj, version) for obj in objects})
+
+
+def _restore_transient_fields(target, source, keys):
+    for key in keys:
+        if key in source:
+            target[key] = copy.deepcopy(source[key])
+        else:
+            target.pop(key, None)
+
+
+def _legacy_selection_fingerprint(working, originals, uuids):
+    """Reconstruct only old selection fields in a Python payload, never scene data.
+
+    The caller must prove canonical source identity/fingerprint first. An exact
+    historical SHA match is the only evidence accepted by the migration path.
+    """
+    from . import weights_candidate
+    content = {}
+    for obj, original in zip(working, originals):
+        if _mesh_hashes(obj, use_basis=True)[0] != _mesh_hashes(original, use_basis=True)[0]:
+            return None
+        payload, source = _working_payload(obj, 1), _working_payload(original, 1)
+        mesh, canonical = payload["mesh"], source["mesh"]
+        _restore_transient_fields(mesh["settings"], canonical["settings"], _MESH_TRANSIENT)
+        for polygon, saved in zip(mesh["geometry"]["polygons"], canonical["geometry"]["polygons"]):
+            _restore_transient_fields(polygon, saved, ("select", "hide"))
+        # Preserve every nonselection row and its order. Replace known built-in
+        # rows in place; insert a missing source row at its canonical position.
+        rows = mesh["attributes"]
+        canonical_rows = canonical["attributes"]
+        selections = {row["name"]: row for row in canonical_rows if _transient_attribute(row)}
+        rows[:] = [copy.deepcopy(selections[row["name"]]) if _transient_attribute(row) and row["name"] in selections else row
+                   for row in rows if not _transient_attribute(row) or row["name"] in selections]
+        present = {row["name"] for row in rows}
+        for index, row in enumerate(canonical_rows):
+            if _transient_attribute(row) and row["name"] not in present:
+                rows.insert(index, copy.deepcopy(row))
         content[uuids[obj]] = payload
     return weights_candidate._digest(content)
 
@@ -152,10 +218,10 @@ def _unit_scale(scene):
     return scale
 
 
-def _source(objects, roles, uuids, context, up_axis, *, use_basis=False):
+def _source(objects, roles, uuids, context, up_axis, *, use_basis=False, unit_scale=None):
     from mathutils import Vector
     scene = context.scene
-    scale = _unit_scale(scene)
+    scale = _unit_scale(scene) if unit_scale is None else unit_scale
     body = [obj for obj in objects if roles[obj] == "body"]
     if not body:
         core.fail("source_invalid", "Choose at least one body mesh")
@@ -266,11 +332,15 @@ def _working_pivot(anchor, height, up_axis, unit_m):
 def _remove_working(objects):
     import bpy
     for obj in objects:
-        if bpy.data.objects.get(obj.name) is obj:
-            mesh = obj.data
-            bpy.data.objects.remove(obj, do_unlink=True)
-            if mesh.users == 0:
-                bpy.data.meshes.remove(mesh)
+        try:
+            if bpy.data.objects.get(obj.name) is obj:
+                mesh = obj.data
+                bpy.data.objects.remove(obj, do_unlink=True)
+                if mesh.users == 0:
+                    bpy.data.meshes.remove(mesh)
+        except ReferenceError:
+            # A transaction can be rolled back again by an outer owner.
+            continue
 
 
 def _build_working(objects, roles, uuids, context, profile, source, source_height, target):
@@ -326,7 +396,7 @@ def _build_working(objects, roles, uuids, context, profile, source, source_heigh
         working_source, working_height = _source(created, copy_roles, copy_uuids, context,
                                                   source["up_axis"], use_basis=True)
         content_fingerprint = _working_content_fingerprint(created, copy_uuids)
-        working_manifest = {"version": 1, "source_fingerprint": source["fingerprint"],
+        working_manifest = {"version": 2, "source_fingerprint": source["fingerprint"],
             "working_fingerprint": content_fingerprint, "target_height_m": target,
             "scale_ratio": ratio, "pivot_world": [float(value) for value in pivot],
             "objects": [{"uuid": copy_uuids[obj], "role": copy_roles[obj],
@@ -414,11 +484,13 @@ def commit_registration(transaction):
     for obj in transaction["sources"]:
         obj.hide_set(True)
         obj.hide_viewport = True
-    if any(not obj.hide_get() or not obj.hide_viewport for obj in transaction["sources"]):
+        obj.hide_render = True
+    if any(not obj.hide_get() or not obj.hide_viewport or not obj.hide_render for obj in transaction["sources"]):
         core.fail("working_commit", "Could not hide every canonical source mesh")
     for obj in transaction.get("old_working", []):
         obj.hide_set(True)
         obj.hide_viewport = True
+        obj.hide_render = True
         transaction.setdefault("retired_owners", {})[obj] = obj.get(WORKING_OWNER_TAG)
         if WORKING_OWNER_TAG in obj:
             del obj[WORKING_OWNER_TAG]
@@ -430,7 +502,7 @@ def finalize_registration(transaction):
 
 
 def rollback_registration(transaction):
-    if not transaction:
+    if not transaction or transaction.get("rolled_back"):
         return
     _restore_visibility(transaction.get("visibility", {}))
     for obj, owner in transaction.get("retired_owners", {}).items():
@@ -449,8 +521,11 @@ def rollback_registration(transaction):
         except (ReferenceError, RuntimeError):
             pass
 
+    transaction["rolled_back"] = True
 
-def _validated_working_objects(model, profile, context, objects, roles, uuids):
+
+def _validated_working_objects(model, profile, context, objects, roles, uuids,
+                               *, canonical_verified=False):
     """Verify the stored working-copy fingerprint before replacing or scaling it."""
     import bpy
     required = set(uuids.values())
@@ -464,14 +539,29 @@ def _validated_working_objects(model, profile, context, objects, roles, uuids):
     working_roles = {obj: roles[objects[index]] for index, obj in enumerate(working_objects)}
     working_uuids = {obj: row["uuid"] for obj, row in zip(working_objects, model["source"]["objects"])}
     _, working_height = _source(working_objects, working_roles, working_uuids,
-                                context, model["source"]["up_axis"], use_basis=True)
-    content_fingerprint = _working_content_fingerprint(working_objects, working_uuids)
-    if (content_fingerprint != model["working"]["working_fingerprint"] or
+                                context, model["source"]["up_axis"], use_basis=True,
+                                unit_scale=model["source"].get("unit_scale_m"))
+    version = model["working"].get("version", 1)
+    content_fingerprint = _working_content_fingerprint(working_objects, working_uuids, version)
+    expected = model["working"]["working_fingerprint"]
+    if content_fingerprint != expected and version == 1 and canonical_verified:
+        content_fingerprint = _legacy_selection_fingerprint(working_objects, objects, working_uuids)
+    if (content_fingerprint != expected or
             model["working"]["source_fingerprint"] != model["source"]["fingerprint"] or
             not math.isclose(model["height"]["measured_m"], working_height["measured_m"],
                              rel_tol=1e-8, abs_tol=1e-8)):
         core.fail("stale_working", "Working mesh changed; its edits are preserved. Restore its saved state before retrying.")
     return working_objects, working_height
+
+
+def _guard_legacy_guides(profile, model):
+    if model.get("version") == 1 and _has_guides(profile):
+        core.fail("legacy_guides", "Legacy landmarks or regions require migration before replacing the model")
+
+
+def _has_guides(profile):
+    return bool(profile.get("landmarks") or profile.get("regions") or
+                "landmark_space" in profile["settings"])
 
 
 def set_height(command, context, profile):
@@ -480,6 +570,7 @@ def set_height(command, context, profile):
                "target_height_m"}
     if set(command) - allowed:
         core.fail("schema", "Unknown model.set_height fields")
+    _guard_legacy_guides(profile, profile["settings"].get("model", {}))
     old = current_model(profile, context)
     target = command.get("target_height_m")
     if target is not None and (type(target) not in (int, float) or not math.isfinite(target) or target <= 0):
@@ -488,8 +579,6 @@ def set_height(command, context, profile):
     if old.get("version") == 1:
         # Legacy points use the source's world transform; a v2 working copy uses
         # its authored basis. Do not silently reinterpret existing guides.
-        if profile.get("landmarks") or profile.get("regions"):
-            core.fail("legacy_guides", "Legacy landmarks or regions require migration before changing height")
         migrated = copy.deepcopy(profile)
         migrated["settings"]["model"]["target_height_m"] = target
         return refreshed_model(migrated, context)
@@ -585,7 +674,7 @@ def current_model(profile, context):
     if model.get("version") != 2:
         core.fail("schema", "Unsupported model working contract")
     working_objects, working_height = _validated_working_objects(
-        model, profile, context, objects, roles, uuids)
+        model, profile, context, objects, roles, uuids, canonical_verified=True)
     fresh = copy.deepcopy(model)
     fresh["source_height"] = height
     fresh["height"] = working_height
@@ -596,6 +685,10 @@ def refreshed_model(profile, context):
     model = profile["settings"].get("model")
     if model is None:
         core.fail("source_missing", "Register a body model first")
+    _guard_legacy_guides(profile, model)
+    if (model.get("version") == 2 and _has_guides(profile) and
+            _unit_scale(context.scene) != model["source"]["unit_scale_m"]):
+        core.fail("landmark_space", "Scene units changed; migrate guides explicitly before refreshing the model")
     uuid_map = _uuid_map({item["uuid"] for item in model["source"]["objects"]})
     objects, roles, uuids = [], {}, {}
     for item in model["source"]["objects"]:
@@ -622,7 +715,11 @@ def refreshed_model(profile, context):
                        "selection": _selection_snapshot(context), "old_working": []}
     target = model.get("target_height_m")
     old_working = list(working_uuid_map(set(uuids.values()), profile["id"]).values())
-    _validated_working_objects(model, profile, context, objects, roles, uuids)
+    saved_source, _ = _source(objects, roles, uuids, context,
+                              model["source"]["up_axis"], use_basis=True,
+                              unit_scale=model["source"].get("unit_scale_m"))
+    _validated_working_objects(model, profile, context, objects, roles, uuids,
+        canonical_verified=saved_source["fingerprint"] == model["source"]["fingerprint"])
     visibility = _visibility_snapshot(objects + old_working, context)
     fresh, created = _build_working(objects, roles, uuids, context, profile, source,
                                     height, target)
