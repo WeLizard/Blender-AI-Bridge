@@ -67,6 +67,14 @@ class CoreTests(unittest.TestCase):
             self.assertIs(result_store, self.store)
             self.assertTrue(result["ok"], result)
 
+    def test_profile_setup_is_journal_label_not_advertised_command(self):
+        _, response = core.apply(self.store, {"command": "capabilities"})
+        self.assertTrue(response["ok"], response)
+        self.assertNotIn("profile.setup", response["result"]["commands"])
+        journal_label = copy.deepcopy(self.store)
+        journal_label["journal"][-1]["command"] = "profile.setup"
+        self.assertTrue(core.validate_store(journal_label))
+
     def test_stale_missing_revision_and_invalid_patch(self):
         for revision, patch, code in ((1, {"name": "Дымок"}, "stale_revision"),
                                       (None, {"name": "Дымок"}, "schema"),

@@ -148,7 +148,7 @@ def _model_bounds(context, scene, character_id):
     profile = core._profile(store, character_id)
     current = model.current_model(profile, context)
     required = {item["uuid"] for item in current["source"]["objects"] if item["role"] == "body"}
-    objects = model._uuid_map(required)
+    objects = model.authoring_uuid_map(profile, context)
     if set(objects) != required:
         core.fail("source_missing", "Registered body is missing")
     low = Vector((math.inf, math.inf, math.inf))

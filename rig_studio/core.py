@@ -1,5 +1,6 @@
 """Rig Studio's bounded, immutable JSON command engine. No Blender dependency."""
 import copy
+import hashlib
 import json
 import math
 import uuid
@@ -15,7 +16,8 @@ EXPORT_TARGETS = ("unity", "unreal", "godot", "threejs", "custom")
 COMMANDS = (
     "capabilities", "profile.create", "profile.read", "profile.update",
     "profile.import", "profile.export", "profile.validate", "profile.restore",
-    "rig.build_probe", "model.inspect", "model.register", "model.refresh", "workspace.open",
+    "rig.build_probe", "model.inspect", "model.register", "model.refresh", "model.set_height",
+    "model.setup", "workspace.open",
     "window.inspect", "window.restore", "view.inspect", "view.capture",
     "view.navigate", "view.observe", "view.locate",
     "landmark.inspect", "landmark.propose", "landmark.suggest_geometry", "landmark.accept_geometry",
@@ -27,6 +29,7 @@ COMMANDS = (
     "weights.preview", "weights.candidate", "weights.inspect", "weights.pose_check",
     "face.inspect", "face.mapping.preview", "face.mapping.apply",
 )
+JOURNAL_COMMANDS = frozenset(COMMANDS) | {"profile.setup"}
 
 
 class StudioError(ValueError):
@@ -178,8 +181,13 @@ def _frame(value, path):
 def _model(value):
     """Persisted source evidence. Host rechecks it against actual datablocks."""
     path = "settings.model"
-    _keys(value, ("version", "source", "height", "target_height_m"), path)
-    if type(value["version"]) is not int or value["version"] != 1:
+    version = value.get("version")
+    if version == 1:
+        _keys(value, ("version", "source", "height", "target_height_m"), path)
+    elif version == 2:
+        _keys(value, ("version", "source", "source_height", "height", "target_height_m",
+                      "working"), path)
+    else:
         fail("schema", "Unsupported model contract", path + ".version")
     source = value["source"]
     _keys(source, ("objects", "fingerprint", "unit_scale_m", "up_axis"), path + ".source")
@@ -223,6 +231,61 @@ def _model(value):
     target = value["target_height_m"]
     if target is not None and (type(target) not in (int, float) or not math.isfinite(target) or target <= 0):
         fail("schema", "Target height must be positive meters or null", path + ".target_height_m")
+    if version == 2:
+        _height(value["source_height"], path + ".source_height")
+        working = value["working"]
+        _keys(working, ("version", "source_fingerprint", "working_fingerprint",
+                        "target_height_m", "scale_ratio", "pivot_world", "objects",
+                        "fingerprint"), path + ".working")
+        if type(working["version"]) is not int or working["version"] != 1:
+            fail("schema", "Unsupported working model manifest", path + ".working.version")
+        for field in ("source_fingerprint", "working_fingerprint", "fingerprint"):
+            digest = working[field]
+            if not isinstance(digest, str) or len(digest) != 64 or any(
+                    c not in "0123456789abcdef" for c in digest):
+                fail("schema", "Expected SHA-256 fingerprint", path + ".working." + field)
+        if working["source_fingerprint"] != source["fingerprint"]:
+            fail("schema", "Working manifest must bind to canonical source", path + ".working")
+        if working["target_height_m"] != target:
+            fail("schema", "Working target must match model target", path + ".working.target_height_m")
+        ratio = working["scale_ratio"]
+        if type(ratio) not in (int, float) or not math.isfinite(ratio) or ratio <= 0:
+            fail("schema", "Working scale ratio must be positive", path + ".working.scale_ratio")
+        expected_ratio = (target / value["source_height"]["measured_m"]
+                          if target is not None else 1.0)
+        if not math.isclose(ratio, expected_ratio, rel_tol=1e-9, abs_tol=1e-9):
+            fail("schema", "Working scale ratio does not match target height", path + ".working.scale_ratio")
+        manifest_payload = {key: item for key, item in working.items() if key != "fingerprint"}
+        manifest_digest = hashlib.sha256(json.dumps(manifest_payload, sort_keys=True,
+            allow_nan=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+        if working["fingerprint"] != manifest_digest:
+            fail("schema", "Working manifest fingerprint does not match its contents",
+                 path + ".working.fingerprint")
+        _vector(working["pivot_world"], path + ".working.pivot_world")
+        rows = working["objects"]
+        if not isinstance(rows, list) or len(rows) != len(objects):
+            fail("schema", "Working objects must map every source object", path + ".working.objects")
+        by_uuid = {row["uuid"]: row["role"] for row in objects}
+        found = set()
+        for index, row in enumerate(rows):
+            row_path = path + ".working.objects." + str(index)
+            _keys(row, ("uuid", "role", "name"), row_path)
+            _uuid(row["uuid"], row_path + ".uuid")
+            _name(row["name"], row_path + ".name")
+            if row["uuid"] not in by_uuid or by_uuid[row["uuid"]] != row["role"] or row["uuid"] in found:
+                fail("schema", "Working object must map one canonical source object", row_path)
+            found.add(row["uuid"])
+        if found != set(by_uuid):
+            fail("schema", "Every canonical source needs a working object", path + ".working.objects")
+
+
+def _height(height, path):
+    _keys(height, ("measured_m", "minimum_m", "maximum_m"), path)
+    for key, number in height.items():
+        if type(number) not in (int, float) or not math.isfinite(number):
+            fail("schema", "Height values must be finite", path + "." + key)
+    if height["measured_m"] <= 0 or height["maximum_m"] <= height["minimum_m"]:
+        fail("schema", "Body height must be positive", path)
 
 
 def validate_profile(profile):
@@ -357,7 +420,7 @@ def validate_store(store):
         fail("schema", "Journal must contain at most 100 entries")
     for entry in store["journal"]:
         _keys(entry, ("command", "character_id", "from_revision", "to_revision"), "journal")
-        if entry["command"] not in COMMANDS:
+        if entry["command"] not in JOURNAL_COMMANDS:
             fail("schema", "Unknown journal command")
         _uuid(entry["character_id"], "journal.character_id")
         for field in ("from_revision", "to_revision"):

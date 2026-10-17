@@ -122,6 +122,8 @@ def fixture(ui):
     session.points, session.directions, session.placement_regions = [], [], {}
     session.initial, session.draft = Vector((0, 0, 0)), Vector((1, 2, 3))
     session.clicked = False
+    session.dragging = False
+    session.navigating = False
     session.role, session.name, session.landmark_id = "shoulder.L", "Левое плечо", ""
     return context, session, region
 
@@ -292,6 +294,7 @@ class LandmarkUITests(unittest.TestCase):
     def modal(self, event_type, value="PRESS", x=100, y=100):
         operator = self.ui.RIGSTUDIO_OT_landmark_place()
         operator._session = self.session
+        self.last_operator = operator
         return operator.modal(self.context, Fake(type=event_type, value=value, mouse_x=x, mouse_y=y))
 
     def gpu(self):
@@ -362,6 +365,34 @@ class LandmarkUITests(unittest.TestCase):
         self.assertEqual(self.modal("LEFTMOUSE", "RELEASE"), {"RUNNING_MODAL"})
         self.ui.adapter.execute.assert_not_called()
 
+    def test_middle_mouse_navigation_and_motion_pass_through_without_moving_draft(self):
+        self.session.place = Mock()
+        before = self.session.draft.copy()
+        self.assertEqual(self.modal("MOUSEMOVE", x=210, y=110), {"PASS_THROUGH"})
+        self.assertEqual(self.session.draft, before)
+        self.session.clicked = True
+        self.assertEqual(self.modal("MIDDLEMOUSE", "PRESS"), {"PASS_THROUGH"})
+        self.assertEqual(self.modal("MOUSEMOVE", x=210, y=110), {"PASS_THROUGH"})
+        self.assertEqual(self.session.draft, before)
+        self.session.place.assert_not_called()
+        self.assertEqual(self.modal("MIDDLEMOUSE", "RELEASE"), {"PASS_THROUGH"})
+
+    def test_left_mouse_drag_updates_the_placed_draft(self):
+        self.session.target = Mock(return_value=self.view())
+        self.assertEqual(self.modal("LEFTMOUSE", x=50, y=60), {"RUNNING_MODAL"})
+        placed = self.session.draft.copy()
+        self.assertTrue(self.session.dragging)
+        self.assertEqual(self.modal("MOUSEMOVE", x=80, y=90), {"RUNNING_MODAL"})
+        self.assertNotEqual(self.session.draft, placed)
+        self.assertEqual(self.modal("LEFTMOUSE", "RELEASE", x=80, y=90), {"RUNNING_MODAL"})
+        self.assertFalse(self.session.dragging)
+        self.ui.adapter.execute.assert_not_called()
+
+    def test_left_mouse_release_without_owned_drag_passes_through(self):
+        self.session.dragging = False
+        self.assertEqual(self.modal("LEFTMOUSE", "RELEASE"), {"PASS_THROUGH"})
+        self.assertFalse(self.session.dragging)
+
     def test_enter_commits_once_and_closes_timer_before_backend(self):
         self.session.clicked = True
         self.session.directions = [(0, 1, 0), (1, 0, 0)]
@@ -376,6 +407,8 @@ class LandmarkUITests(unittest.TestCase):
             {"command": "landmark.add", "character_id": "character", "expected_revision": 7,
              "expected_scene_token": "token", "role": "shoulder.L", "name": "Левое плечо",
              "position": [1, 2, 3]}, self.context)
+        self.assertEqual(self.last_operator.report.call_args.args,
+                         ({"INFO"}, "Положение сохранено; глубина уточнена по двум видам"))
 
     def test_enter_allows_explicit_unrefined_depth(self):
         self.session.clicked = True
@@ -393,6 +426,7 @@ class LandmarkUITests(unittest.TestCase):
         self.assertNotIn("role", command)
         self.session.draft = self.session.initial.copy()
         self.assertEqual(self.modal("RET"), {"CANCELLED"})
+        self.assertIn("не изменилось", self.last_operator.report.call_args.args[1])
         self.ui.adapter.execute.assert_not_called()
 
     def test_escape_discards_draft_keeps_selected_pin_and_overlay(self):
@@ -683,6 +717,18 @@ class LandmarkUITests(unittest.TestCase):
         self.assertEqual(preview["expected_revision"], 7)
         self.assertEqual(operator.execute(self.context), {"FINISHED"})
         self.assertEqual(self.ui.adapter.execute.call_args_list[1].args[0], accepted)
+        self.assertEqual(operator.report.call_args.args,
+                         ({"INFO"}, "Геометрическая направляющая сохранена: Две границы"))
+
+    def test_ring_guide_rejects_edge_only_selection_with_actionable_instruction(self):
+        self.context.mode = "OBJECT"
+        obj = Fake(type="MESH", data=Fake(polygons=[Fake(index=0, select=False)]))
+        obj.get = lambda key: "source-id"
+        self.context.active_object = obj
+        operator = self.ui.RIGSTUDIO_OT_region_ring()
+        self.assertEqual(operator.invoke(self.context, Fake()), {"CANCELLED"})
+        self.assertIn("одного edge loop недостаточно", operator.report.call_args.args[1])
+        self.ui.adapter.execute.assert_not_called()
 
     def test_locked_role_selects_visible_pin_without_starting_placement(self):
         point = {"id": "existing", "role": "shoulder.L", "name": "Old name",

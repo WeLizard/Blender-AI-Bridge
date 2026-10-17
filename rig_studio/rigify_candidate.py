@@ -156,7 +156,8 @@ def guard(profile, plan, expected):
     if not plan["ready_for_candidate"]:
         core.fail("fit_incomplete", "Complete the managed human joints and bindings first")
     model = profile["settings"]["model"]
-    expected_ratio = (model["target_height_m"] / model["height"]["measured_m"]
+    expected_ratio = (1.0 if model.get("version") == 2 else
+                      model["target_height_m"] / model["height"]["measured_m"]
                       if model["target_height_m"] is not None else 1.0)
     if not math.isclose(plan.get("height_scale_ratio", 0), expected_ratio, rel_tol=1e-9):
         core.fail("stale_plan", "Fit plan height transform does not match the profile")

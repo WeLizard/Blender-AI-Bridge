@@ -137,11 +137,27 @@ def _pick(projected, x, y, radius=_RADIUS + 5):
     return min(candidates)[1] if candidates else None
 
 
-def _capture_sources(scene, profile):
-    from .model import UUID_TAG
+def _capture_sources(context, profile):
+    from .model import UUID_TAG, WORKING_SOURCE_TAG, authoring_uuid_map
     required = {item["uuid"]: item["role"] for item in profile["settings"]["model"]["source"]["objects"]}
-    sources = [(obj, _pointer(obj.data), _matrix(obj.matrix_world), obj.get(UUID_TAG))
-               for obj in scene.objects if obj.get(UUID_TAG) in required]
+    if profile["settings"]["model"].get("version") == 2:
+        objects = authoring_uuid_map(profile, context) if required else {}
+        identity_tag = WORKING_SOURCE_TAG
+    else:
+        # Legacy registrations have no isolated working copy; keep their original
+        # scene scan behavior for backwards-compatible overlay display.
+        objects = {}
+        for obj in context.scene.objects:
+            value = obj.get(UUID_TAG)
+            if value in required:
+                if value in objects:
+                    raise ValueError("Два объекта имеют одинаковый UUID модели")
+                objects[value] = obj
+        identity_tag = UUID_TAG
+    sources = [(objects[key], _pointer(objects[key].data), _matrix(objects[key].matrix_world), key)
+               for key in required]
+    scene_ids = {_pointer(obj) for obj in context.scene.objects}
+    sources = [row for row in sources if _pointer(row[0]) in scene_ids]
     if len(sources) != len(required):
         raise ValueError("Исходные сетки изменились")
     ids = {_pointer(obj) for obj, _, _, _ in sources}
@@ -150,14 +166,16 @@ def _capture_sources(scene, profile):
     return sources, ids, required
 
 
-def _sources_current(scene, sources, unit_scale):
-    from .model import UUID_TAG
+def _sources_current(scene, sources, unit_scale, profile=None):
+    from .model import UUID_TAG, WORKING_SOURCE_TAG
     if scene.unit_settings.scale_length != unit_scale:
         return False
     present = {_pointer(obj) for obj in scene.objects}
     for obj, data, matrix, identifier in sources:
         if (_pointer(obj) not in present or _pointer(obj.data) != data or obj.mode != "OBJECT"
-                or _matrix(obj.matrix_world) != matrix or obj.get(UUID_TAG) != identifier):
+                or _matrix(obj.matrix_world) != matrix or obj.get(
+                    WORKING_SOURCE_TAG if profile and profile.get("settings", {}).get("model", {}).get("version") == 2
+                    else UUID_TAG) != identifier):
             return False
     return True
 
@@ -171,9 +189,10 @@ class _Display:
         self.unit_scale = self.scene.unit_settings.scale_length
         self.points = list(points)
         self.reason = reason
+        self.profile = result["profile"] if result is not None else None
         self.sources, self.source_ids = [], set()
         if result is not None:
-            self.sources, self.source_ids, _ = _capture_sources(self.scene, result["profile"])
+            self.sources, self.source_ids, _ = _capture_sources(context, result["profile"])
 
     def matches(self, context):
         return (self.character_id == context.scene.rig_studio_active_id
@@ -183,7 +202,7 @@ class _Display:
         if self.reason:
             return False
         try:
-            if not _sources_current(self.scene, self.sources, self.unit_scale):
+            if not _sources_current(self.scene, self.sources, self.unit_scale, self.profile):
                 self.invalidate("Модель изменилась — обнови измерение")
                 return False
         except (AttributeError, ReferenceError, RuntimeError, TypeError):
@@ -257,10 +276,11 @@ class _Session:
         self.workspace, self.screen = _pointer(self.window.workspace), _pointer(self.window.screen)
         self.space = _pointer(self.area.spaces.active)
         self.base = _base(result)
+        self.profile = result["profile"]
         self.serialized = getattr(self.scene, adapter.STORE_PROPERTY)
         self.unit_scale = self.scene.unit_settings.scale_length
         self.points = points
-        self.sources, self.source_ids, roles = _capture_sources(self.scene, result["profile"])
+        self.sources, self.source_ids, roles = _capture_sources(context, result["profile"])
         existing = next((point for point in points if (role and point.get("role") == role)
                          or (landmark_id and point["id"] == landmark_id)), None)
         if existing and existing["locked"]:
@@ -271,6 +291,8 @@ class _Session:
         self.initial = Vector(existing["world_position"]) if existing else _bounds_center(self.sources, roles)
         self.draft = self.initial.copy()
         self.clicked = False
+        self.dragging = False
+        self.navigating = False
         self.directions = []
         self.hover_region = None
         self.placement_regions = {}
@@ -285,7 +307,8 @@ class _Session:
                     or self.area.type != "VIEW_3D" or _pointer(self.area.spaces.active) != self.space
                     or self.scene.rig_studio_active_id != self.base["character_id"]
                     or getattr(self.scene, adapter.STORE_PROPERTY) != self.serialized
-                    or not _sources_current(self.scene, self.sources, self.unit_scale)):
+                    or not _sources_current(self.scene, self.sources, self.unit_scale,
+                                            getattr(self, "profile", None))):
                 return False
             for pointer, rectangle in self.placement_regions.items():
                 region = next((region for region in self.area.regions if _pointer(region) == pointer), None)
@@ -303,10 +326,10 @@ class _Session:
         return live_view._target(context, {"window_id": runtime_id(self.window), "area_id": runtime_id(self.area),
                                            "region_id": runtime_id(region)})[3]
 
-    def place(self, region, view, x, y, click=False):
+    def place(self, region, view, x, y, click=False, drag=False):
         from mathutils import Vector
         from bpy_extras.view3d_utils import region_2d_to_location_3d
-        if self.clicked and not click:
+        if self.clicked and not click and not drag:
             return
         depth = self.draft if self.clicked else self.initial
         draft = region_2d_to_location_3d(region, view, (x, y), depth)
@@ -512,10 +535,17 @@ class RIGSTUDIO_OT_landmark_place(bpy.types.Operator):
                 session.close()
                 return {"CANCELLED"}
             if event.type in {"ESC", "RIGHTMOUSE", "WINDOW_DEACTIVATE"}:
+                if event.type == "RIGHTMOUSE" and event.value != "PRESS":
+                    return {"PASS_THROUGH"}
                 session.close()
                 return {"CANCELLED"}
             if event.type == "TIMER":
                 return {"RUNNING_MODAL"}
+            if event.type == "MIDDLEMOUSE":
+                session.navigating = event.value != "RELEASE"
+                return {"PASS_THROUGH"}
+            if event.type in {"TRACKPADPAN", "TRACKPADZOOM", "NDOF_MOTION"}:
+                return {"PASS_THROUGH"}
             if event.type in {"RET", "NUMPAD_ENTER"} and event.value == "PRESS":
                 if not session.clicked:
                     self.report({"INFO"}, "Сначала поставь метку ЛКМ")
@@ -524,25 +554,43 @@ class RIGSTUDIO_OT_landmark_place(bpy.types.Operator):
                 refined = session.depth_confirmed
                 session.close()
                 if command is None:
+                    self.report({"INFO"}, "Положение не изменилось — сохранение не требуется")
                     return {"CANCELLED"}
                 result = _write(self, context, command)
-                if result == {"FINISHED"} and not refined:
-                    self.report({"INFO"}, "Сохранено положение из одного вида; объём не проверен")
+                if result == {"FINISHED"}:
+                    detail = ("Положение сохранено; глубина уточнена по двум видам"
+                              if refined else "Положение сохранено по одному виду; глубина не проверена")
+                    self.report({"INFO"}, detail)
                 return result
-            if event.type in {"MOUSEMOVE", "LEFTMOUSE"}:
+            if event.type == "LEFTMOUSE":
+                if event.value == "RELEASE":
+                    if not session.dragging:
+                        return {"PASS_THROUGH"}
+                    session.dragging = False
+                    return {"RUNNING_MODAL"}
+                if event.value != "PRESS":
+                    return {"PASS_THROUGH"}
                 region = next((region for region in session.area.regions if region.type == "WINDOW"
                                and _inside(region, event.mouse_x, event.mouse_y)), None)
                 if region is not None:
-                    click = event.type == "LEFTMOUSE" and event.value == "PRESS"
-                    if click or (event.type == "MOUSEMOVE" and not session.clicked):
-                        view = session.target(context, region)
-                        session.place(region, view, event.mouse_x - region.x, event.mouse_y - region.y, click)
-                        session.area.header_text_set(session.name + " · " + session.status + " · Enter — сохранить")
-                        _tag_views(context, context.scene)
+                    session.dragging = True
+                    view = session.target(context, region)
+                    session.place(region, view, event.mouse_x - region.x, event.mouse_y - region.y, click=True)
+                    session.area.header_text_set(session.name + " · " + session.status + " · Enter — сохранить")
+                    _tag_views(context, context.scene)
                     return {"RUNNING_MODAL"}
-                if event.type == "LEFTMOUSE" and event.value == "PRESS":
-                    session.close()
-                    return {"CANCELLED"}
+                return {"PASS_THROUGH"}
+            if event.type == "MOUSEMOVE":
+                if session.navigating or not session.clicked or not session.dragging:
+                    return {"PASS_THROUGH"}
+                region = next((region for region in session.area.regions if region.type == "WINDOW"
+                               and _inside(region, event.mouse_x, event.mouse_y)), None)
+                if region is None:
+                    return {"PASS_THROUGH"}
+                view = session.target(context, region)
+                session.place(region, view, event.mouse_x - region.x, event.mouse_y - region.y, drag=True)
+                _tag_views(context, context.scene)
+                return {"RUNNING_MODAL"}
             return {"PASS_THROUGH"}
         except Exception as exc:
             session.close()
@@ -591,8 +639,8 @@ class RIGSTUDIO_OT_landmark_geometry(bpy.types.Operator):
             obj = context.active_object
             if obj is None or obj.type != "MESH":
                 raise ValueError("Выбери зарегистрированный mesh тела")
-            from .model import UUID_TAG
-            object_uuid = obj.get(UUID_TAG)
+            from .model import UUID_TAG, WORKING_SOURCE_TAG
+            object_uuid = obj.get(WORKING_SOURCE_TAG) or obj.get(UUID_TAG)
             if not isinstance(object_uuid, str) or not object_uuid:
                 raise ValueError("Активный mesh не зарегистрирован")
             polygon_indices = [polygon.index for polygon in obj.data.polygons if polygon.select]
@@ -689,17 +737,17 @@ class RIGSTUDIO_OT_region_ring(bpy.types.Operator):
     def invoke(self, context, event):
         try:
             if context.mode != "OBJECT":
-                raise ValueError("Выдели полосу граней в Edit Mode, затем вернись в Object Mode")
+                raise ValueError("В Edit Mode выдели полосу граней, затем вернись в Object Mode и запусти проверку; одних рёбер недостаточно")
             obj = context.active_object
             if obj is None or obj.type != "MESH":
                 raise ValueError("Выбери зарегистрированный mesh тела")
-            from .model import UUID_TAG
-            object_uuid = obj.get(UUID_TAG)
+            from .model import UUID_TAG, WORKING_SOURCE_TAG
+            object_uuid = obj.get(WORKING_SOURCE_TAG) or obj.get(UUID_TAG)
             if not isinstance(object_uuid, str) or not object_uuid:
                 raise ValueError("Активный mesh не зарегистрирован")
             polygon_indices = [polygon.index for polygon in obj.data.polygons if polygon.select]
             if not polygon_indices:
-                raise ValueError("Выдели полосу граней для лупа")
+                raise ValueError("Выдели грани связанной полосы в Edit Mode, затем вернись в Object Mode; одного edge loop недостаточно")
             result, _points = _read(context)
             profile = result["profile"]
             request = dict(_base(result), command="region.preview_ring",
@@ -741,6 +789,7 @@ class RIGSTUDIO_OT_region_ring(bpy.types.Operator):
         for line in self._geometry_lines:
             self.layout.label(text=line)
         self.layout.label(text="Только геометрическая направляющая; анатомия не проверена", icon="INFO")
+        self.layout.label(text="Выбрана полоса граней, не edge loop. Это геометрический замер.")
         self.layout.label(text="Подтверди, чтобы сохранить её в профиле")
 
     def execute(self, context):
@@ -748,7 +797,10 @@ class RIGSTUDIO_OT_region_ring(bpy.types.Operator):
             if (_pointer(context.scene) != self._scene or _pointer(context.window) != self._window
                     or context.scene.rig_studio_active_id != self._character_id):
                 raise ValueError("Сцена или персонаж изменились: выполни предпросмотр заново")
-            return _write(self, context, self._command)
+            result = _write(self, context, self._command)
+            if result == {"FINISHED"}:
+                self.report({"INFO"}, "Геометрическая направляющая сохранена: " + self._summary)
+            return result
         except (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError) as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}

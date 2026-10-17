@@ -223,7 +223,7 @@ def collect(source, *, objects=None):
     else:
         found = {}
         for obj in objects:
-            value = obj.get(model.UUID_TAG)
+            value = obj.get(model.WORKING_SOURCE_TAG) or obj.get(model.UUID_TAG)
             if value in required:
                 if value in found:
                     core.fail("duplicate_id", "Two objects share a registered source UUID", value)
@@ -234,7 +234,7 @@ def collect(source, *, objects=None):
         obj = found.get(source_uuid)
         if obj is None:
             core.fail("source_missing", "Registered facial source is missing", source_uuid)
-        if not model._eligible(obj):
+        if not model._eligible(obj) and not obj.get(model.WORKING_SOURCE_TAG):
             core.fail("source_invalid", "Facial source must be a local registered mesh", source_uuid)
         if obj.mode == "EDIT":
             core.fail("context", "Leave Edit Mode before inspecting facial source", source_uuid)

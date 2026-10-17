@@ -228,7 +228,10 @@ def _run(operator, command, context):
         context.scene.rig_studio_active_character = character_id
     elif character_id and result["result"].get("restored"):
         context.scene.rig_studio_active_id = ""
-    operator.report({"INFO"}, "Rig Studio: операция выполнена")
+    height = result.get("actual_height_m") if isinstance(result, dict) else None
+    operator.report({"INFO"}, ("Рабочая модель готова: %.1f см" % (height * 100)
+                                if isinstance(height, (int, float)) else
+                                "Rig Studio: операция выполнена"))
     return {"FINISHED"}
 
 
@@ -260,13 +263,59 @@ class RIGSTUDIO_OT_create(bpy.types.Operator):
         ("godot", "Godot", "Настройка будущего экспорта"),
         ("threejs", "Three.js", "Настройка будущего экспорта"),
         ("custom", "Своя", "Пользовательский договор экспорта")], default="unity")
+    target_height_cm: FloatProperty(name="Рост, см (0 = исходный)", min=0, max=100000,
+                                    precision=1, default=0)
+    body_name: StringProperty(options={"HIDDEN"})
+    selection_snapshot: StringProperty(options={"HIDDEN"})
 
     def invoke(self, context, event):
+        meshes = [obj for obj in context.selected_objects if obj.type == "MESH"]
+        if meshes:
+            active = context.view_layer.objects.active
+            self.body_name = active.name if active in meshes else meshes[0].name
+            snapshot, failure = _selection_snapshot(context)
+            if failure:
+                self.report({"ERROR"}, failure)
+                return {"CANCELLED"}
+            self.selection_snapshot = snapshot
         return context.window_manager.invoke_props_dialog(self)
 
+    def draw(self, context):
+        self.layout.prop(self, "name")
+        self.layout.prop(self, "export_target")
+        self.layout.prop(self, "target_height_cm")
+        meshes = [obj for obj in context.selected_objects if obj.type == "MESH"]
+        if meshes:
+            self.layout.label(text="Тело: %s; остальные выделенные сетки будут копиями" % self.body_name)
+        else:
+            self.layout.label(text="Без выделенной сетки создаётся пустой профиль")
+
     def execute(self, context):
-        return _run(self, {"command": "profile.create", "name": self.name,
-                           "export_target": self.export_target}, context)
+        meshes = [obj for obj in context.selected_objects if obj.type == "MESH"]
+        if not meshes:
+            return _run(self, {"command": "profile.create", "name": self.name,
+                               "export_target": self.export_target}, context)
+        snapshot, failure = _selection_snapshot(context)
+        if failure or snapshot != self.selection_snapshot:
+            self.report({"ERROR"}, failure or "Выделение модели изменилось; открой диалог заново")
+            return {"CANCELLED"}
+        roles = [{"name": obj.name, "role": "body" if obj.name == self.body_name else "other"}
+                 for obj in context.selected_objects]
+        state = adapter.execute({"command": "profile.read"}, context)
+        if not state["ok"]:
+            self.report({"ERROR"}, _error_message(state))
+            return {"CANCELLED"}
+        response = adapter.execute({"command": "model.setup", "name": self.name,
+            "export_target": self.export_target, "roles": roles,
+            "target_height_m": self.target_height_cm / 100 if self.target_height_cm else None,
+            "expected_scene_token": state["result"]["scene_token"]}, context)
+        if not response["ok"]:
+            self.report({"ERROR"}, _error_message(response))
+            return {"CANCELLED"}
+        context.scene.rig_studio_active_character = response["result"]["character_id"]
+        self.report({"INFO"}, "Рабочая модель готова: %.1f см" %
+                    (response["result"]["actual_height_m"] * 100))
+        return {"FINISHED"}
 
 
 def _template_changed(operator, context):
@@ -855,7 +904,8 @@ class RIGSTUDIO_OT_model(bpy.types.Operator):
                                 ("REFRESH", "Обновить измерение", "Пересчитать источник"),
                                 ("HEIGHT", "Целевой рост", "Задать целевой рост без изменения модели")])
     body_name: EnumProperty(name="Тело", items=_selected_meshes)
-    target_height_m: FloatProperty(name="Целевой рост, м (0 = не задан)", min=0, max=1000, precision=3)
+    target_height_cm: FloatProperty(name="Целевой рост, см (0 = не задан)", min=0,
+                                    max=100000, precision=1)
     character_id: StringProperty(options={"HIDDEN"})
     expected_revision: StringProperty(options={"HIDDEN"})
     expected_scene_token: StringProperty(options={"HIDDEN"})
@@ -874,7 +924,7 @@ class RIGSTUDIO_OT_model(bpy.types.Operator):
         self.expected_revision = str(profile["revision"])
         self.expected_scene_token = response["result"]["scene_token"]
         current = profile["settings"].get("model")
-        self.target_height_m = current["target_height_m"] or 0 if current else 0
+        self.target_height_cm = (current["target_height_m"] or 0) * 100 if current else 0
         if self.action == "REGISTER":
             meshes = [obj for obj in context.selected_objects if obj.type == "MESH"]
             if len(meshes) != len(context.selected_objects) or not meshes:
@@ -895,8 +945,8 @@ class RIGSTUDIO_OT_model(bpy.types.Operator):
         if self.action == "REGISTER":
             self.layout.prop(self, "body_name")
             self.layout.label(text="Остальные выделенные сетки: другие")
-        self.layout.prop(self, "target_height_m")
-        self.layout.label(text="Исходная геометрия не масштабируется")
+        self.layout.prop(self, "target_height_cm")
+        self.layout.label(text="Исходник сохранится; изменится видимая рабочая копия")
 
     def execute(self, context):
         try:
@@ -914,22 +964,12 @@ class RIGSTUDIO_OT_model(bpy.types.Operator):
             roles = [{"name": obj.name, "role": "body" if obj.name == self.body_name else "other"}
                      for obj in context.selected_objects]
             command = dict(base, command="model.register", roles=roles,
-                           target_height_m=self.target_height_m or None)
+                           target_height_m=self.target_height_cm / 100 if self.target_height_cm else None)
         elif self.action == "REFRESH":
             command = dict(base, command="model.refresh")
         else:
-            read = adapter.execute({"command": "profile.read", "character_id": self.character_id}, context)
-            if not read["ok"]:
-                self.report({"ERROR"}, _error_message(read))
-                return {"CANCELLED"}
-            profile = read["result"]["profile"]
-            current = profile["settings"].get("model")
-            if current is None:
-                self.report({"ERROR"}, "Сначала зарегистрируй модель")
-                return {"CANCELLED"}
-            current = dict(current, target_height_m=self.target_height_m or None)
-            settings = dict(profile["settings"], model=current)
-            command = dict(base, command="profile.update", patch={"settings": settings})
+            command = dict(base, command="model.set_height",
+                           target_height_m=self.target_height_cm / 100 if self.target_height_cm else None)
         return _run(self, command, context)
 
 

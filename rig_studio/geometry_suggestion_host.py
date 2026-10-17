@@ -104,7 +104,7 @@ def preview_ring(profile, command, context):
         core.fail("stale_source", "Read the current model source fingerprint before previewing")
     oid = command["selection"]["object_uuid"]
     registered = next((r for r in source["objects"] if r["uuid"] == oid and r["role"] == "body"), None)
-    obj = model._uuid_map({oid}).get(oid)
+    obj = model.authoring_uuid_map(profile, context).get(oid)
     if registered is None or obj is None or obj.name not in context.scene.objects:
         core.fail("source_invalid", "Select one registered body source")
     if obj.type != "MESH" or obj.mode != "OBJECT":
@@ -175,7 +175,7 @@ def _sample(profile, command, context):
     registered = next((row for row in source["objects"] if row["uuid"] == object_uuid), None)
     if registered is None or registered["role"] != "body":
         core.fail("source_invalid", "Select one registered body source", "selection.object_uuid")
-    obj = model._uuid_map({object_uuid}).get(object_uuid)
+    obj = model.authoring_uuid_map(profile, context).get(object_uuid)
     if obj is None or obj.name not in context.scene.objects:
         core.fail("source_missing", "Selected source is missing from this scene", object_uuid)
     if obj.type != "MESH" or obj.mode != "OBJECT":

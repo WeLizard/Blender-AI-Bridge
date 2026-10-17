@@ -1,0 +1,152 @@
+"""Working-copy lifecycle protections that run without Blender."""
+import sys
+import hashlib
+import json
+import uuid
+from types import ModuleType, SimpleNamespace as NS
+import unittest
+from unittest.mock import patch
+
+from rig_studio import core, model
+
+
+class _Object:
+    def __init__(self, name, **properties):
+        self.name = name
+        self.properties = properties
+
+    def get(self, key, default=None):
+        return self.properties.get(key, default)
+
+
+class WorkingCopyLifecycle(unittest.TestCase):
+    def test_v1_transform_hash_stays_world_based_while_v2_uses_stable_basis(self):
+        class Vertex:
+            co = (1.0, 2.0, 3.0)
+
+        class Mesh:
+            vertices = [Vertex()]
+            edges = []
+            polygons = []
+
+        class MeshObject:
+            data = Mesh()
+            mode = "OBJECT"
+            matrix_world = ((1., 0., 0., 8.), (0., 1., 0., 0.),
+                            (0., 0., 1., 0.), (0., 0., 0., 1.))
+            matrix_basis = ((1., 0., 0., 2.), (0., 1., 0., 0.),
+                            (0., 0., 1., 0.), (0., 0., 0., 1.))
+            name = "Test"
+
+        legacy_matrix_hash = model._digest(model._bytes_for_numbers(
+            value for row in MeshObject.matrix_world for value in row))
+        self.assertEqual(model._mesh_hashes(MeshObject())[2], legacy_matrix_hash)
+        self.assertNotEqual(model._mesh_hashes(MeshObject(), use_basis=True)[2],
+                            legacy_matrix_hash)
+
+    def test_transform_matrix_components_use_stable_seven_decimal_precision(self):
+        self.assertEqual(model._stable_matrix_component(4.371138828673793e-08), 0.0)
+        self.assertEqual(model._stable_matrix_component(-4.371138828673793e-08), 0.0)
+        self.assertEqual(model._stable_matrix_component(1.234567891), 1.2345679)
+
+    def setUp(self):
+        self.character_id = "character"
+        self.source_uuid = "source"
+        self.source = _Object("Original")
+        self.working = _Object("Original · Working",
+            **{model.WORKING_SOURCE_TAG: self.source_uuid,
+               model.WORKING_OWNER_TAG: self.character_id})
+        self.saved_model = {
+            "version": 2,
+            "source": {"objects": [{"uuid": self.source_uuid, "role": "body"}],
+                       "fingerprint": "source-fingerprint", "up_axis": "Z"},
+            "source_height": {"measured_m": 1.0, "minimum_m": 0., "maximum_m": 1.},
+            "height": {"measured_m": 1.69, "minimum_m": 0., "maximum_m": 1.69},
+            "target_height_m": 1.69,
+            "working": {"source_fingerprint": "source-fingerprint",
+                        "working_fingerprint": "saved-working-fingerprint",
+                        "scale_ratio": 1.69},
+        }
+        self.profile = {"id": self.character_id,
+                        "settings": {"model": self.saved_model}}
+        self.context = NS(scene=NS(objects={self.source.name}),
+                          view_layer=NS(update=lambda: None))
+        self.fake_bpy = ModuleType("bpy")
+        self.fake_bpy.data = NS(objects=[self.source, self.working])
+        self.bpy = patch.dict(sys.modules, {"bpy": self.fake_bpy})
+        self.bpy.start()
+        self.addCleanup(self.bpy.stop)
+        self.source_map = patch.object(model, "_uuid_map",
+                                       return_value={self.source_uuid: self.source})
+        self.source_map.start()
+        self.addCleanup(self.source_map.stop)
+        self.working_map = patch.object(model, "working_uuid_map",
+            return_value={self.source_uuid: self.working})
+        self.working_map.start()
+        self.addCleanup(self.working_map.stop)
+        self.dependencies = patch.object(model, "_dependencies")
+        self.dependencies.start()
+        self.addCleanup(self.dependencies.stop)
+        self.source_reads = patch.object(model, "_source", side_effect=[
+            ({"fingerprint": "source-fingerprint"},
+             {"measured_m": 1.0, "minimum_m": 0., "maximum_m": 1.}),
+            ({"fingerprint": "edited-working-fingerprint"},
+             {"measured_m": 1.69, "minimum_m": 0., "maximum_m": 1.69}),
+        ])
+        self.source_reads.start()
+        self.addCleanup(self.source_reads.stop)
+        self.content_fingerprint = patch.object(model, "_working_content_fingerprint",
+                                                return_value="edited-working-fingerprint")
+        self.content_fingerprint.start()
+        self.addCleanup(self.content_fingerprint.stop)
+
+    def test_set_height_preserves_edited_working_mesh(self):
+        with patch.object(model, "_build_working") as build:
+            with self.assertRaises(core.StudioError) as error:
+                model.set_height({"target_height_m": 1.8}, self.context, self.profile)
+        self.assertEqual(error.exception.code, "stale_working")
+        self.assertIn("edits are preserved", str(error.exception))
+        build.assert_not_called()
+        self.assertIs(self.working, self.fake_bpy.data.objects[1])
+
+    def test_refresh_preserves_edited_working_mesh(self):
+        with patch.object(model, "_build_working") as build:
+            with self.assertRaises(core.StudioError) as error:
+                model.refreshed_model(self.profile, self.context)
+        self.assertEqual(error.exception.code, "stale_working")
+        self.assertIn("edits are preserved", str(error.exception))
+        build.assert_not_called()
+        self.assertIs(self.working, self.fake_bpy.data.objects[1])
+
+    def test_profile_validation_checks_working_manifest_and_scale_ratio(self):
+        _, created = core.apply(core.empty_store(),
+            {"command": "profile.create", "name": "Working manifest"})
+        profile = created["result"]["profile"]
+        source_uuid = str(uuid.uuid4())
+        source = {"objects": [{"uuid": source_uuid, "role": "body",
+            "topology_hash": "a" * 64, "positions_hash": "b" * 64,
+            "matrix_hash": "c" * 64}], "fingerprint": "d" * 64,
+            "unit_scale_m": 1.0, "up_axis": "Z"}
+        working = {"version": 1, "source_fingerprint": source["fingerprint"],
+            "working_fingerprint": "e" * 64, "target_height_m": 1.69,
+            "scale_ratio": 1.69, "pivot_world": [0., 0., 0.],
+            "objects": [{"uuid": source_uuid, "role": "body", "name": "Body · Working"}]}
+        working["fingerprint"] = hashlib.sha256(json.dumps(working, sort_keys=True,
+            allow_nan=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+        profile["settings"]["model"] = {"version": 2, "source": source,
+            "source_height": {"measured_m": 1., "minimum_m": 0., "maximum_m": 1.},
+            "height": {"measured_m": 1.69, "minimum_m": 0., "maximum_m": 1.69},
+            "target_height_m": 1.69, "working": working}
+        self.assertTrue(core.validate_profile(profile)["valid"])
+        bad_manifest = json.loads(json.dumps(profile))
+        bad_manifest["settings"]["model"]["working"]["scale_ratio"] = 2.0
+        with self.assertRaises(core.StudioError):
+            core.validate_profile(bad_manifest)
+        bad_ratio = json.loads(json.dumps(profile))
+        bad_ratio["settings"]["model"]["working"]["objects"][0]["name"] = "Altered"
+        with self.assertRaises(core.StudioError):
+            core.validate_profile(bad_ratio)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -112,7 +112,7 @@ def preflight(profile, context):
     model.current_model(profile, context)
     check_space(profile)
     space = profile["settings"].get("landmark_space") or initial_space(profile)
-    return model._uuid_map({space["anchor_uuid"]})[space["anchor_uuid"]]
+    return model.authoring_uuid_map(profile, context)[space["anchor_uuid"]]
 
 
 def inspect(profile, context):

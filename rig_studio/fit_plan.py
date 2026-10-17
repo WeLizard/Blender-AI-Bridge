@@ -131,15 +131,18 @@ def preview(profile, anchor_matrix):
     if missing_roles or missing_bindings:
         return base
     local = {role: list(roles[role][1]["position"]) for role in REQUIRED_ROLES}
-    height_m = profile["settings"]["model"]["height"]["measured_m"]
-    unit_m = profile["settings"]["model"]["source"]["unit_scale_m"]
+    model = profile["settings"]["model"]
+    height_m = model["height"]["measured_m"]
+    unit_m = model["source"]["unit_scale_m"]
     if height_m <= 0 or unit_m <= 0:
         core.fail("fit_geometry", "Measured height and scene unit scale must be positive")
     height_world = height_m / unit_m
-    target = profile["settings"]["model"]["target_height_m"]
-    scale_ratio = target / height_m if target is not None else 1.0
-    pivot, _ = _height_transform(anchor_matrix, profile["settings"]["model"]["source"]["up_axis"],
-                                 profile["settings"]["model"]["height"]["minimum_m"], unit_m, scale_ratio)
+    target = model["target_height_m"]
+    scale_ratio = (1.0 if model.get("version") == 2 else
+                   target / height_m if target is not None else 1.0)
+    pivot, _ = _height_transform(anchor_matrix, model["source"]["up_axis"],
+                                 model["source_height"]["minimum_m"] if model.get("version") == 2
+                                 else model["height"]["minimum_m"], unit_m, scale_ratio)
     height_local_z = height_world / z_scale
     if not (local["pelvis"][2] + height_local_z * 0.01 < local["neck"][2] <
             local["head"][2] - height_local_z * 0.01):

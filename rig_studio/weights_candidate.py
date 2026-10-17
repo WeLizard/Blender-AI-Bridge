@@ -222,7 +222,8 @@ def _object_payload(obj):
 
 
 def _source_guard(obj, rig):
-    if (not model._eligible(obj) or obj.mode != "OBJECT" or obj.parent or obj.constraints
+    registered_working = bool(obj.get(model.WORKING_SOURCE_TAG))
+    if ((not registered_working and not model._eligible(obj)) or obj.mode != "OBJECT" or obj.parent or obj.constraints
             or obj.modifiers or obj.animation_data or obj.data.animation_data
             or obj.rigid_body or obj.rigid_body_constraint):
         core.fail("weights_unsupported", "Body v1 requires a local unparented Object Mode mesh "
@@ -249,7 +250,8 @@ def preview(context, profile, fit, domains, top_k=4):
     rig = bpy.data.objects.get(existing["rig"])
     if rig is None or rig.name not in context.view_layer.objects or rig.hide_get() or rig.hide_select:
         core.fail("weights_rig", "Generated rig must be visible/selectable in this scene view layer")
-    sources = model._uuid_map({row["source_uuid"] for row in domains})
+    sources = model.authoring_uuid_map(profile, context)
+    sources = {key: sources[key] for key in {row["source_uuid"] for row in domains}}
     for row in domains:
         obj = sources[row["source_uuid"]]
         _source_guard(obj, rig)
@@ -401,7 +403,8 @@ def build(context, profile, plan, expected, commit):
     before = _inventory()
     selected, active = set(context.selected_objects), context.view_layer.objects.active
     owner = str(uuid.uuid4())
-    sources = model._uuid_map(set(plan["source_hashes"]))
+    sources = model.authoring_uuid_map(profile, context)
+    sources = {key: sources[key] for key in set(plan["source_hashes"])}
     rig = bpy.data.objects[plan["rig"]]
     try:
         collection = bpy.data.collections.new("RS Weights " + owner)

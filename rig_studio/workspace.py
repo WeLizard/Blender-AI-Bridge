@@ -22,8 +22,7 @@ def _frame_target(context, profile):
     if profile is None or "model" not in profile["settings"]:
         return context.scene.cursor.location.copy(), 5.0
     from . import model
-    object_map = model._uuid_map({item["uuid"] for item in
-                                  profile["settings"]["model"]["source"]["objects"]})
+    object_map = model.authoring_uuid_map(profile, context)
     body = [object_map[item["uuid"]] for item in profile["settings"]["model"]["source"]["objects"]
             if item["role"] == "body" and item["uuid"] in object_map]
     if not body:

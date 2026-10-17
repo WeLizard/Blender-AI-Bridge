@@ -39,6 +39,52 @@ def _record_scene_write(scene, serialized):
         hashlib.sha256(serialized.encode("utf-8")).hexdigest(), str(uuid.uuid4()))
 
 
+def _commit_model_store(context, original, token, candidate, response, transaction):
+    """Persist profile and working copy as one host transaction."""
+    encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
+    try:
+        setattr(context.scene, STORE_PROPERTY, encoded)
+        _record_scene_write(context.scene, encoded)
+        model.commit_registration(transaction)
+        working = transaction.get("working", []) or transaction.get("old_working", [])
+        for obj in list(context.selected_objects):
+            obj.select_set(False)
+        for obj in working:
+            obj.select_set(True)
+        if working:
+            context.view_layer.objects.active = working[0]
+        context.view_layer.update()
+        model.finalize_registration(transaction)
+    except Exception:
+        setattr(context.scene, STORE_PROPERTY, original)
+        _SCENE_SESSIONS[context.scene.as_pointer()] = (
+            hashlib.sha256(original.encode("utf-8")).hexdigest(), token)
+        model.rollback_registration(transaction)
+        raise
+    response["result"]["model"] = core._profile(candidate, response["result"]["character_id"])[
+        "settings"]["model"]
+    response["result"]["actual_height_m"] = response["result"]["model"]["height"]["measured_m"]
+    response["result"]["working_objects"] = [obj.name for obj in working]
+    return response
+
+
+def _model_profile_write(store, profile, new_model, context, original, token,
+                         transaction, *, command_name):
+    settings = dict(profile["settings"])
+    settings["model"] = new_model
+    patch = {"settings": settings}
+    patch.update(transaction.get("profile_patch", {}))
+    candidate, response = core.apply(store, {"command": "profile.update",
+        "character_id": profile["id"], "expected_revision": profile["revision"],
+        "patch": patch})
+    if not response["ok"]:
+        model.rollback_registration(transaction)
+        return response
+    candidate["journal"][-1]["command"] = command_name
+    core.validate_store(candidate)
+    return _commit_model_store(context, original, token, candidate, response, transaction)
+
+
 def _operator_exists(operator):
     try:
         operator.get_rna_type()
@@ -87,7 +133,12 @@ def _face_collect(context, profile):
     registered = profile["settings"].get("model")
     if registered is None:
         core.fail("source_missing", "Register source meshes before inspecting facial keys")
-    collected = face_inventory.collect(registered["source"])
+    if registered.get("version") == 2:
+        authoring = model.authoring_uuid_map(profile, context)
+        collected = face_inventory.collect(registered["source"], objects=authoring.values())
+    else:
+        # Version 1 profiles still bind directly to their original registered meshes.
+        collected = face_inventory.collect(registered["source"])
     for source in collected["source_evidence"]["sources"]:
         if source["object"]["name"] not in context.scene.objects:
             core.fail("source_missing", "Registered facial source is not in this scene", source["uuid"])
@@ -270,6 +321,7 @@ def execute(command, context=None):
     Use bpy.ops.rig_studio.command(command_json=...) for native GUI undo.
     All errors are JSON responses; failed core writes leave scene string untouched.
     """
+    pending_model_transaction = None
     try:
         if threading.current_thread() is not threading.main_thread():
             core.fail("thread", "Blender commands must run on the main thread")
@@ -593,35 +645,63 @@ def execute(command, context=None):
                 core.fail("schema", "Unknown workspace.open fields")
             profile = core._profile(store, command["character_id"]) if "character_id" in command else None
             return core.success(workspace.open_workspace(context, profile))
-        if op in {"model.register", "model.refresh"}:
+        if op == "model.setup":
+            if set(command) - {"command", "name", "frame", "export_target", "roles",
+                               "target_height_m", "expected_scene_token"}:
+                core.fail("schema", "Unknown model.setup fields", "command")
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            created_store, created = core.apply(store, {key: value for key, value in command.items()
+                if key in {"name", "frame", "export_target"}} | {"command": "profile.create"})
+            if not created["ok"]:
+                return created
+            profile = created["result"]["profile"]
+            new_model, transaction = model.register({"command": "model.register",
+                "character_id": profile["id"], "roles": command["roles"],
+                "target_height_m": command.get("target_height_m")}, context, profile)
+            pending_model_transaction = transaction
+            profile["settings"]["model"] = new_model
+            core.validate_profile(profile)
+            created_store["characters"][profile["id"]] = copy.deepcopy(profile)
+            created_store["journal"][-1]["command"] = "profile.setup"
+            core.validate_store(created_store)
+            result = _commit_model_store(context, original, token, created_store, created, transaction)
+            pending_model_transaction = None
+            return result
+        if op in {"model.register", "model.refresh", "model.set_height"}:
             profile = core._profile(store, command.get("character_id"))
             core._expected(command, profile)
             if expected_token is None:
                 core.fail("stale_session", "Read profile and pass expected_scene_token")
-            old_tags = {}
             if op == "model.register":
-                new_model, old_tags = model.register(command, context, profile)
+                if profile["settings"].get("model") is not None:
+                    core.fail("model_registered", "A model is already registered; use target height or refresh")
+                new_model, transaction = model.register(command, context, profile)
+                pending_model_transaction = transaction
+            elif op == "model.set_height":
+                new_model, transaction = model.set_height(command, context, profile)
+                pending_model_transaction = transaction
+                if transaction.get("reused"):
+                    working = transaction["old_working"]
+                    for obj in list(context.selected_objects):
+                        obj.select_set(False)
+                    for obj in working:
+                        obj.select_set(True)
+                    if working:
+                        context.view_layer.objects.active = working[0]
+                    result = {"character_id": profile["id"], "profile": copy.deepcopy(profile),
+                              "model": new_model, "actual_height_m": new_model["height"]["measured_m"],
+                              "working_objects": [obj.name for obj in working], "reused": True}
+                    return core.success(result)
             else:
                 if set(command) != {"command", "character_id", "expected_revision", "expected_scene_token"}:
                     core.fail("schema", "Unknown model.refresh fields")
-                new_model = model.refreshed_model(profile, context)
-            settings = dict(profile["settings"])
-            settings["model"] = new_model
-            candidate, response = core.apply(store, {"command": "profile.update",
-                "character_id": profile["id"], "expected_revision": profile["revision"],
-                "patch": {"settings": settings}})
-            if not response["ok"]:
-                model.rollback_tags(old_tags)
-                return response
-            try:
-                encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
-                setattr(context.scene, STORE_PROPERTY, encoded)
-                _record_scene_write(context.scene, encoded)
-            except Exception:
-                model.rollback_tags(old_tags)
-                raise
-            response["result"]["model"] = new_model
-            return response
+                new_model, transaction = model.refreshed_model(profile, context)
+                pending_model_transaction = transaction
+            result = _model_profile_write(store, profile, new_model, context, original, token,
+                                           transaction, command_name=op)
+            pending_model_transaction = None
+            return result
         if command.get("command") == "rig.build_probe":
             # Preflight capacity before any bpy mutation. Build does not revise the
             # authoritative profile or replace its previous snapshot.
@@ -648,6 +728,14 @@ def execute(command, context=None):
         if response["ok"] and candidate is not store:
             updated = response["result"].get("profile")
             previous = store["characters"].get(response["result"]["character_id"])
+            previous_model = previous["settings"].get("model") if previous else None
+            updated_model = updated["settings"].get("model") if updated else None
+            if (op in {"profile.update", "profile.import", "profile.restore"}
+                    and previous_model != updated_model):
+                core.fail("model_workflow", "Use model.register, model.set_height or model.refresh "
+                          "to change a bound working model")
+            if op == "profile.import" and previous is None and updated_model is not None:
+                core.fail("model_workflow", "Imported model bindings need a scene setup workflow")
             before_managed = previous is not None and "landmark_space" in previous["settings"]
             after_managed = updated is not None and "landmark_space" in updated["settings"]
             touches_landmarks = (before_managed or after_managed) and (
@@ -665,6 +753,13 @@ def execute(command, context=None):
             _record_scene_write(context.scene, encoded)
         return response
     except core.StudioError as exc:
+        if pending_model_transaction is not None:
+            model.rollback_registration(pending_model_transaction)
         return core.error(exc)
     except Exception as exc:
+        if pending_model_transaction is not None:
+            try:
+                model.rollback_registration(pending_model_transaction)
+            except Exception:
+                pass
         return core.error(core.StudioError("host_error", str(exc)[:512]))
