@@ -424,6 +424,25 @@ def execute(command, context=None):
                     hashlib.sha256(original.encode("utf-8")).hexdigest(), token)
                 raise
             return response
+        if op == "region.inspect":
+            core._keys(command, {"command", "character_id"}, "command")
+            from . import region_semantics
+            result = region_semantics.inspect(core._profile(store, command["character_id"]), context)
+            core._bounded(result)
+            return core.success(result)
+        if op in {"region.assign_station", "region.preview_interval", "region.accept_interval"}:
+            from . import region_semantics
+            profile = core._profile(store, command.get("character_id"))
+            core._expected(command, profile)
+            if expected_token is None:
+                core.fail("stale_session", "Read profile and pass expected_scene_token")
+            if op == "region.assign_station":
+                return execute(region_semantics.assign_station(profile, command, context), context)
+            if op == "region.preview_interval":
+                result = region_semantics.preview_interval(profile, command, context)
+                core._bounded(result)
+                return core.success(result)
+            return execute(region_semantics.accept_interval(profile, command, context), context)
         if op in {"landmark.propose", "landmark.suggest_geometry", "landmark.accept_geometry", "region.preview_ring", "region.accept_ring"}:
             if op != "landmark.propose":
                 from . import geometry_suggestion_host
@@ -756,6 +775,12 @@ def execute(command, context=None):
                     core.fail("stale_session", "Read profile and pass expected_scene_token")
                 if after_managed:
                     landmarks.preflight(updated, context)
+            if op in {"profile.update", "profile.import", "profile.restore"}:
+                from . import region_semantics
+                if region_semantics.changed_requires_live_guard(previous, updated):
+                    if expected_token is None:
+                        core.fail("stale_session", "Read profile and pass expected_scene_token")
+                    region_semantics.validate_current(updated, context)
             encoded = core.dumps(candidate, core.MAX_STORE_BYTES)
             setattr(context.scene, STORE_PROPERTY, encoded)
             _record_scene_write(context.scene, encoded)

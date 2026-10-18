@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "rig_studio"
-version = "0.2.11"
+version = "0.2.12"
 name = "Rig Studio"
 tagline = "Character model registration, joint landmarks and four-view workspace"
 maintainer = "WeLizard"

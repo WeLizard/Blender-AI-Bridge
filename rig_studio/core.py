@@ -21,7 +21,8 @@ COMMANDS = (
     "window.inspect", "window.restore", "view.inspect", "view.capture",
     "view.navigate", "view.observe", "view.locate",
     "landmark.inspect", "landmark.propose", "landmark.suggest_geometry", "landmark.accept_geometry",
-    "region.preview_ring", "region.accept_ring",
+    "region.preview_ring", "region.accept_ring", "region.inspect",
+    "region.assign_station", "region.preview_interval", "region.accept_interval",
     "landmark.add", "landmark.move", "landmark.lock", "landmark.remove",
     "module.inspect", "module.template.preview", "module.template.apply", "module.bind", "module.unbind",
     "module.auto_bind.preview", "module.auto_bind.apply",
@@ -384,6 +385,8 @@ def validate_profile(profile):
     landmarks.validate(profile)
     from . import modules
     modules.validate(profile)
+    from . import region_semantics
+    region_semantics.validate_saved(profile)
     return {"valid": True, "schema_version": SCHEMA_VERSION, "revision": profile["revision"],
             "counts": {name: len(profile[name]) for name in ("modules", "landmarks", "regions")}}
 

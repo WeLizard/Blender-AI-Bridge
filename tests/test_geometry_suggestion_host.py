@@ -131,6 +131,39 @@ class GeometrySuggestionHostTests(LandmarkFixture, unittest.TestCase):
         rejected = self.adapter.execute(accept, self.context)
         self.assertIn(rejected["error"]["code"], {"source_invalid", "source_missing"})
 
+    def test_generic_region_write_requires_token_and_live_model_but_removal_does_not(self):
+        self.make_ring_mesh()
+        ring = self.adapter.execute(self.ring_command(), self.context)["result"]
+        saved = self.adapter.execute(ring["accept_command"], self.context)
+        self.assertTrue(saved["ok"], saved)
+        read = self.adapter.execute({"command": "profile.read", "character_id": self.id}, self.context)["result"]
+        guide_id = next(iter(read["profile"]["regions"]))
+        station_id = "00000000-0000-4000-8000-000000000001"
+        regions = dict(read["profile"]["regions"])
+        regions[station_id] = {"id": station_id, "type": "ring_station", "version": 1,
+            "name": "Shoulder", "semantic_role": "shoulder.upper",
+            "region_ids": [guide_id], "anatomical_validity": "unverified"}
+        command = {"command": "profile.update", "character_id": self.id,
+                   "expected_revision": read["profile"]["revision"], "patch": {"regions": regions}}
+        before = self.context.scene.rig_studio_profiles
+        rejected = self.adapter.execute(command, self.context)
+        self.assertEqual(rejected["error"]["code"], "stale_session")
+        self.assertEqual(before, self.context.scene.rig_studio_profiles)
+        command["expected_scene_token"] = read["scene_token"]
+        with patch.object(model, "current_model", side_effect=core.StudioError("stale_working", "edited")):
+            rejected = self.adapter.execute(command, self.context)
+        self.assertEqual(rejected["error"]["code"], "stale_working")
+        self.assertEqual(before, self.context.scene.rig_studio_profiles)
+        accepted = self.adapter.execute(command, self.context)
+        self.assertTrue(accepted["ok"], accepted)
+        current = self.adapter.execute({"command": "profile.read", "character_id": self.id}, self.context)["result"]
+        removal = {"command": "profile.update", "character_id": self.id,
+                   "expected_revision": current["profile"]["revision"],
+                   "patch": {"regions": {guide_id: current["profile"]["regions"][guide_id]}}}
+        with patch.object(model, "current_model", side_effect=core.StudioError("stale_working", "edited")):
+            removed = self.adapter.execute(removal, self.context)
+        self.assertTrue(removed["ok"], removed)
+
     def test_suggestion_collects_only_selected_base_triangles_and_is_read_only(self):
         result = self.execute()
         self.assertTrue(result["ok"], result)
