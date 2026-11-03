@@ -20,7 +20,7 @@ _SHOTS = OrderedDict()
 _SHOT_TTL = 300.0
 _MAX_SHOTS = 12
 _AXES = {"FRONT": (0, -1, 0), "BACK": (0, 1, 0),
-         "LEFT": (-1, 0, 0), "RIGHT": (1, 0, 0),
+         "LEFT": (-1, 0, 0), "SIDE": (-1, 0, 0), "RIGHT": (1, 0, 0),
          "TOP": (0, 0, 1), "BOTTOM": (0, 0, -1)}
 _COMMAND_FIELDS = {
     "camera.ensure": (set(), set()),
@@ -187,7 +187,7 @@ def _frame(context, command):
     from mathutils import Vector
     axis = command["axis"]
     if axis not in _AXES:
-        core.fail("schema", "axis must be FRONT/BACK/LEFT/RIGHT/TOP/BOTTOM")
+        core.fail("schema", "axis must be FRONT/BACK/SIDE/LEFT/RIGHT/TOP/BOTTOM")
     projection = command.get("projection", "ORTHO")
     if projection not in {"ORTHO", "PERSP"}:
         core.fail("schema", "projection must be ORTHO or PERSP")
@@ -338,8 +338,7 @@ def _capture(context, command):
                 "view_matrix": view, "projection_matrix": projection,
                 "projection_type": camera.data.type, "target_xyz": list(target.location),
                 "units_m_per_blender_unit": _scene_scale(context), "calibration": overlay,
-                "geometry_fingerprint_available": geometry is not None,
-                "scene_unchanged": True}
+                "geometry_fingerprint_available": geometry is not None}
     finally:
         if image is not None:
             bpy.data.images.remove(image)
