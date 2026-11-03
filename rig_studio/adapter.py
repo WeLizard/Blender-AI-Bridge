@@ -338,6 +338,11 @@ def execute(command, context=None):
         core._bounded(command)
         core._object(command, "command")
         op = command.get("command")
+        if op in {"scene.inspect", "scene.object.inspect"}:
+            from . import scene_inspector
+            handler = (scene_inspector.inspect if op == "scene.inspect"
+                       else scene_inspector.object_inspect)
+            return core.success(handler(context, command))
         if op in {"view.navigate", "view.observe", "view.locate"}:
             from . import agent_view, live_view
             handler = {"view.navigate": live_view.navigate, "view.observe": live_view.observe,
