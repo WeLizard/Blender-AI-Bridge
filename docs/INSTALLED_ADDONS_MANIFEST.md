@@ -67,7 +67,21 @@
 - 4.4: только пустой blender_org-репо; 4.2: аддонов нет
 
 ## Заметки агентам
+
 1. Агентный канал в живом Blender: `bl_ext.user_default.mcp`, TCP `127.0.0.1:9876`, протокол `{"type":"execute","code":...}\0`, ранер `F:\Tools\Skills\stablegen-blender\scripts\blender_live.py`.
 2. Не путать: `blender_ai_bridge` (HTTP+токен, discovery в `~/.blender-ai-bridge/`) — другой мост, обычно в фоновых экземплярах.
 3. Мост MCP в коде репозитория: `rig_studio/ai_bridge/` (синхронизирован с `user_default/mcp`).
 4. Устаревшие копии/дубли не удалять без спроса владельца.
+
+## Доступно вообще (полная картина)
+
+### Встроенные ядерные аддоны (Blender 5.2, `scripts/addons_core`, 13 шт.)
+Включены: `bl_pkg`, `cycles`, `io_anim_bvh`, `io_curve_svg`, `io_mesh_uv_layout`, `io_scene_fbx`, `io_scene_gltf2`, `node_wrangler`, `pose_library`, `rigify`.
+Выключены: `hydra_storm`, `ui_translate`, `viewport_vr_preview`.
+В 5.x каталога legacy-аддонов больше нет — всё остальное живёт в extensions.blender.org.
+
+### Каталог extensions.blender.org (снимок API от 2026-11-03)
+- **Всего: 1607** расширений: 1317 add-on, 286 тем, 4 asset-library
+- Совместимо с 5.2: **1601** (6 требуют 5.3+); из них под 5.0+: ~500
+- Уже стоит из каталога: **19**
+- Полный машинный список (id, имя, версия, tagline, минимальная версия Blender, майнтейнер): **`docs/installed_addons_full.json`** (~380 КБ, парсится агентами напрямую)
