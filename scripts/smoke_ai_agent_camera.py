@@ -24,7 +24,7 @@ before_camera = scene.camera
 before_render = (scene.render.filepath, scene.render.resolution_x,
                  scene.render.resolution_y, scene.render.resolution_percentage)
 for axis in ("FRONT", "SIDE", "BACK"):
-    result = adapter.execute({"command": "camera.frame", "axis": "RIGHT" if axis == "SIDE" else axis,
+    result = adapter.execute({"command": "camera.frame", "axis": axis,
                               "projection": "ORTHO", "width": 768, "height": 768})
     assert result["ok"], result
     assert result["result"]["projection"] == "ORTHO", result
