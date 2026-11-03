@@ -121,6 +121,8 @@ def capabilities():
                    "faceit": {"detected": bool(faceit_modules), "modules": faceit_modules,
                               "enabled": any(addon_utils.check(n)[1] for n in faceit_modules),
                               "usable": False, "reason": "RS1 discovers Faceit only; no Faceit adapter"}})
+    from . import agent_camera
+    result["commands"].extend(agent_camera.COMMANDS)
     result["commands"].extend(extensions.command_names())
     result["extensions"] = list(extensions.command_names())
     return result
@@ -338,6 +340,11 @@ def execute(command, context=None):
         core._bounded(command)
         core._object(command, "command")
         op = command.get("command")
+        if isinstance(op, str) and op.startswith("camera."):
+            from . import agent_camera
+            if op not in agent_camera.COMMANDS:
+                core.fail("schema", "Unknown camera command")
+            return core.success(agent_camera.execute(context, command))
         if op in {"view.navigate", "view.observe", "view.locate"}:
             from . import agent_view, live_view
             handler = {"view.navigate": live_view.navigate, "view.observe": live_view.observe,
