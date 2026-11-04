@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blender-ai-bridge-observer"
+version = "0.1.0"
+description = "Standalone, model-neutral Blender observer host and MCP stdio gateway"
+requires-python = ">=3.11"
+license = {text = "GPL-3.0-or-later"}
+dependencies = []
+
+[project.scripts]
+baib = "baib.__main__:main"
+
+[tool.setuptools]
+packages = ["baib"]
