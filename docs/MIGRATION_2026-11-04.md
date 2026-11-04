@@ -1,9 +1,9 @@
 # Consolidation — 2026-11-04
 
-Canonical roots: `F:\Projects\BlenderWork\RigStudio` →
-[WeLizard/Rig-Studio](https://github.com/WeLizard/Rig-Studio);
-`F:\Projects\BlenderWork\blender-ai-bridge` →
-[WeLizard/Blender-AI-Bridge](https://github.com/WeLizard/Blender-AI-Bridge).
+Canonical roots: `F:\Projects\RigStudio` — [WeLizard/Rig-Studio](https://github.com/WeLizard/Rig-Studio);
+`F:\Projects\Blender-AI-Bridge` — [WeLizard/Blender-AI-Bridge](https://github.com/WeLizard/Blender-AI-Bridge).
+
+On 2026-11-04, both complete project directories were physically moved to these canonical roots. The existing `F:\Rig-Studio` compatibility junction now targets `F:\Projects\RigStudio`; the linked worktree at `F:\Temp\rs-sol-review` was repaired and retained.
 
 ## Runtime and preservation contract
 
