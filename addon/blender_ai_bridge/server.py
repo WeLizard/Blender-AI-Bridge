@@ -124,10 +124,11 @@ def _write_record():
 
 
 def health():
-    from .tools import slots
+    from .tools import slots, gpu_config
     return {
         **_slot_metadata(),
         **slots.capabilities(),
+        "shared_gpu": gpu_config.status(),
         "ok": True,
         "instance_id": STATE["instance_id"],
         "session_id": STATE["session_id"],
@@ -174,7 +175,7 @@ def _dispatch_scoped(request):
             "result": {
                 "protocolVersion": params.get("protocolVersion") or "2025-03-26",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.85"},
+                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.86"},
             },
         }
     if method == "tools/list":
@@ -369,6 +370,8 @@ class _Server(http.server.ThreadingHTTPServer):
 def start():
     if STATE["server"] is not None:
         return dict(STATE)
+    from .tools import gpu_config
+    gpu_config.initialize()
     _update_meta()
     preferred = int(prefs.get("preferred_port", 0))
     attempts = [preferred, 0] if preferred else [0]

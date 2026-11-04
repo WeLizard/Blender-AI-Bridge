@@ -205,6 +205,7 @@ class Lifecycle(unittest.TestCase):
         actor.identity = lambda: {"client_key": "owner"}
         server = types.ModuleType(name + ".server")
         server.STATE = {"instance_id": "fixture"}
+        server.DISCOVERY_DIR = self.root / "discovery"
         bpy = types.SimpleNamespace(
             app=types.SimpleNamespace(binary_path=sys.executable),
             utils=types.SimpleNamespace(

@@ -54,7 +54,8 @@ def set_root(value):
         absolute_root(value)
     elif not isinstance(value, str):
         raise ValueError("CONFIG_REQUIRED: candidate directory must be a string")
-    from . import slot_config
+    from . import slot_config, gpu_config
+    gpu_config.validate_other_change(value)
     slot_config.validate_candidate_change(value)
     previous = get_root()  # Corrupt/unknown configuration is never blindly overwritten.
     if value == previous:

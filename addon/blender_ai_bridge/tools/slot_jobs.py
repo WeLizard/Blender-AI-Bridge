@@ -150,9 +150,11 @@ def tick():
         )
 
     try:
-        result = slot_render.render_batch(
-            current["spec"], directory, cancelled, progress
-        )
+        from . import gpu_config
+        shared=gpu_config.require() if gpu_config._STATE is not None else None
+        def execute():
+            return slot_render.render_batch(current["spec"],directory,cancelled,progress)
+        result=(shared["owner"].run(value["execution"],execute) if shared else execute())
         _request_control(
             "job_complete",
             {"job_id": current["job_id"], "nonce": current["nonce"], "result": result},

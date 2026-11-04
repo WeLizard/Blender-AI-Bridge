@@ -18,7 +18,7 @@ def main():
         raise ValueError("BACKGROUND_REQUIRED")
     directory = Path(config["directory"])
     sys.path.insert(0, config["addon_root"])
-    from blender_ai_bridge.tools import slots, slot_jobs, slot_snapshot, heavy_admission
+    from blender_ai_bridge.tools import slots, slot_jobs, slot_snapshot, heavy_admission, gpu_config
     from blender_ai_bridge.tools.candidate_store import sha
 
     snapshot = directory / "source.blend"
@@ -40,6 +40,11 @@ def main():
     ) != {"FINISHED"}:
         raise ValueError("SLOT_FINALIZATION_FAILED")
     slots.child_config(config)
+    shared=config.get("shared_gpu")
+    if shared:
+        os.environ[gpu_config.ENV]=shared["root"]
+        gpu_config.initialize(family_epoch=shared["family_epoch"],worker_epoch=shared["worker_epoch"])
+        gpu_config.require()
     from blender_ai_bridge import server, execution
 
     # No owner preferences or registered third-party addons. Registry imported from this package only.
@@ -49,6 +54,8 @@ def main():
         "instance_id": server.STATE["instance_id"],
         "port": server.STATE["port"],
     }
+    if shared:
+        metadata["gpu_identity"]=gpu_config.require()["owner"].identity
     heavy_admission.request(config["control"], "ready", metadata)
     stop = threading.Event()
 

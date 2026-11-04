@@ -60,6 +60,8 @@ def validate_root(value):
     if not value:
         raise ValueError("CONFIG_REQUIRED: choose a persistent slot storage directory")
     path = candidate_config.absolute_root(value)
+    from . import gpu_config
+    gpu_config.validate_other_change(str(path))
     raw = (
         os.environ["BLENDER_AI_BRIDGE_CANDIDATE_ROOT"]
         if "BLENDER_AI_BRIDGE_CANDIDATE_ROOT" in os.environ

@@ -25,6 +25,16 @@ def _slot_storage_set(_self, value):
     from .tools import slot_config
     slot_config.set_root(value)
 
+def _shared_gpu_get(_self):
+    from .tools import gpu_config
+    return gpu_config._read(gpu_config.config_path())["shared_gpu_root"]
+
+
+def _shared_gpu_set(_self,value):
+    from .tools import gpu_config
+    gpu_config.set_root(value)
+
+
 class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
     bl_idname = PACKAGE
 
@@ -66,10 +76,13 @@ class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
 
     slot_storage_root: StringProperty(name="Slot storage directory", subtype="DIR_PATH", default="", get=_slot_storage_get, set=_slot_storage_set)
 
+    shared_gpu_root: StringProperty(name="Shared GPU storage directory",description="Same persistent folder for participating bridge runtimes; restart this process after changing",subtype="DIR_PATH",default="",get=_shared_gpu_get,set=_shared_gpu_set)
+
     def draw(self, context):
         layout = self.layout
         layout.prop(self, "auto_start")
         layout.prop(self, "slot_storage_root")
+        layout.prop(self, "shared_gpu_root")
         layout.prop(self, "preferred_port")
         layout.prop(self, "request_timeout")
         layout.prop(self, "max_script_kb")

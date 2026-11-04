@@ -26,6 +26,14 @@ set `BLENDER_AI_BRIDGE_DISCOVERY_DIR` and `BLENDER_AI_BRIDGE_OPERATIONS_LOG` to
 explicit ignored F: test paths before headless or proxy tests. The contract
 conformance harness respects the discovery override for its child process.
 
+## Shared GPU admission (0.4.86)
+
+Portable tests cover scheduler, worker lifecycle, prior-work reconciliation and dispatch guards. The Phase B runtime suite passed 218 tests with 2 existing skips, including deterministic cancel/grant interleaving and archive-first receipt recovery. CPU coverage alone is not sufficient for native acceptance.
+
+The isolated two-host Blender/MCP acceptance passed on 2026-11-05 against runtime ZIP SHA-256 30a71048e425361cdd39f92bbc2dc673e8ea7f607c88af1efa48525c98da888d. It completed 24 + 8 views and one queued peer view after coordinator loss, cancelled one queued render, recorded 45 contention samples and 2,120 ledger samples with a maximum of one blocking GPU record, and made 1,014 MCP tool calls across 140 advertised tools. PNG checks covered signature, 256×256 dimensions, byte size and SHA-256 only; this is not visual acceptance. The test used a synthetic fixture without the owner profile or live Comfy, and does not establish machine-wide exclusion of foreign apps/manual UI or production-scene performance. See the [tracked Phase B plan](superpowers/plans/2026-11-04-post-s2-sequence.md).
+
+Final 0.4.86 packaging changes documentation only. Its ZIP is qualified by exact equality of all 83 runtime entries with the native-tested ZIP and current addon source; the final ZIP receives its own extension-validation run. The earlier canonical install used the native-tested runtime-identical ZIP, so this docs-only repack does not require another install.
+
 ## Repository layout
 
 ```

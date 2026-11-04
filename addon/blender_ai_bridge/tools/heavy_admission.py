@@ -27,6 +27,9 @@ class Authority:
         self.callback = callback
         self.guard = None
         self.epoch = uuid.uuid4().hex
+        self.shared = None
+        self.shared_owners = {}
+        self.retired = set()
         authority = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -131,7 +134,7 @@ class Authority:
                 ),
                 None,
             )
-            if existing and existing != ticket:
+            if existing and any(existing.get(key) != value for key,value in ticket.items()):
                 raise Refusal("OPERATION_CONFLICT: GPU ticket")
             if existing is None and self.lease != {"owner": identity, "nonce": nonce}:
                 self.queue.append(ticket)
@@ -146,7 +149,9 @@ class Authority:
                     return {"granted": False, "position": index + 1}
             raise Refusal("GPU_TICKET_UNKNOWN")
 
-    def grant(self, identity, nonce):
+    def grant(self, identity, nonce, job_id=""):
+        if self.shared is not None:
+            return self._shared_grant(identity, nonce, job_id)
         if self.guard is not None:
             self.guard()
         with self.lock:
@@ -166,6 +171,8 @@ class Authority:
             return state
 
     def withdraw(self, identity, nonce):
+        if self.shared is not None:
+            return self._shared_withdraw(identity, nonce)
         with self.lock:
             if self.lease == {"owner": identity, "nonce": nonce}:
                 return {"cancelled": False, "running": True}
@@ -177,6 +184,8 @@ class Authority:
             return {"cancelled": True, "running": False}
 
     def acquire(self, identity, nonce):
+        if self.shared is not None:
+            raise Refusal("GPU_FIFO_REQUIRED: acquire is not an execution capability")
         if self.guard is not None:
             self.guard()
         if not isinstance(nonce, str) or len(nonce) != 32:
@@ -190,6 +199,8 @@ class Authority:
 
     def release(self, identity, nonce):
         with self.lock:
+            if self.shared is not None:
+                self.queue[:] = [x for x in self.queue if not (x["owner"]==identity and x["nonce"]==nonce)]
             if self.lease == {"owner": identity, "nonce": nonce}:
                 self.lease = None
             elif self.lease:
@@ -198,10 +209,126 @@ class Authority:
 
     def exited(self, identity):
         with self.lock:
-            if self.lease and self.lease["owner"] == identity:
-                self.lease = None
-            self.queue[:] = [item for item in self.queue if item["owner"] != identity]
+            self.retired.add(identity)
             self.capabilities.pop(identity, None)
+            owner = self.shared_owners.get(identity)
+            if self.shared is None:
+                if self.lease and self.lease["owner"] == identity: self.lease = None
+                self.queue[:] = [item for item in self.queue if item["owner"] != identity]
+                return
+        # Caller has retained Popen.wait + joined drainer. Filesystem proof is
+        # still checked against the exact armed lifetime file, outside family lock.
+        if owner and not self.shared.recover(owner)["exit_proven"]:
+            raise Refusal("GPU_RETIRING: lifetime still held")
+        with self.lock:
+            if self.lease and self.lease["owner"] == identity: self.lease = None
+            self.queue[:] = [item for item in self.queue if item["owner"] != identity]
+            self.shared_owners.pop(identity,None)
+
+    @classmethod
+    def local(cls):
+        value=cls.__new__(cls)
+        value.lock=threading.RLock();value.lease=None;value.queue=[]
+        value.capabilities={};value.guard=None;value.epoch=uuid.uuid4().hex
+        value.shared=None;value.shared_owners={};value.retired=set()
+        return value
+
+    def configure_shared(self, scheduler, coordinator):
+        with self.lock:
+            self.shared=scheduler
+            self.shared_owners["coordinator"]=dict(coordinator)
+
+    def register_shared_owner(self, identity, owner):
+        with self.lock:
+            self._assert_owner_locked(identity)
+            if identity in self.retired: raise Refusal("GPU_OWNER_RETIRED")
+            self.shared_owners[identity]=dict(owner)
+
+    def _shared_grant(self, identity, nonce, job_id=""):
+        from . import gpu_config
+        if gpu_config._STATE is not None:
+            gpu_config.require()
+            gpu_config.refresh_prior()
+        if self.guard is not None: self.guard()
+        with self.lock:
+            self._assert_owner_locked(identity)
+            if identity in self.retired: raise Refusal("GPU_OWNER_RETIRED")
+            item=next((x for x in self.queue if x["owner"]==identity and x["nonce"]==nonce),None)
+            owner=self.shared_owners.get(identity)
+            if owner is None: raise Refusal("GPU_OWNER_NOT_ARMED")
+            owner=dict(owner);epoch=self.epoch;shared=self.shared
+            if item is None:
+                saved_identity={"scheduler_epoch":shared.epoch, **owner,
+                                "task_id":job_id or nonce,"reservation_nonce":nonce}
+            else:
+                if item.get("publishing"): return {"granted":False,"pending":True}
+                if self.queue[0] is not item: return {"granted":False,"position":self.queue.index(item)+1}
+                if self.lease and self.lease != {"owner":identity,"nonce":nonce}: return {"granted":False}
+                generation=item.get("generation",0)+1
+                item.update(publishing=True,generation=generation)
+                epoch=self.epoch
+        if item is None:
+            # A concurrent withdrawal may remove the local head before a newer
+            # manager generation polls. Only its exact durable terminal receipt
+            # can reconcile it; absence must never enqueue or grant new work.
+            try:
+                state=shared.status_identity(saved_identity)["state"]
+            except ValueError as exc:
+                if str(exc)!="GPU_RESERVATION_UNKNOWN": raise
+                raise Refusal("GPU_TICKET_UNKNOWN") from exc
+            with self.lock:
+                self._assert_owner_locked(identity)
+                if (self.epoch!=epoch or self.shared is not shared or identity in self.retired
+                        or self.shared_owners.get(identity)!=owner):
+                    raise Refusal("GPU_OWNER_RETIRED")
+                if state not in {"finished","cancelled","exit_proven"}:
+                    raise Refusal("GPU_TICKET_UNKNOWN")
+                return {"granted":False,"execution":None,"terminal":state}
+        ticket=None
+        try:
+            self.shared.recover_all()
+            ticket=self.shared.enqueue(owner,item["job_id"] or nonce,nonce=nonce)
+            offered=self.shared.offer(ticket)
+            with self.lock:
+                valid=(self.epoch==epoch and item in self.queue and item.get("generation")==generation
+                       and identity not in self.retired and (identity=="coordinator" or identity in self.capabilities)
+                       and not item.get("cancel_intent"))
+                if valid:
+                    item["shared_ticket"]=ticket
+                    if offered["offered"]: self.lease={"owner":identity,"nonce":nonce}
+                    terminal=offered["state"] if offered["state"] in {"finished","cancelled","exit_proven"} else None
+                    if terminal:
+                        self.queue.remove(item)
+                        if self.lease=={"owner":identity,"nonce":nonce}: self.lease=None
+                    return {"granted":offered["offered"],"execution":ticket if offered["offered"] else None,"terminal":terminal}
+            # Stale in-flight publication never resurrects an owner or cancelled head.
+            cancelled=self.shared.cancel(ticket)
+            terminal=cancelled["state"] if cancelled["state"] in {"finished","cancelled","exit_proven"} else None
+            if terminal:
+                with self.lock:
+                    if item in self.queue:self.queue.remove(item)
+                    if self.lease=={"owner":identity,"nonce":nonce}:self.lease=None
+            return {"granted":False,"pending":False,"terminal":terminal}
+        finally:
+            with self.lock:
+                if item.get("generation")==generation: item["publishing"]=False
+
+    def _shared_withdraw(self, identity, nonce):
+        with self.lock:
+            item=next((x for x in self.queue if x["owner"]==identity and x["nonce"]==nonce),None)
+            if item is None: return {"cancelled":True,"running":False}
+            item["cancel_intent"]=True
+            owner=self.shared_owners.get(identity)
+            if owner is None: raise Refusal("GPU_OWNER_NOT_ARMED")
+        # Enqueue is idempotent for this nonce, including when publication races.
+        ticket=self.shared.enqueue(owner,item["job_id"] or nonce,nonce=nonce)
+        result=self.shared.cancel(ticket)
+        running=result["state"] not in {"cancelled","finished","exit_proven"}
+        with self.lock:
+            if not running:
+                if item in self.queue: self.queue.remove(item)
+                if self.lease=={"owner":identity,"nonce":nonce}: self.lease=None
+        return {"cancelled":not running,"running":running}
 
     def close(self):
         self.server.shutdown()
@@ -247,20 +374,23 @@ def request(control, action, payload=None, timeout=3):
 
 @contextmanager
 def claim(authority=None, control=None, identity="coordinator"):
-    """FIFO direct synchronous admission. A lost outcome never steals a lease."""
-    nonce = uuid.uuid4().hex
-    if control:
-        request(control, "enqueue", {"nonce": nonce})
-        while not request(control, "grant", {"nonce": nonce})["granted"]:
-            time.sleep(0.05)
-    else:
-        authority.enqueue(identity, nonce)
-        while not authority.grant(identity, nonce)["granted"]:
-            time.sleep(0.05)
+    """FIFO synchronous admission. Offers are activated only by this worker."""
+    nonce=uuid.uuid4().hex
+    if control: request(control,"enqueue",{"nonce":nonce})
+    else: authority.enqueue(identity,nonce)
+    while True:
+        grant=(request(control,"grant",{"nonce":nonce}) if control else authority.grant(identity,nonce))
+        if grant["granted"]: break
+        if grant.get("terminal"): raise Refusal("GPU_RESERVATION_TERMINAL: "+grant["terminal"])
+        time.sleep(0.05)
     try:
-        yield
-    finally:
-        if control:
-            request(control, "release", {"nonce": nonce})
+        if grant.get("execution"):
+            from . import gpu_config
+            shared=gpu_config.require()
+            if shared is None: raise Refusal("GPU_CONFIG_CHANGED_RESTART_REQUIRED")
+            with shared["owner"].execution(grant["execution"]): yield
         else:
-            authority.release(identity, nonce)
+            yield
+    finally:
+        if control: request(control,"release",{"nonce":nonce})
+        else: authority.release(identity,nonce)

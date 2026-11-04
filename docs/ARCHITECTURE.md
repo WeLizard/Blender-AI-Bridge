@@ -31,6 +31,10 @@ flowchart TB
     R --> F
 ```
 
+## Shared GPU admission (0.4.86)
+
+The opt-in shared-family scheduler coordinates only participating Bridge runtimes using the same explicit persistent root. The root defaults empty; invalid configured roots fail closed. Family FIFO offers are not execution permission: an armed process-local worker must durably activate before entering a synchronous GPU handler. Running or unknown work has no TTL release. See [SHARED_GPU](SHARED_GPU.md) for lifecycle, recovery evidence and bounds.
+
 ## Components
 
 | Component | Path | Responsibility |

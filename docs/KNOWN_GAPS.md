@@ -3,7 +3,7 @@
 This file is the truthful status board. If a feature is not listed as implemented,
 do not describe it as working in the guide, skill or chat.
 
-**Current release:** 0.4.85. **Status:** S2 managed slots implemented; S3 write leases pending; R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Upstream parity audit: [PARITY](PARITY.md).
+**Current release:** 0.4.86. **Status:** S2 managed slots implemented; S3 write leases pending; R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Upstream parity audit: [PARITY](PARITY.md).
 
 ## Implemented and verified
 
@@ -156,6 +156,10 @@ do not describe it as working in the guide, skill or chat.
   `pins-v2/`; legacy shared `pins.json` is never inherited, while a missing scene returns
   `SCENE_NOT_FOUND`. Operator-heavy tools may still use the window scene. Blender UI
   instance/session/release binding is still not implemented.
+
+## Shared GPU admission (0.4.86)
+
+Opt-in family coordination is implemented for participating Bridge workers and verified by portable scheduler, worker, recovery and admission tests. The scoped isolated synthetic native acceptance passed; normal-profile activation remains an owner action. This is not machine-wide GPU exclusion: manual UI, foreign processes and unintegrated async/Comfy/CV submit paths are not coordinated; those unintegrated paths are denied by the configured worker-admission guard. Shared roots require explicit configuration and restart after change. Prior work without owned technical completion proof remains a blocker; local incomplete inventory cannot invent a family-wide job. Running/unknown work has no TTL release, and archives are retained without automatic GC. Details and bounds: [SHARED_GPU](SHARED_GPU.md). S3 write leases and future cross-project recovery interfaces remain pending.
 
 ## R1 — remaining
 

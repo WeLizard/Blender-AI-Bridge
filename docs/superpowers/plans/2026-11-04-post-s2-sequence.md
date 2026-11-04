@@ -1,6 +1,7 @@
 # Post-S2 implementation sequence (2026-11-04)
 
-Status: authorized by owner; independent architecture gate completed against 3bb1ec8.
+Status: phase A published as 0.4.85 / 31f5909; phase B qualified as 0.4.86; phase C next.
+Independent architecture gate completed against 3bb1ec8.
 The owner handles normal-profile activation separately. Preserve all active foreign
 Blender/MCP/Comfy sessions and the untracked agent-slots proposal.
 
@@ -43,7 +44,21 @@ Blender/MCP/Comfy sessions and the untracked agent-slots proposal.
 - Test two independent coordinator processes and two isolated native hosts,
   FIFO/cancel/timeout/crash/restart/corrupt ledger and true non-overlap.
 
+Qualification on 2026-11-05: 218 portable tests passed with 2 existing skips;
+independent runtime and integrated reviews passed. The isolated two-host native MCP
+run completed 24 + 8 views and a queued peer after coordinator loss, with queued
+cancellation, 45 orphan contention samples and no overlapping blocking tickets.
+All owned processes/lifetimes and test threads closed. Native ZIP SHA-256:
+30a71048e425361cdd39f92bbc2dc673e8ea7f607c88af1efa48525c98da888d.
+Final documentation-only packaging may reuse this evidence only by exact equality
+of all 83 runtime files. Synthetic fixtures and signed ledger observations do not
+prove exclusion of foreign applications or live-scene performance. Normal-profile
+activation remains an owner action.
+
 ## C. S3 live write leases and trusted principals
+
+Owner decision: live write leases are mandatory by default. Legacy clients without
+lease support receive LEASE_REQUIRED; do not silently preserve unguarded writes.
 
 - Separate cooperative S1 client labels from server-validated capabilities/roles.
   Owner grants credentials through trusted local control; readonly clients cannot

@@ -18,6 +18,12 @@ unreachable records are briefly cached. Explicitly selected instances are checke
 with the normal health timeout, and authentication or instance-identity failures
 are never treated as cached success.
 
+## Shared GPU coordination (0.4.86)
+
+Shared GPU admission is opt-in. The common root defaults empty; set the same persistent shared_gpu_root in Bridge Preferences or BLENDER_AI_BRIDGE_SHARED_GPU_ROOT for each participating runtime. Configured invalid, empty explicit override, changed, overlapping or unreachable roots fail closed; they never fall back to uncoordinated GPU execution. This coordination covers participating Bridge workers only, not manual Blender UI or foreign applications.
+
+An offer is not permission. The actual worker must first activate the durable ticket under its process-lifetime owner before calling the synchronous GPU function. It finishes directly after the function returns and restoration completes. Running/unknown work has no TTL release; do not infer completion from PID state, delete/adopt foreign process records, or retry an ambiguous activation. Existing known blockers remain until the original retained process or a verified terminal receipt/history proves completion. An incomplete prior-work inventory fails that runtime's join locally; it does not create a synthetic family-wide blocker. Raw/unintegrated async/Comfy/CV submissions are refused when shared mode is configured. See [Shared GPU admission](../../docs/SHARED_GPU.md) for exact limits and failure codes.
+
 ## Start every session
 
 1. Call `get_capabilities` with a stable `session_id` (for example `qoder-face-1`).

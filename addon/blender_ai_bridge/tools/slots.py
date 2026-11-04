@@ -12,7 +12,7 @@ import time
 import uuid
 import bpy
 from .. import client_context
-from . import heavy_admission, slot_config, slot_policy, slot_snapshot
+from . import heavy_admission, slot_config, slot_policy, slot_snapshot, gpu_config
 from .slot_store import Store
 from .slot_lock import CoordinatorLock
 from .candidate_store import atomic, sha, encoded
@@ -117,6 +117,9 @@ class Manager:
         self.authority = heavy_admission.Authority(self.control)
         self.lock = self.authority.lock
         self.authority.guard = self.assert_gpu_known
+        shared=gpu_config.require() if gpu_config._STATE is not None else None
+        if shared:
+            self.authority.configure_shared(shared["scheduler"],shared["owner"].identity)
         self.thread = threading.Thread(
             target=self.service, name="bridge-slot-lifecycle", daemon=True
         )
@@ -316,6 +319,8 @@ class Manager:
         comfy_jobs.assert_slot_entry()
 
     def open(self, source, label, ttl, operation_key):
+        from .. import server
+        shared=gpu_config.require() if gpu_config._STATE is not None else None
         actor = client_context.identity()["client_key"]
         if not actor:
             raise ValueError("CLIENT_KEY_REQUIRED")
@@ -458,8 +463,10 @@ class Manager:
                     "bundle_manifest": lineage.get("dependencies"),
                     "source_origin": lineage.get("source", {}).get("filepath", ""),
                 }
+                if shared:
+                    config["shared_gpu"]={"root":str(shared["scheduler"].root),"family_epoch":shared["owner"].identity["family_epoch"],"worker_epoch":uuid.uuid4().hex}
                 atomic(directory / "config.json", config)
-                for name in ("config", "scripts", "datafiles", "tmp"):
+                for name in ("config", "scripts", "datafiles", "extensions", "appdata", "localappdata", "userprofile", "tmp"):
                     (directory / name).mkdir(exist_ok=True)
                 env = dict(
                     os.environ,
@@ -469,11 +476,18 @@ class Manager:
                     BLENDER_USER_CONFIG=str(directory / "config"),
                     BLENDER_USER_SCRIPTS=str(directory / "scripts"),
                     BLENDER_USER_DATAFILES=str(directory / "datafiles"),
+                    BLENDER_USER_EXTENSIONS=str(directory / "extensions"),
+                    APPDATA=str(directory / "appdata"),
+                    LOCALAPPDATA=str(directory / "localappdata"),
+                    USERPROFILE=str(directory / "userprofile"),
+                    BLENDER_AI_BRIDGE_DISCOVERY_DIR=str(server.DISCOVERY_DIR),
+                    BLENDER_AI_BRIDGE_OPERATIONS_LOG=str(directory / "operations.jsonl"),
                     BLENDER_AI_BRIDGE_CANDIDATE_ROOT=str(
                         directory / "candidate-journal"
                     ),
                 )
                 env.pop(slot_config.ENV, None)
+                if shared: env[gpu_config.ENV]=config["shared_gpu"]["root"]
                 command = [
                     self.binary,
                     "--background",
@@ -505,6 +519,7 @@ class Manager:
                 self.active[identifier] = {
                     "process": process,
                     "reader": reader,
+                    "gpu_identity": ({key:config["shared_gpu"][key] for key in ("family_epoch","worker_epoch")} if shared else None),
                     "deadline": record["expires_at"],
                     "phase": "running",
                     "stop_at": None,
@@ -604,6 +619,10 @@ class Manager:
                     or payload.get("pid") != owned["process"].pid
                 ):
                     raise ValueError("SLOT_IDENTITY_MISMATCH")
+                if self.authority.shared is not None:
+                    if payload.get("gpu_identity") != owned.get("gpu_identity"):
+                        raise ValueError("GPU_OWNER_IDENTITY_MISMATCH")
+                    self.authority.register_shared_owner(identifier,owned["gpu_identity"])
                 record.update(
                     state="ready",
                     instance_id=payload["instance_id"],
@@ -925,7 +944,78 @@ class Manager:
             )
         }
 
+    def shared_job_control(self, identifier, action, payload):
+        from . import slot_jobs
+        with self.lock:
+            record=self.read_job(payload["job_id"])
+            owner=record["slot_id"]
+            if identifier is not None and identifier!=owner: raise ValueError("JOB_SLOT_MISMATCH")
+            if action=="job_cancel":
+                if payload.get("client_key")!=record["client_key"]: raise ValueError("JOB_OWNER_MISMATCH")
+                if record["state"] in slot_jobs.TERMINAL: return {"job":self.public_job(record)}
+                if owner not in self.active: raise ValueError("OWNERSHIP_UNKNOWN")
+                record.update(cancel_requested=True,state="cancelling")
+            else:
+                if payload.get("nonce")!=record["nonce"]: raise ValueError("JOB_NONCE_MISMATCH")
+                if record["state"] in slot_jobs.TERMINAL: return {"job":self.public_job(record),"granted":False}
+                if record["state"] not in {"queued","running","cancelling"} or owner not in self.active: raise ValueError("OWNERSHIP_UNKNOWN")
+                if record.get("gpu_phase")=="publishing": return {"job":self.public_job(record),"granted":False,"pending":True}
+                record["gpu_phase"]="publishing"
+            record["gpu_generation"]=record.get("gpu_generation",0)+1
+            self.write_job(record)
+            nonce=record["nonce"];generation=record["gpu_generation"]
+            expected_owned=self.active.get(owner)
+            expected_epoch=self.authority.epoch
+            expected_registered=self.authority.shared_owners.get(owner)
+        # Global IO must never occupy the family mutex: ping/TTL/status remain local.
+        try:
+            decision=(self.authority.withdraw(owner,nonce) if action=="job_cancel" else self.authority.grant(owner,nonce,record["job_id"]))
+        except Exception:
+            with self.lock:
+                current=self.read_job(record["job_id"])
+                if current.get("gpu_generation",0)==generation and current["state"] not in slot_jobs.TERMINAL:
+                    current["gpu_phase"]="unknown";self.write_job(current)
+            raise
+        stale=False
+        with self.lock:
+            current=self.read_job(record["job_id"])
+            valid=(current.get("gpu_generation")==generation and current["nonce"]==nonce and current["slot_id"]==owner
+                   and current["state"] in {"queued","running","cancelling"}
+                   and self.active.get(owner) is expected_owned and expected_owned is not None
+                   and self.authority.epoch==expected_epoch and self.authority.shared_owners.get(owner)==expected_registered
+                   and owner not in self.authority.retired and owner in self.authority.capabilities)
+            if not valid or (action=="job_grant" and decision.get("granted") and current.get("cancel_requested")):
+                stale=True
+                response={"job":self.public_job(current),"granted":False,"pending":False}
+            else:
+                terminal=decision.get("terminal")
+                if action=="job_cancel" and decision["cancelled"]:
+                    current.update(state="cancelled",finished_at=time.time(),gpu_phase="terminal")
+                elif action=="job_grant":
+                    if terminal:
+                        current.update(state={"cancelled":"cancelled","exit_proven":"crashed","finished":"failed"}[terminal],
+                                       finished_at=time.time(),gpu_phase="terminal",error="GPU reservation terminal: "+terminal)
+                    else:
+                        current["gpu_phase"]="offered" if decision.get("granted") else "queued"
+                        if decision.get("granted"):current.update(state="running",started_at=time.time())
+                self.write_job(current)
+                response={"job":self.public_job(current),**decision}
+        if stale and decision.get("execution"):
+            # Reconcile stale delivery without reviving a terminal family record.
+            # An activated ticket is only marked cancel_requested, never released.
+            cancelled=self.authority.shared.cancel(decision["execution"])
+            if cancelled["state"] in {"cancelled","finished","exit_proven"}:
+                with self.lock:
+                    current=self.read_job(record["job_id"])
+                    if current.get("cancel_requested") and current["state"] in {"queued","running","cancelling"}:
+                        current.update(state="cancelled",finished_at=time.time(),gpu_phase="terminal")
+                        self.write_job(current)
+                        response["job"]=self.public_job(current)
+        return response
+
     def job_control(self, identifier, action, payload):
+        if self.authority.shared is not None and action in {"job_grant","job_cancel"}:
+            return self.shared_job_control(identifier,action,payload)
         from . import slot_jobs
 
         if action == "job_cleanup":
@@ -1105,6 +1195,7 @@ class Manager:
 
     def service(self):
         while not self.stop_event.wait(0.05):
+            retiring=[]
             with self.lock:
                 for identifier, owned in list(self.active.items()):
                     try:
@@ -1159,13 +1250,20 @@ class Manager:
                                         error="Owned slot process exited; render/restoration outcome unknown",
                                     )
                                     self.write_job(job)
-                            self.authority.exited(identifier)
-                            self.active.pop(identifier)
-                            if record.get("cleanup_requested"):
-                                self.enqueue_workspace_cleanup(record)
+                            owned["phase"]="retiring"
+                            retiring.append((identifier,owned,record))
                     except Exception as exc:
                         # Retain owned handles/admission on uncertain stop, drainer or durable write.
                         owned["service_error"] = str(exc)
+            for identifier,owned,record in retiring:
+                try:
+                    self.authority.exited(identifier)
+                    with self.lock:
+                        if self.active.get(identifier) is owned:
+                            self.active.pop(identifier)
+                            if record.get("cleanup_requested"): self.enqueue_workspace_cleanup(record)
+                except Exception as exc:
+                    owned["service_error"]="GPU_RETIRING: "+str(exc)
 
     def shutdown(self):
         with self.lock:
@@ -1222,6 +1320,8 @@ def validate_storage_change():
 def initialize():
     """Recover ownership before effects; corrupt state never creates an idle authority."""
     global INITIALIZATION_ERROR
+    if not CHILD and gpu_config._STATE is None:
+        gpu_config.initialize()
     if CHILD or MANAGER:
         return
     if INITIALIZATION_ERROR:
@@ -1254,7 +1354,8 @@ def admission(name):
         raise ValueError(
             "OWNERSHIP_UNKNOWN: slot initialization failed; no tool effects are admitted"
         )
-    if not managed():
+    shared=gpu_config.require() if gpu_config._STATE is not None else None
+    if not managed() and shared is None:
         yield
         return
     classification = slot_policy.classify(name)
@@ -1280,7 +1381,7 @@ def admission(name):
                     "SLOT_JOB_BUSY: direct GPU calls cannot overtake this slot's queued task"
                 )
         with heavy_admission.claim(
-            authority=MANAGER.authority if MANAGER else None,
+            authority=MANAGER.authority if MANAGER else (gpu_config.local_authority() if shared else None),
             control=CHILD.get("control") if CHILD else None,
         ):
             yield

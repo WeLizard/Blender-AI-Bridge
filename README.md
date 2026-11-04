@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.85 | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | Legacy render cancellation and discovery regressions covered by focused fake tests; native Blender qualification remains separate |
+| Legacy Blender AI Bridge 0.4.86 | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | Legacy render cancellation and discovery regressions covered by focused fake tests; native Blender qualification remains separate |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -34,6 +34,7 @@ role to its canonical source:
 - [ARCHITECTURE](docs/ARCHITECTURE.md) — components, request/observation lifecycle and trust.
 - [DEVELOPMENT](docs/DEVELOPMENT.md) — build, tests, live reload and release.
 - [KNOWN_GAPS](docs/KNOWN_GAPS.md) — the truthful status board and roadmap.
+- [Shared GPU admission](docs/SHARED_GPU.md) — opt-in family coordination and its limits.
 - [Agent skill](skills/blender-ai-bridge/SKILL.md) — the client-side instructions an agent loads.
 - [Repo Wiki plan](.qoder/repowiki/wiki_plan.yaml) — page whitelist for Knowledge Center.
 
@@ -55,7 +56,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.85.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.86.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder

@@ -14,6 +14,7 @@ to them instead of duplicating every field.
 
 - A free GPL-3.0-or-later Blender add-on runs a **localhost HTTP bridge**.
 - A stdlib-only **stdio MCP proxy** exposes 134 add-on tools and 6 connection/status tools to the client.
+- Optional shared GPU coordination is available only to participating Bridge runtimes configured with the same explicit persistent root; it does not control manual or foreign GPU work. See [Shared GPU admission](SHARED_GPU.md).
 - The add-on executes tools on Blender's **main thread** and returns an Agent Eyes
   envelope with a canonical observation, registry and image content.
 - Neural analysis is optional and local: **ComfyUI** on loopback for MoGe depth /
@@ -28,7 +29,7 @@ The quick start is in the [README](../README.md). In short:
 
 ```bash
 python package_extension.py
-# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.85.zip
+# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.86.zip
 # or: python install.py --blender-version 5.2
 ```
 
