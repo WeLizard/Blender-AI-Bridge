@@ -13,7 +13,7 @@ to them instead of duplicating every field.
 ## 1. What the system is
 
 - A free GPL-3.0-or-later Blender add-on runs a **localhost HTTP bridge**.
-- A stdlib-only **stdio MCP proxy** exposes 110 bridge tools and 6 connection/status tools to the client.
+- A stdlib-only **stdio MCP proxy** exposes 115 bridge tools and 6 connection/status tools to the client.
 - The add-on executes tools on Blender's **main thread** and returns an Agent Eyes
   envelope with a canonical observation, registry and image content.
 - Neural analysis is optional and local: **ComfyUI** on loopback for MoGe depth /
@@ -28,7 +28,7 @@ The quick start is in the [README](../README.md). In short:
 
 ```bash
 python package_extension.py
-# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.80.zip
+# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.81.zip
 # or: python install.py --blender-version 5.2
 ```
 
@@ -603,3 +603,11 @@ over a large render; summarize counts and ids instead of pasting whole JSON.
 - [Development](DEVELOPMENT.md) — build, test, live reload and release.
 - [Known gaps](KNOWN_GAPS.md) — what is not implemented and what not to claim.
 - [Agent skill](../skills/blender-ai-bridge/SKILL.md) — the instructions an agent loads.
+
+## Translate a verified candidate in a copy
+
+Use `candidate_inspect` -> `candidate_translate` -> `candidate_status` ->
+`candidate_accept` for an eligible plain native mesh. Configure persistent storage
+first. Acceptance publishes only a NEW `.blend`; it never merges into the live
+scene. Read [the supported domain and exact workflow](CANDIDATE_TRANSLATION.md).
+Stale source, unknown ownership and output collisions are refusals, not retry hints.

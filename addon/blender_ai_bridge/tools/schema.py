@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import math
 
 
 def _is_type(value, expected):
@@ -16,7 +17,8 @@ def _is_type(value, expected):
     if expected == "integer":
         return isinstance(value, int) and not isinstance(value, bool)
     if expected == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
+        return (isinstance(value, (int, float)) and not isinstance(value, bool)
+                and (not isinstance(value, float) or math.isfinite(value)))
     if expected == "boolean":
         return isinstance(value, bool)
     if expected == "null":

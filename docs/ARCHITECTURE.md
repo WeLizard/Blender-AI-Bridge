@@ -287,3 +287,14 @@ docs in the same change.
 
 Related: [GUIDE](GUIDE.md), [DEVELOPMENT](DEVELOPMENT.md), [KNOWN_GAPS](KNOWN_GAPS.md),
 [observation contract](../skills/blender-ai-bridge/references/observation-contract.md).
+
+## Candidate translation extension
+
+`candidate_state.py` measures an explicit bounded domain and independently derives
+expected float32 translation. `candidate_store.py` authenticates durable operation
+reservations and records. `candidate_tasks.py` owns child processes and exclusive
+publication; `candidate_worker.py` is a fixed entrypoint which saves/reopens before
+measurement. Shared `worker_admission.py` guards candidate and legacy render/export
+launches in both directions. No sampled scene revision, metadata lease or proxy
+call cache is treated as an exact source gate or durable operation authority.
+[State, lifecycle, integrity and crash boundaries](CANDIDATE_TRANSLATION.md).

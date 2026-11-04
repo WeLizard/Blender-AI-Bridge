@@ -4,7 +4,7 @@ This is the entry point for the documentation system. It connects the quick star
 the full user/agent guide, the canonical agent skill, the architecture, development
 and release rules, and the known gaps.
 
-**Current release:** 0.4.80 · 116 MCP tools (110 bridge + 6 proxy) · Blender 5.2.x LTS.
+**Current release:** 0.4.81 · 121 MCP tools (115 bridge + 6 proxy) · Blender 5.2.x LTS.
 
 ## Start here by role
 
@@ -39,7 +39,7 @@ flowchart LR
     C --> P[stdio proxy]
     P -->|localhost HTTP + bearer token| B[Blender AI Bridge add-on]
     B --> E[Main-thread execution queue]
-    E --> T[116 tools]
+    E --> T[121 tools]
     T --> O[Observation contract + registry]
     T --> S[Blender scene]
     T --> F[Local ComfyUI]
@@ -95,3 +95,9 @@ behavior or status changes. Bump the version and release with
 
 [Migration and provenance](MIGRATION_2026-11-04.md) maps the independent legacy addon,
 Observer, inactive historical snapshots, test commands and qualification limits.
+
+## Typed candidate tasks
+
+[Candidate translation](CANDIDATE_TRANSLATION.md) documents the four legacy extension
+tools, exact supported state, persistent storage, result verification and exclusive
+publication. It is independent of the twelve Agent Eyes contract schemas.

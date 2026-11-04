@@ -14,9 +14,9 @@ This is the detailed developer guide. The short rules for coding agents are in
 The add-on itself uses only Blender's Python and the standard library. Do not add
 runtime Python packages to the add-on.
 
-On this project's Windows host, set `TEMP`, `TMP`, `TMPDIR`,
-`BLENDER_AI_BRIDGE_DISCOVERY_DIR` and `BLENDER_AI_BRIDGE_OPERATIONS_LOG` to paths
-under `F:\Projects\BlenderWork` before headless or proxy tests. The contract
+On this project's Windows host, set `TEMP`, `TMP`, `TMPDIR` to `F:\Temp`;
+set `BLENDER_AI_BRIDGE_DISCOVERY_DIR` and `BLENDER_AI_BRIDGE_OPERATIONS_LOG` to
+explicit ignored F: test paths before headless or proxy tests. The contract
 conformance harness respects the discovery override for its child process.
 
 ## Repository layout
@@ -309,3 +309,15 @@ Update together:
 | Skill appears twice | old `.bak-*` folder inside the skills directory; move it to `skill-backups/` |
 
 See [KNOWN_GAPS](KNOWN_GAPS.md) before promising a feature that is not implemented.
+
+## Candidate first-slice checks
+
+Use TEMP/TMP/TMPDIR on `F:\Temp`; candidate storage, discovery and operation logs
+are separate explicit ignored F: test paths. Run
+`python -m unittest discover -s tests -p test_candidate_tasks.py -v`, then the
+factory-only `tests/candidate_blender.py` with `--disable-autoexec` and
+`--python-exit-code 1`. Its child worker uses the same flags and is stopped/reaped
+on cleanup. Never use a live authoring scene. Final checks also cover related
+execution/adapter regressions, legacy render jobs, contract conformance, docs/skill
+and package validation. Do not install into the owner's live addon for these tests.
+[Exact storage and workflow contract](CANDIDATE_TRANSLATION.md).

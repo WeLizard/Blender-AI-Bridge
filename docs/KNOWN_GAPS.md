@@ -3,14 +3,14 @@
 This file is the truthful status board. If a feature is not listed as implemented,
 do not describe it as working in the guide, skill or chat.
 
-**Current release:** 0.4.80. **Status:** R0 complete; R1 partially complete;
+**Current release:** 0.4.81. **Status:** R0 complete; R1 partially complete;
 R2 partially complete; R3 partially complete; R4–R7 pending. Upstream parity audit: [PARITY](PARITY.md).
 
 ## Implemented and verified
 
 - Localhost MCP bridge with bearer auth, discovery, stdio proxy, legacy and
   MCP 2026-07-28 discovery, stale-port recovery.
-- 116 visible tools: 110 bridge tools (including source and GLB character evidence) plus six proxy tools (three instance-selection, two scene-pin and one call-status tool).
+- 121 visible tools: 115 bridge tools (including source and GLB character evidence) plus six proxy tools (three instance-selection, two scene-pin and one call-status tool).
 - Strict input schemas, nested validation, `INVALID_INPUT` envelopes.
 - Sessions and `SESSION_NOT_FOUND`; `get_capabilities` with channels/modes/
   delivery/coordinates/limits/session.
@@ -297,3 +297,19 @@ python tests/skill_check.py
 python tests/docs_check.py
 ```
 
+
+## Candidate translation first slice (0.4.81)
+
+The four typed candidate extensions are implemented for bounded plain native meshes.
+Factory Blender 5.2.3 integration verifies an unsaved source, fractional translation,
+worker save/reopen, independent numeric/protected-state checks, NEW exclusive output
+and stale-source refusal. Unit regressions cover durable keys, authenticated record/
+report/artifact tampering, lost ownership, timeout reaping and publication intent
+reconciliation. Native fixtures also check save cancellation/changes and mutual
+legacy render/export admission. [Full domain and limits](CANDIDATE_TRANSLATION.md).
+
+Complex rigs, materials, UV maps, modifiers, external assets, write adapters, live
+merge, visual/artistic acceptance and an OS sandbox are not part of this slice.
+The owner's installed addon is not updated automatically. Restarted jobs are readable
+but cannot be silently rebound/accepted. Publication has no overwrite fallback and
+does not claim a universal exactly-once filesystem transaction.

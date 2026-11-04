@@ -23,6 +23,7 @@ import bpy
 from .contract import _error, _request, _result
 from .render import _scene_revision
 from .vision_contract import envelope
+from . import worker_admission
 
 JOB_ROOT = Path(tempfile.gettempdir()) / "blender_ai_bridge" / "jobs"
 ACTIVE = {}
@@ -314,6 +315,16 @@ def _write_record(record):
     temp.replace(path)
 
 
+def _stop_owned(process):
+    """Stop only our Popen, confirming exit before releasing heavy admission."""
+    process.terminate()
+    try:
+        return process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        return process.wait(timeout=5)
+
+
 def _refresh(record):
     if record is None or record.get("status") in TERMINAL:
         return record
@@ -336,7 +347,8 @@ def _refresh(record):
             result = json.loads(result_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             result = {}
-        if process is None or process.poll() is not None:
+        if ((process is not None and process.poll() is not None)
+                or (process is None and record.get("exit_code") is not None)):
             record["finished_at"] = record.get("finished_at") or _now()
             record["exit_code"] = process.poll() if process is not None else record.get("exit_code")
             record["result"] = result
@@ -355,12 +367,14 @@ def _refresh(record):
     deadline = record.get("deadline")
     if process is not None and deadline and time.time() > deadline and process.poll() is None:
         try:
-            process.terminate()
-        except Exception:
-            pass
-        record["status"] = "timeout"
-        record["finished_at"] = _now()
-        record["error"] = f"Job exceeded {record.get('timeout_seconds')} seconds"
+            record["exit_code"] = _stop_owned(process)
+        except Exception as exc:
+            # The handle remains owned and admission remains blocked.
+            record["error"] = f"Could not confirm child exit: {type(exc).__name__}: {exc}"
+        else:
+            record["status"] = "timeout"
+            record["finished_at"] = _now()
+            record["error"] = f"Job exceeded {record.get('timeout_seconds')} seconds"
         changed = True
     if changed:
         _write_record(record)
@@ -389,13 +403,45 @@ def _queued_records():
 
 
 def _running_job():
+    # A durable status label never proves a still-owned process has exited.
+    for job_id, process in list(ACTIVE.items()):
+        if process.poll() is None:
+            record = _read_record(job_id)
+            return _refresh(record) if record else {"job_id": job_id, "status": "running"}
     for record in _active_jobs():
-        if record.get("status") == "running":
+        if record.get("status") in {"running", "running_unattached"}:
             return record
+    # A reload loses Popen ownership, not ownership of the heavy child slot.
+    if JOB_ROOT.is_dir():
+        for path in JOB_ROOT.iterdir():
+            if path.is_dir():
+                record = _read_record(path.name)
+                if record and record.get("status") in {"running", "running_unattached"}:
+                    return _refresh(record)
     return None
 
 
+def _admission_blocker():
+    if JOB_ROOT.is_dir():
+        for path in JOB_ROOT.iterdir():
+            if path.is_dir() and (path / "job.json").exists() and _read_record(path.name) is None:
+                return "Unresolved corrupt legacy render/export record: " + path.name
+    running = _running_job()
+    queued = _queued_records()
+    if running or queued:
+        record = running or queued[0]
+        return "Legacy render/export job " + record["job_id"] + " is " + record["status"]
+    return None
+
+
+worker_admission.register("legacy_render", _admission_blocker)
+
+
 def _launch(record):
+    blocked = worker_admission.blocker("legacy_render")
+    if blocked:
+        # Keep queued work queued; a candidate or unresolved owner retains the slot.
+        return record
     job_id = record["job_id"]
     job_dir = _job_path(job_id)
     log_path = Path(record["log_path"])
@@ -456,6 +502,9 @@ def _schedule_queue_timer():
 
 def submit_render_job(frame=0, frame_end=0, step=1, width=0, height=0, samples=0, engine="", transparent=False, format="PNG", timeout_seconds=DEFAULT_TIMEOUT, queue=False):
     request_id = _request()
+    blocked = worker_admission.blocker("legacy_render")
+    if blocked:
+        return _error("BUSY", blocked, {}, request_id)
     frame_start = int(frame or bpy.context.scene.frame_current)
     frame_end = int(frame_end or frame_start)
     step = max(1, min(int(step or 1), 1000))
@@ -581,6 +630,9 @@ EXPORT_FORMATS = ("glb", "gltf", "fbx", "usd", "usdc", "usdz", "stl", "obj")
 
 def submit_export_job(format="glb", target_scope="scene", object_names=None, apply_modifiers=True, export_animations=True, timeout_seconds=DEFAULT_TIMEOUT, queue=False):
     request_id = _request()
+    blocked = worker_admission.blocker("legacy_render")
+    if blocked:
+        return _error("BUSY", blocked, {}, request_id)
     fmt = str(format or "glb").lower().strip(".")
     target_scope = str(target_scope or "scene")
     if fmt not in EXPORT_FORMATS:
@@ -769,12 +821,7 @@ def cancel_render_job(job_id):
         record = _refresh(record)
         return _result(envelope(request_id, "complete", {"job": _public_record(record), "cancelled": False, "note": "Job is no longer running."}, []))
     try:
-        process.terminate()
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=5)
+        _stop_owned(process)
     except Exception as exc:
         return _error("CAPABILITY_UNAVAILABLE", f"{type(exc).__name__}: {exc}", {"job": _public_record(record)}, request_id)
     record["status"] = "cancelled"

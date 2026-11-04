@@ -254,7 +254,10 @@ frame, a PNG sequence (`frame_end`/`step`, `format: "PNG"`) or MP4 (`format:
 `cancel_render_job` terminates a running child or removes a queued job. A second
 submit while one is active returns `BUSY` unless `queue=true`, which appends it;
 queued jobs start FIFO when the child is free. A child that outlives a bridge reload
-is `running_unattached`; do not claim it was cancelled. `submit_export_job` adds
+is `running_unattached`; do not claim it was cancelled.
+An existing result receipt does not resolve a lost process handle. Unattached work
+keeps heavy admission blocked; only confirmed owned-child exit releases the slot.
+`submit_export_job` adds
 GLB/GLTF/FBX/USD/STL/OBJ child exports with the same records, FIFO queue and cancel
 controls. This is a local render/export job, not the Mixar cloud generation queue.
 Progress and PNG/MP4 animation exist; generic Comfy workflow jobs, checkpoint templates and MCP task handles/status notifications are implemented, while other model families and per-percent progress notifications are not.
@@ -417,3 +420,12 @@ check local ComfyUI and model ids.
 - Do not use `immutable_snapshot` as a synonym for "saved"; it freezes geometry
   for picks, not the `.blend` document.
 - Do not trust model-estimated depth/normals/masks as native measurements.
+
+## Typed candidate copies
+
+For eligible plain-mesh translation use `candidate_inspect`, `candidate_translate`,
+`candidate_status`, `candidate_accept` as described in
+[candidate translation](references/candidate-translation.md). Use stable durable
+operation keys and the exact result hash. Acceptance creates only a NEW `.blend`;
+never silently rebind stale/restarted tasks, bypass unsupported-state checks with
+raw execution, or treat numeric evidence as artistic acceptance.

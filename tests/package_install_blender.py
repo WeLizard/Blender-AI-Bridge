@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 import bpy
+import addon_utils
 
 
 def main():
@@ -35,12 +36,30 @@ def main():
     assert Path(module.__file__).resolve().is_relative_to(repository)
     tools = importlib.import_module(module.__name__ + ".tools")
     count = len(tools.list_tools())
-    assert count == 110, count
+    assert count == 115, count
+    names = {tool["name"] for tool in tools.list_tools()}
+    assert {"candidate_inspect", "candidate_translate", "candidate_status", "candidate_accept"} <= names
+    package_root = Path(module.__file__).resolve().parent
+    for name in ("candidate_state.py", "candidate_store.py", "candidate_tasks.py",
+                 "candidate_worker.py", "worker_admission.py"):
+        assert (package_root / "tools" / name).is_file(), name
+    candidate = importlib.import_module(module.__name__ + ".tools.candidate_tasks")
+    assert bpy.app.timers.is_registered(candidate.tick)
+    assert module._candidate_load_pre in bpy.app.handlers.load_pre
+    addon_utils.disable(module.__name__, default_set=True)
+    assert not addon_utils.check(module.__name__)[1], "Addon bookkeeping still enabled after cleanup"
+    assert not bpy.app.timers.is_registered(candidate.tick)
+    assert not bpy.app.timers.is_registered(module.server._timer)
+    assert module._candidate_load_pre not in bpy.app.handlers.load_pre
+    assert module.server.on_load_post not in bpy.app.handlers.load_post
+    assert all("bl_rna" not in cls.__dict__ for cls in module.CLASSES)
     print("BRIDGE_PACKAGE_INSTALL_OK", json.dumps({
         "blender": bpy.app.version_string,
         "module": module.__name__,
         "tool_count": count,
         "source": module.__file__,
+        "candidate_worker_packaged": True,
+        "candidate_lifecycle_registered": True,
     }))
 
 

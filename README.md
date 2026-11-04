@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.80 | `addon/blender_ai_bridge/`; existing HTTP server and stdio proxy described below | `python package_extension.py` from this root | Existing legacy source, separately tested; no new Blender runtime acceptance from this consolidation |
+| Legacy Blender AI Bridge 0.4.81 | `addon/blender_ai_bridge/`; existing HTTP server and stdio proxy described below | `python package_extension.py` from this root | Existing legacy source, separately tested; no new Blender runtime acceptance from this consolidation |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -55,7 +55,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.80.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.81.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -354,7 +354,7 @@ R2 surface mapping (0.4.11): `pick_surface` now returns a depsgraph `instance_id
 
 ## Current limits
 
-The authoritative status board is [docs/KNOWN_GAPS.md](docs/KNOWN_GAPS.md). At 0.4.80:
+The authoritative status board is [docs/KNOWN_GAPS.md](docs/KNOWN_GAPS.md). At 0.4.81:
 translation-only display crop/pick, R2 instance/triangle/barycentric/UV pick, mesh-seam/UV-map/UV-overlap
 inspection, material/paint-channel inspection, local scene tabs, local asset-library search/append,
 recovery checkpoint copies, durable child-process render/export jobs with a FIFO queue, local operation
@@ -463,3 +463,11 @@ built-in chat panel is not part of the current bridge.
 
 GPL-3.0-or-later. The implementation is original; it borrows architectural ideas
 from Mixar's published MCP bridge (also GPL) but no Mixar code is copied.
+
+## Typed candidate translation (0.4.81)
+
+`candidate_inspect`, `candidate_translate`, `candidate_status` and `candidate_accept`
+translate one eligible native mesh in a child copy, independently verify its saved
+state, and publish a NEW `.blend` exclusively. Source/stale/unsupported checks are
+explicit; this does not merge into the live scene or expand Observer authority.
+[Domain, storage configuration, numeric evidence and limits](docs/CANDIDATE_TRANSLATION.md).
