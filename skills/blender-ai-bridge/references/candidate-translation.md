@@ -1,6 +1,6 @@
 # Typed candidate translation
 
-Use the four legacy extension tools, discovered through tools/list. This workflow
+Use the four legacy translation tools, discovered through tools/list. This workflow
 does not grant new execution authority to Observer or require a new MCP server.
 
 1. `candidate_inspect` returns eligibility, exact supported-state hash and an opaque
@@ -37,3 +37,29 @@ differ slightly. Numeric proof does not certify visual quality or complex assets
 The worker is a separate process with autoexec disabled, not an OS sandbox against
 trusted local Python. Full measured-domain and publication boundaries are in the
 bundled `docs/CANDIDATE_TRANSLATION.md`.
+
+## Discovering and cancelling jobs (when listed by tools/list)
+
+`candidate_list` accepts optional `limit` (1–50, default 20) and `after_job_id`
+(default empty). Continue with `next_after_job_id`; results are ordered by ID,
+not creation time. They are authenticated historical receipts, not reverified
+results or a consistent snapshot. Use `candidate_status` before making a claim
+about completion. Listing does not recover, stop or restart work.
+
+`candidate_cancel(job_id)` requests stop of this Host's owned running child.
+Poll `candidate_status` until settled. `cancelling` is not `cancelled`; a timeout
+or sent signal is not proof of exit. Never issue OS kill commands against the
+stored PID or switch storage to hide an unresolved job. No path/script/PID
+arguments and no new operation key are needed for cancellation.
+
+Cancellation is idempotent by job ID. If work already completed, the result is
+`already_finished`, not a rollback. If cancel wins, the final state is `cancelled`
+and verdict `not_verified`; retained files are diagnostic artifacts, not approved
+assets. Do not try `candidate_accept` or a new translation key to bypass it.
+An old `cancelling` receipt without process ownership becomes `interrupted` and
+blocks heavy work. This is unresolved, not successful cancellation. Publication
+cannot be cancelled and existing outputs are never removed.
+
+These controls are extension capabilities: do not assume an older 0.4.82 server
+has them without discovery. Detailed state/limit/native qualification rules are
+in the bundled `docs/CANDIDATE_JOB_CONTROL.md`.

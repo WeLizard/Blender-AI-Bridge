@@ -16,7 +16,7 @@ import uuid
 
 import bpy
 
-from . import candidate_state as state, candidate_store as journal, worker_admission, candidate_config
+from . import candidate_state as state, candidate_store as journal, worker_admission, candidate_config, candidate_control
 from .contract import _error, _request, _result
 from .vision_contract import envelope
 
@@ -29,7 +29,7 @@ TIMEOUT = 120
 LOG_LIMIT = 1024 * 1024
 MAX_TOKENS = 32
 MAX_JOB_BYTES = 512 * 1024 * 1024
-TERMINAL = {"verified", "rejected", "failed", "accepted"}
+TERMINAL = {"verified", "rejected", "failed", "accepted", "cancelled"}
 
 
 class Refusal(ValueError):
@@ -61,7 +61,7 @@ def store():
 
 def _unresolved(db):
     for record in db.records():
-        if record["kind"] == "translate" and record["state"] in {"preparing", "running", "publishing", "interrupted"}:
+        if record["kind"] == "translate" and record["state"] in {"preparing", "running", "cancelling", "publishing", "interrupted"}:
             return "Candidate task " + record["job_id"] + " is " + record["state"]
     return None
 
@@ -136,6 +136,8 @@ def candidate_inspect():
 
 
 def _blocker():
+    if ACTIVE:
+        return "Candidate worker ownership has not been released"
     try:
         # Admission and lifecycle service always retain the pinned old journal,
         # even when a preference/environment edit makes new calls refuse.
@@ -296,6 +298,8 @@ def _validate_result(db, record):
 
 
 def _refresh(db, record):
+    if record["state"] in {"cancelling", "cancelled"}:
+        return candidate_control.refresh_cancel(db, record, ACTIVE, Refusal)
     if record["state"] != "running":
         return record
     owned = ACTIVE.get(record["job_id"])
@@ -324,7 +328,8 @@ def _refresh(db, record):
 
 def _public(record):
     return {k: record[k] for k in ("job_id", "state", "verdict", "target", "delta_xyz", "error", "exit_code",
-        "result_sha256", "candidate_sha256", "measurement", "output_path", "publication_reconciled") if k in record}
+        "result_sha256", "candidate_sha256", "measurement", "output_path", "publication_reconciled",
+        "cancel_requested", "cancel_phase", "cancel_error") if k in record}
 
 
 def _reconcile(db, record):
@@ -354,6 +359,26 @@ def candidate_status(job_id):
     return result
 
 
+@_tool
+def candidate_list(limit=20, after_job_id=""):
+    return candidate_control.list_jobs(store(), ACTIVE, EPOCH, Refusal, limit, after_job_id)
+
+
+@_tool
+def candidate_cancel(job_id):
+    db = store()
+    try:
+        db.directory(job_id)
+    except ValueError as exc:
+        raise Refusal("INVALID_INPUT", str(exc)) from exc
+    record = candidate_control.cancel_job(db, db.read(job_id), ACTIVE, _refresh, Refusal)
+    result = _public(record)
+    result["cancellation_outcome"] = ("cancelled" if record["state"] == "cancelled" else
+        "pending" if record["state"] == "cancelling" else
+        "unconfirmed" if record["state"] == "interrupted" else "already_finished")
+    return result
+
+
 def _output(db, record, raw):
     path = Path(raw)
     if not path.is_absolute() or path.suffix.lower() != ".blend":
@@ -372,6 +397,8 @@ def _output(db, record, raw):
 def candidate_accept(job_id, expected_result_sha256, output_path, operation_key):
     db = store()
     record = _refresh(db, db.read(job_id))
+    if record.get("cancel_requested") or record["state"] in {"cancelling", "cancelled", "interrupted"}:
+        raise Refusal("NOT_VERIFIED", "Cancelled or interrupted work cannot be published")
     path = _output(db, record, output_path)
     payload = {"job_id": job_id, "expected_result_sha256": expected_result_sha256, "output_path": str(path)}
     result, report_sha = _validate_result(db, record)
@@ -429,12 +456,15 @@ def tick():
         for job_id in list(ACTIVE):
             try:
                 _refresh(db, db.read(job_id))
-            except (ValueError, OSError):
-                # A corrupt record must not leave an untracked live child or
-                # silently free a durable unresolved slot.
-                owned = ACTIVE.pop(job_id, None)
+            except (ValueError, OSError, subprocess.TimeoutExpired):
+                # Never lose the only process handle on a journal/stop failure.
+                # Admission stays blocked; after repair a later tick can settle it.
+                owned = ACTIVE.get(job_id)
                 if owned:
-                    _reap(owned, stop=True)
+                    try:
+                        _reap(owned, stop=True)
+                    except (ValueError, OSError, subprocess.TimeoutExpired):
+                        pass
     return .25
 
 
@@ -443,13 +473,16 @@ def shutdown():
     if ACTIVE:
         db = _STORE if _STORE is not None else store()
         for job_id, owned in list(ACTIVE.items()):
-            try:
-                _reap(owned, stop=True)
-                record = db.read(job_id)
+            _reap(owned, stop=True)
+            record = db.read(job_id)
+            if record.get("cancel_requested"):
+                record.update(state="cancelled", verdict="not_verified", cancel_phase="stopped",
+                              exit_code=owned["process"].returncode)
+                record.pop("cancel_error", None)
+            else:
                 record.update(state="failed", verdict="not_verified", error="Addon unregistered; owned child stopped")
-                db.write(record)
-            finally:
-                ACTIVE.pop(job_id, None)
+            db.write(record)
+            ACTIVE.pop(job_id, None)
 
 
 READ = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
@@ -457,13 +490,18 @@ WRITE = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True
 STRING = {"type": "string", "minLength": 1, "maxLength": 128}
 
 
-def _spec(fn, description, properties, annotations):
+def _spec(fn, description, properties, annotations, required=None):
     return {"fn": fn, "description": description,
         "inputSchema": {"type": "object", "properties": properties,
-                        "required": list(properties), "additionalProperties": False}, "annotations": annotations}
+                        "required": list(properties) if required is None else list(required), "additionalProperties": False}, "annotations": annotations}
 
 
 TOOLS = {
+    "candidate_list": _spec(candidate_list, "Page authenticated candidate receipts; historical journal states, not reverified results. No paths, keys, process adoption or automatic recovery.",
+        {"limit": {"type": "integer", "minimum": 1, "maximum": 50},
+         "after_job_id": {"type": "string", "maxLength": 32}}, READ, required=()),
+    "candidate_cancel": _spec(candidate_cancel, "Request nonblocking stop of an owned running candidate; poll candidate_status. Idempotent by job_id. Never kills by stored PID, deletes artifacts, cancels publication or changes the live scene.",
+        {"job_id": {"type": "string", "minLength": 32, "maxLength": 32}}, WRITE),
     "candidate_inspect": _spec(candidate_inspect, "Inspect eligibility of bounded native meshes and issue an opaque exact-source token; no live changes.", {}, READ),
     "candidate_translate": _spec(candidate_translate, "Translate one plain mesh only in a child snapshot; durable operation_key, no live merge, no arbitrary code.",
         {"source_token": STRING, "target": STRING,

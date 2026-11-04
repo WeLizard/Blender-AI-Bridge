@@ -63,6 +63,7 @@ for _group in _GROUPS:
 
 CONTRACT_TOOLS = {
     "candidate_inspect", "candidate_translate", "candidate_status", "candidate_accept",
+    "candidate_list", "candidate_cancel",
     "get_capabilities", "observe_scene", "inspect_object", "inspect_rig",
     "inspect_character_source", "inspect_glb_character",
     "capture_views", "crop_observation", "pick_surface", "measure_geometry",
