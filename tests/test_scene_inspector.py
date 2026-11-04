@@ -100,6 +100,11 @@ class SceneInspectorTests(unittest.TestCase):
         result = inspector.object_inspect(context, {'command':'scene.object.inspect',
                                                      'object_name':'Neyri Body'})
         self.assertIsNone(result['bounds_world_static'])
+        mesh.bound_box[0] = (-1, -2, -3)
+        mesh.matrix_world[0][0] = float('inf')
+        result = inspector.object_inspect(context, {'command':'scene.object.inspect',
+                                                     'object_name':'Neyri Body'})
+        self.assertIsNone(result['bounds_world_static'])
 
 
 def mesh_data_len(obj):
