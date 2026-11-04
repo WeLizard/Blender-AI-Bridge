@@ -113,6 +113,16 @@ TOOL_ARGS = {
 }
 
 
+# Fixed, additive observer operations; no arbitrary names or paths are dispatched.
+TOOL_ARGS.update({
+    "camera.capture": (set(), {"axis", "projection", "width", "height", "margin", "objects"}),
+    "camera.image": ({"capture_id"}, set()),
+    "camera.project": ({"capture_id", "world_xyz"}, set()),
+    "camera.pick": ({"capture_id", "pixel_xy"}, set()),
+    "camera.measure": ({"capture_id", "pixels"}, set()),
+})
+
+
 class ObserverService:
     """All calls execute on the creating thread. No remote code or writes.
 
@@ -128,6 +138,8 @@ class ObserverService:
         self.ttl, self.max_snapshots = ttl, max_snapshots
         self._owner = threading.get_ident()
         self._snapshots: OrderedDict[str, tuple[float, bytes]] = OrderedDict()
+        from .camera import CameraService
+        self.camera = CameraService(backend, clock=clock, ttl=ttl)
 
     def _thread(self) -> None:
         require(threading.get_ident() == self._owner, "THREAD", "Host must run on its owning thread")
@@ -136,6 +148,7 @@ class ObserverService:
         self._thread()
         self.epoch = uuid.uuid4().hex
         self._snapshots.clear()
+        self.camera.clear()
 
     def _get(self, key: str) -> dict:
         text(key)
@@ -148,9 +161,12 @@ class ObserverService:
         return json.loads(payload)
 
     def _dispatch(self, tool: str, args: dict) -> dict:
+        if tool.startswith("camera."):
+            return self.camera.handle(tool, args, self.host_id, self.epoch)
         if tool == "bridge.health":
             return {"mode": "observer", "host_id": self.host_id, "document_epoch": self.epoch,
-                    "backend": self.backend.kind, "write_supported": False}
+                    "backend": self.backend.kind, "write_supported": False,
+                    "camera_mode": "geometry_solid_v1", "camera_capture_ready": getattr(self.backend, "camera_available", False)}
         if tool == "tool.list":
             return {"tools": [{"name": name, "effects": ["read"], "version": 1}
                               for name in TOOL_ARGS]}

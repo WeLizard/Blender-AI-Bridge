@@ -1,4 +1,4 @@
-# Blender AI Bridge Observer 0.1 — исполняемый первый срез
+# Blender AI Bridge Observer 0.2 — исполняемый первый срез
 
 Это **код**, а не ещё одна архитектура: независимый Host для Blender, локальный IPC, CLI и MCP stdio Gateway. Пакет временно находится в `Rig-Studio/bridge/`, но нигде не импортирует `rig_studio` и переносится целиком в будущий отдельный репозиторий. Рабочие файлы Rig Studio и legacy MCP на 9876 не меняются.
 
@@ -13,7 +13,7 @@
 - CLI и MCP stdio, общий контракт для любого совместимого агентного клиента. Имена моделей в коде не зашиты.
 - Сброс снимков при load/undo/redo и очистка sockets/handlers/timers/своего connection file при остановке.
 
-**Не реализованы:** запись в сцену, candidate executor, камера/PNG, изменяющие адаптеры аддонов, Skill Lab certification, production task journal и recovery. PR #2/#3/#4 не слиты автоматически. Это начало E1, не объявление E1/E2 целиком готовыми.
+**Не реализованы:** запись в сцену, candidate executor, изменяющие адаптеры аддонов, Skill Lab certification, production task journal и recovery. PR #2/#3/#4 не слиты автоматически. Это начало E1, не объявление E1/E2 целиком готовыми.
 
 ## Запуск Gateway — без pip-зависимостей
 
@@ -30,7 +30,7 @@ python -m baib --connection "C:\path\to\host-id.json" mcp
 ## Сборка и включение Host
 
 ```powershell
-python scripts/build_host.py --out "F:\Blender-Extensions\.studio-cache\baib-observer-0.1.0.zip"
+python scripts/build_host.py --out "F:\Blender-Extensions\.studio-cache\baib-observer-0.2.0.zip"
 ```
 
 Сборщик откажется перезаписывать существующий ZIP. Установить ZIP через Blender Extensions → Install from Disk. Открыть 3D View → Sidebar → **AI Bridge**, нажать **Start read-only Bridge**. Панель/Info report показывают путь к connection JSON в пользовательском Blender CONFIG/baib-observer. Передать этот локальный путь Gateway.
@@ -55,7 +55,7 @@ python scripts/build_host.py --out "F:\Blender-Extensions\.studio-cache\baib-obs
 }
 ```
 
-MCP subset: initialize/version negotiation, initialized notification, ping, tools/list, tools/call, text+structured result. Baseline 2025-11-25, совместимое согласование 2025-06-18. Не объявляются HTTP, resources, prompts, sampling, tasks и notifications списка инструментов. Все сообщения UTF-8 newline-framed; stdout только JSON-RPC. Реальный SDK и приложения моделей проверяются отдельно: собственный protocol harness не выдаётся за полный MCP certification.
+MCP subset: initialize/version negotiation, initialized notification, ping, tools/list, tools/call, text+structured result и image content для camera_image. Baseline 2025-11-25, совместимое согласование 2025-06-18. Не объявляются HTTP, resources, prompts, sampling, tasks и notifications списка инструментов. Все сообщения UTF-8 newline-framed; stdout только JSON-RPC. Реальный SDK и приложения моделей проверяются отдельно: собственный protocol harness не выдаётся за полный MCP certification.
 
 ## Инструменты
 
@@ -67,6 +67,11 @@ MCP subset: initialize/version negotiation, initialized notification, ping, tool
 | snapshot_page | snapshot.page | snapshot_id, offset=0, limit=25 |
 | snapshot_object | snapshot.object | snapshot_id, object_ref |
 | addons_list | addons.list | {} |
+| camera_capture | camera.capture | axis, projection, width, height, margin, objects |
+| camera_image | camera.image | capture_id |
+| camera_project | camera.project | capture_id, world_xyz |
+| camera_pick | camera.pick | capture_id, pixel_xy |
+| camera_measure | camera.measure | capture_id, pixels (две точки) |
 
 Путь пользователя, bearer token, principal/mode/approval и Python-код не принимаются как tool arguments. Неизвестные поля/операции отклоняются. Изменяющих операций нет вообще, поэтому клиент не может выдать write за read.
 
@@ -105,7 +110,7 @@ Native synthetic smoke подготовлен отдельно, без авто�
 
 ## Точки продолжения
 
-Следующий кодовый PR: native qualification + интеграция исправленной камеры; далее отдельный candidate worker с versioned source refs, server-owned effects, approval и recovery journal. Этот observer **не открывает write path** до их реализации. Референсы: Issues #7, #8, #9 и architecture PR #5 / review PR #6.
+Камера интегрирована в 0.2; native qualification остаётся обязательным; далее отдельный candidate worker с versioned source refs, server-owned effects, approval и recovery journal. Этот observer **не открывает write path** до их реализации. Референсы: Issues #7, #8, #9 и architecture PR #5 / review PR #6.
 
 ## Первичные спецификации
 
@@ -115,3 +120,19 @@ Native synthetic smoke подготовлен отдельно, без авто�
 - https://docs.blender.org/api/5.0/bpy.app.timers.html
 
 Лицензия GPL-3.0-or-later, как у исходного репозитория. LICENSE включён в ZIP Host. Нет сторонних исходников аддонов и пользовательских моделей в дистрибутиве.
+
+
+## Камера 0.2 — исполняемый отдельный срез
+
+Подробный контракт и проверки: [CAMERA_SCOPE_RU.md](CAMERA_SCOPE_RU.md).
+Добавлены `camera_capture`, `camera_image`, `camera_project`, `camera_pick`,
+`camera_measure` (Host names `camera.capture/image/project/pick/measure`).
+Это геометрическая диагностическая камера, не фотография текущего viewport:
+она показывает непрозрачные evaluated surfaces без материалов, света, UI,
+hair particles, volume и local-view isolation. Никаких Camera/Empty/Image ID,
+дисковых PNG и произвольных путей вывода. Изображение возвращается из памяти
+по явному `camera_image`, включая MCP image content.
+
+Старый PR #2 не сливается в Rig Studio автоматически. Его математические идеи
+сохранены; runtime изолирован от Rig Studio и ошибки fingerprint/pixel convention
+устранены новым surface-snapshot контрактом, а не патчем установленного аддона.

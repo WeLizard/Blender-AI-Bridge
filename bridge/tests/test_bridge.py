@@ -127,7 +127,7 @@ class ServiceTests(unittest.TestCase):
         self.assertFalse(result["write_supported"])
         self.assertEqual(result["backend"], "test-fixture-not-Blender")
         tools = self.request("tool.list")["result"]["tools"]
-        self.assertEqual(len(tools), 6)
+        self.assertEqual(len(tools), 11)
         self.assertTrue(all(t["effects"] == ["read"] for t in tools))
 
     def test_auth_before_backend(self):
@@ -309,7 +309,7 @@ class NetworkTests(unittest.TestCase):
             self.assertEqual(response['result']['protocolVersion'], '2025-11-25')
             client({'jsonrpc':'2.0','method':'notifications/initialized'}, False)
             listed = client({'jsonrpc':'2.0','id':2,'method':'tools/list'})
-            self.assertEqual(len(listed['result']['tools']), 6)
+            self.assertEqual(len(listed['result']['tools']), 11)
         shot = first({'jsonrpc':'2.0','id':3,'method':'tools/call','params':{'name':'scene_snapshot'}})
         sid = shot['result']['structuredContent']['snapshot_id']
         pages = []

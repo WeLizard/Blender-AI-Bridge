@@ -37,7 +37,7 @@ class BAIB_PT_observer(bpy.types.Panel):
     def draw(self, context):
         layout = self.layout
         state = host.status()
-        layout.label(text="Observer only — no scene writes", icon="LOCKED")
+        layout.label(text="Observer + geometry camera — no scene writes", icon="LOCKED")
         if state["running"]:
             layout.label(text="Host: " + state["host_id"][:12])
             layout.label(text="127.0.0.1:" + str(state["port"]))

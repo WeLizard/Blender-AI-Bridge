@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "blender-ai-bridge-observer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Standalone, model-neutral Blender observer host and MCP stdio gateway"
 requires-python = ">=3.11"
 license = {text = "GPL-3.0-or-later"}

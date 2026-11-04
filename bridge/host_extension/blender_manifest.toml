@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "blender_ai_bridge_observer"
-version = "0.1.0"
+version = "0.2.0"
 name = "Blender AI Bridge Observer"
 tagline = "Authenticated read-only scene access for local AI clients"
 maintainer = "WeLizard"

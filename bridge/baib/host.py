@@ -1,7 +1,8 @@
 """Blender-facing backend and lifecycle. bpy is imported only when started.
 
 No operators, mutation API, arbitrary Python, depsgraph evaluation or addon loading
-are exposed. This is authoring metadata, not evaluated/render geometry.
+are exposed for metadata. Camera tools separately evaluate temporary surfaces;
+these are diagnostic geometry images, not material/production renders.
 """
 from __future__ import annotations
 
@@ -54,6 +55,22 @@ class BlenderBackend:
         _main_thread()
         import bpy
         self.bpy = bpy
+
+    @property
+    def camera_available(self):
+        return not self.bpy.app.background and getattr(self.bpy.context, "window", None) is not None
+
+    def camera_ready(self):
+        from .camera_blender import ready
+        ready(self.bpy)
+
+    def camera_geometry(self, names):
+        from .camera_blender import geometry
+        return geometry(self.bpy, names)
+
+    def camera_render(self, data, camera):
+        from .camera_blender import render
+        return render(self.bpy, data, camera)
 
     def capture(self):
         _main_thread()
