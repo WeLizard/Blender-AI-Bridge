@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1008pt" height="576pt" viewBox="0 0 1008 576" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-10-21T08:58:04.882813</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.8, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 576 
+L 1008 576 
+L 1008 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 121.647181 430.3872 
+Q 513.373937 430.3872 902.864625 430.3872 
+" clip-path="url(#p5692cdd52b)" style="fill: none; stroke: #173149; stroke-width: 2; stroke-linecap: round"/>
+    <path d="M 897.264625 427.5872 
+L 902.864625 430.3872 
+L 897.264625 433.1872 
+z
+" clip-path="url(#p5692cdd52b)" style="fill: #173149; stroke: #173149; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 569.6208 130.4064 
+L 569.6208 430.3872 
+" clip-path="url(#p5692cdd52b)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c8d7e0; stroke-width: 1.5"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 121.314609 429.277194 
+Q 344.63486 280.397027 565.536434 133.129311 
+" clip-path="url(#p5692cdd52b)" style="fill: none; stroke: #a66a12; stroke-width: 2.6; stroke-linecap: round"/>
+    <path d="M 559.323792 133.905891 
+L 565.536434 133.129311 
+L 562.430113 138.565372 
+z
+" clip-path="url(#p5692cdd52b)" style="fill: #a66a12; stroke: #a66a12; stroke-width: 2.6; stroke-linecap: round"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 121.651044 410.5728 
+Q 344.636233 410.5728 564.602731 410.5728 
+" clip-path="url(#p5692cdd52b)" style="fill: none; stroke: #087f88; stroke-width: 2.7; stroke-linecap: round"/>
+    <path d="M 559.002731 407.7728 
+L 564.602731 410.5728 
+L 559.002731 413.3728 
+z
+" clip-path="url(#p5692cdd52b)" style="fill: #087f88; stroke: #087f88; stroke-width: 2.7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 550.872 74.16 
+L 618.36768 276.64704 
+" clip-path="url(#p5692cdd52b)" style="fill: none; stroke: #173149; stroke-width: 4; stroke-linecap: square"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 567.722347 131.039218 
+Q 513.375256 149.154915 461.57375 166.422083 
+" clip-path="url(#p5692cdd52b)" style="fill: none; stroke: #6b57a5; stroke-width: 2.4; stroke-linecap: round"/>
+    <path d="M 467.771814 167.307521 
+L 461.57375 166.422083 
+L 466.000938 161.994895 
+z
+" clip-path="url(#p5692cdd52b)" style="fill: #6b57a5; stroke: #6b57a5; stroke-width: 2.4; stroke-linecap: round"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 73.24632 532.18368 
+L 925.37928 532.18368 
+Q 940.37832 532.18368 940.37832 524.25792 
+L 940.37832 495.03168 
+Q 940.37832 487.10592 925.37928 487.10592 
+L 73.24632 487.10592 
+Q 58.24728 487.10592 58.24728 495.03168 
+L 58.24728 524.25792 
+Q 58.24728 532.18368 73.24632 532.18368 
+z
+" clip-path="url(#p5692cdd52b)" style="fill: #eff5f8; stroke: #173149; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #173149" x="82.152" y="512.669559" transform="rotate(-0 82.152 512.669559)">Единица примера произвольная; это не замер сцены или камеры.</text>
+   </g>
+   <g id="text_2">
+    <g id="patch_7">
+     <path d="M 741.369838 462.458169 
+L 847.842963 462.458169 
+L 847.842963 447.852231 
+L 741.369838 447.852231 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #173149" x="794.6064" y="458.190513" transform="rotate(-0 794.6064 458.190513)">Оптическая ось Z</text>
+   </g>
+   <g id="text_3">
+    <g id="patch_8">
+     <path d="M 89.921241 482.272569 
+L 149.377959 482.272569 
+L 149.377959 467.666631 
+L 89.921241 467.666631 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #173149" x="119.6496" y="478.004913" transform="rotate(-0 119.6496 478.004913)">Камера O</text>
+   </g>
+   <g id="text_4">
+    <g id="patch_9">
+     <path d="M 218.557795 279.363094 
+L 395.717405 279.363094 
+L 395.717405 264.380906 
+L 218.557795 264.380906 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #a66a12" x="307.1376" y="274.892391" transform="rotate(-0 307.1376 274.892391)">ray_distance = √(6² + 4²) ≈ 7.21</text>
+   </g>
+   <g id="text_5">
+    <g id="patch_10">
+     <path d="M 301.13145 388.759013 
+L 388.13895 388.759013 
+L 388.13895 372.943388 
+L 301.13145 372.943388 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #087f88" x="344.6352" y="383.889637" transform="rotate(-0 344.6352 383.889637)">camera_z = 6</text>
+   </g>
+   <g id="text_6">
+    <g id="patch_11">
+     <path d="M 694.553175 135.520569 
+L 819.664425 135.520569 
+L 819.664425 120.914631 
+L 694.553175 120.914631 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #b64045" x="757.1088" y="131.252912" transform="rotate(-0 757.1088 131.252912)">Точка поверхности P</text>
+   </g>
+   <g id="text_7">
+    <g id="patch_12">
+     <path d="M 387.146884 155.334969 
+L 452.113916 155.334969 
+L 452.113916 140.729031 
+L 387.146884 140.729031 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #6b57a5" x="419.6304" y="151.067312" transform="rotate(-0 419.6304 151.067312)">Нормаль n</text>
+   </g>
+   <g id="text_8">
+    <g id="patch_13">
+     <path d="M 619.486675 323.938769 
+L 707.242925 323.938769 
+L 707.242925 299.062831 
+L 619.486675 299.062831 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #5b7181" transform="translate(631.654644 308.661269)">Поперечная</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #5b7181" transform="translate(621.486675 319.859081)">координата = 4</text>
+   </g>
+   <g id="text_9">
+    <g id="patch_14">
+     <path d="M 194.566827 80.458891 
+L 419.708373 80.458891 
+L 419.708373 66.997109 
+L 194.566827 66.997109 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 9.7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #6b57a5" x="307.1376" y="76.404594" transform="rotate(-0 307.1376 76.404594)">Нормаль задаёт ориентацию поверхности.</text>
+   </g>
+   <g id="PathCollection_1">
+    <defs>
+     <path id="m25a6d4ec77" d="M 0 4.330127 
+C 1.148363 4.330127 2.249847 3.873878 3.061862 3.061862 
+C 3.873878 2.249847 4.330127 1.148363 4.330127 0 
+C 4.330127 -1.148363 3.873878 -2.249847 3.061862 -3.061862 
+C 2.249847 -3.873878 1.148363 -4.330127 0 -4.330127 
+C -1.148363 -4.330127 -2.249847 -3.873878 -3.061862 -3.061862 
+C -3.873878 -2.249847 -4.330127 -1.148363 -4.330127 0 
+C -4.330127 1.148363 -3.873878 2.249847 -3.061862 3.061862 
+C -2.249847 3.873878 -1.148363 4.330127 0 4.330127 
+z
+" style="stroke: #173149"/>
+    </defs>
+    <g clip-path="url(#p5692cdd52b)">
+     <use xlink:href="#m25a6d4ec77" x="119.6496" y="430.3872" style="fill: #173149; stroke: #173149"/>
+    </g>
+   </g>
+   <g id="PathCollection_2">
+    <defs>
+     <path id="m09c0c62c4d" d="M 0 4.743416 
+C 1.257969 4.743416 2.464584 4.24362 3.354102 3.354102 
+C 4.24362 2.464584 4.743416 1.257969 4.743416 0 
+C 4.743416 -1.257969 4.24362 -2.464584 3.354102 -3.354102 
+C 2.464584 -4.24362 1.257969 -4.743416 0 -4.743416 
+C -1.257969 -4.743416 -2.464584 -4.24362 -3.354102 -3.354102 
+C -4.24362 -2.464584 -4.743416 -1.257969 -4.743416 0 
+C -4.743416 1.257969 -4.24362 2.464584 -3.354102 3.354102 
+C -2.464584 4.24362 -1.257969 4.743416 0 4.743416 
+z
+" style="stroke: #b64045"/>
+    </defs>
+    <g clip-path="url(#p5692cdd52b)">
+     <use xlink:href="#m09c0c62c4d" x="569.6208" y="130.4064" style="fill: #b64045; stroke: #b64045"/>
+    </g>
+   </g>
+  </g>
+  <g id="text_10">
+   <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #173149" x="40.32" y="41.77" transform="rotate(-0 40.32 41.77)">03  Глубина: какие величины нельзя смешивать</text>
+  </g>
+  <g id="text_11">
+   <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b7181" x="40.32" y="62.877187" transform="rotate(-0 40.32 62.877187)">Пример в плоскости луча. Z — положительная оптическая глубина; соглашение адаптера задаётся явно.</text>
+  </g>
+  <g id="text_12">
+   <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b7181" x="40.32" y="565.632" transform="rotate(-0 40.32 565.632)">ЗРЕНИЕ АГЕНТОВ • Проект системы наблюдений • 21.10.2026</text>
+  </g>
+  <g id="text_13">
+   <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #253d50" x="40.32" y="550.656" transform="rotate(-0 40.32 550.656)">Relative / inverse depth имеют другой смысл. Цвет PNG не задаёт метры без raw-данных и преобразования.</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p5692cdd52b">
+   <rect x="35.28" y="48.96" width="937.44" height="495.36"/>
+  </clipPath>
+ </defs>
+</svg>

@@ -1,0 +1,976 @@
+{
+  "schema_version": "1.0",
+  "checked_at": "2026-10-21",
+  "target": {
+    "os": "Windows",
+    "gpu": "NVIDIA RTX5060Ti",
+    "vram_gb": 16,
+    "ram_gb": 64
+  },
+  "scope": "Research component matrix; no installation or local inference performed.",
+  "recommendation_legend": {
+    "baseline": "Core or alternative baseline candidate; choose appropriate role and validate locally.",
+    "optional": "Add only for a concrete task.",
+    "experimental": "Separate research/pilot; material constraints remain.",
+    "not_baseline": "Not suited to the default observation loop."
+  },
+  "evidence_policy": [
+    "Sources are primary project/model/license pages; evidence entries are paraphrases.",
+    "Published metrics are not transferable to RTX5060Ti or full agent pipeline.",
+    "Null/empty measurements mean not measured or not recorded in this review.",
+    "Pin commit/checkpoint hash and verify exact license before packaging; dependency licenses are separate.",
+    "No claim of latest/best is implied by candidate selection."
+  ],
+  "components": [
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "native_blender",
+      "name": "Native Blender scene observations",
+      "role": "scene_native: evaluated geometry, transforms, camera, ray queries and render/viewport observations",
+      "code_license": {
+        "name": "GPL-3.0-or-later",
+        "note": "Current Blender distribution license; individual source and third-party dependency terms must be preserved.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "not_applicable",
+        "note": "No neural weights needed.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Blender has Windows, Linux and macOS distributions; exact supported versions depend on Blender release.",
+        "Ray casting uses evaluated scene geometry; render passes must be interpreted with their own units, sampling and visibility semantics."
+      ],
+      "recommendation": "baseline",
+      "recommendation_note": "Authoritative source for the existing scene; still keep RGB for appearance and distinguish shading normal from geometric normal.",
+      "sources": [
+        {
+          "url": "https://github.com/blender/blender/blob/main/release/license/license.md",
+          "evidence": "Current distribution declares GPL3-or-later and separate dependency licenses."
+        },
+        {
+          "url": "https://www.blender.org/download/requirements/",
+          "evidence": "Official platform requirements."
+        },
+        {
+          "url": "https://docs.blender.org/api/current/bpy.types.Scene.html",
+          "evidence": "Scene.ray_cast queries evaluated geometry in world space."
+        }
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [
+        {
+          "metric": "pipeline_latency",
+          "value": 280,
+          "unit": "ms",
+          "hardware": "NVIDIA RTX3090",
+          "settings": "fp16, one diffusion step, official Einstein example, original SD VAE",
+          "caveat": "Depth-only pipeline call; not cold loading, all modalities, or RTX5060Ti.",
+          "source_url": "https://huggingface.co/docs/diffusers/main/en/using-diffusers/marigold_usage"
+        },
+        {
+          "metric": "pipeline_latency",
+          "value": 85,
+          "unit": "ms",
+          "hardware": "NVIDIA RTX3090",
+          "settings": "fp16, one diffusion step, same example, madebyollin/taesd Tiny VAE replacement",
+          "caveat": "May reduce quality; not whole agent latency or normal/IID benchmark.",
+          "source_url": "https://huggingface.co/docs/diffusers/main/en/using-diffusers/marigold_usage"
+        }
+      ],
+      "published_resource_requirements": [],
+      "performance_status": "Published example timings only.",
+      "id": "marigold_v1_1_depth",
+      "name": "Marigold v1.1 Depth",
+      "role": "image_prediction: affine-invariant monocular depth",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "PRS-ETH code; dependencies retain their own terms.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "CreativeML Open RAIL++-M",
+        "note": "Applies to the named PRS-ETH checkpoint, not an arbitrary community conversion.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Official repo tested Ubuntu 22.04 / Python 3.10.12 / RTX3090; recommends WSL2 for Windows.",
+        "This does not certify RTX5060Ti runtime compatibility; use an isolated, current compatible PyTorch environment."
+      ],
+      "recommendation": "optional",
+      "recommendation_note": "Alternative relative-depth estimator; do not interpret normalized output as meters.",
+      "sources": [
+        {
+          "url": "https://github.com/prs-eth/Marigold",
+          "evidence": "Code and model licenses, installation guidance."
+        },
+        {
+          "url": "https://huggingface.co/docs/diffusers/main/en/using-diffusers/marigold_usage",
+          "evidence": "Depth pipeline and explicitly documented RTX3090 timings."
+        }
+      ],
+      "checkpoints": [
+        "prs-eth/marigold-depth-v1-1"
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "marigold_v1_1_normals",
+      "name": "Marigold v1.1 Normals",
+      "role": "image_prediction: camera/screen-space surface normal vectors",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "PRS-ETH code; dependencies retain their own terms.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "CreativeML Open RAIL++-M",
+        "note": "Applies to the named PRS-ETH checkpoint, not an arbitrary community conversion.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Official repo tested Ubuntu 22.04 / Python 3.10.12 / RTX3090; recommends WSL2 for Windows.",
+        "This does not certify RTX5060Ti runtime compatibility; use an isolated, current compatible PyTorch environment."
+      ],
+      "recommendation": "optional",
+      "recommendation_note": "Requested geometric inspection. Preserve raw vectors; X right / Y up / Z toward viewer.",
+      "sources": [
+        {
+          "url": "https://github.com/prs-eth/Marigold",
+          "evidence": "Code versus model licenses and environment."
+        },
+        {
+          "url": "https://huggingface.co/prs-eth/marigold-normals-v1-1",
+          "evidence": "Normals checkpoint, coordinate conventions and limitations."
+        }
+      ],
+      "checkpoints": [
+        "prs-eth/marigold-normals-v1-1"
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "marigold_v1_1_iid_lighting",
+      "name": "Marigold v1.1 IID Lighting",
+      "role": "image_prediction: albedo, diffuse shading, non-diffuse residual",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "PRS-ETH code; dependencies retain their own terms.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "CreativeML Open RAIL++-M",
+        "note": "Applies to the named PRS-ETH checkpoint, not an arbitrary community conversion.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Official repo tested Ubuntu 22.04 / Python 3.10.12 / RTX3090; recommends WSL2 for Windows.",
+        "This does not certify RTX5060Ti runtime compatibility; use an isolated, current compatible PyTorch environment."
+      ],
+      "recommendation": "optional",
+      "recommendation_note": "On-demand lighting analysis; diffuse shading is one possible clay visualization, not proof of mesh recovery.",
+      "sources": [
+        {
+          "url": "https://github.com/prs-eth/Marigold",
+          "evidence": "License/environment."
+        },
+        {
+          "url": "https://huggingface.co/prs-eth/marigold-iid-lighting-v1-1",
+          "evidence": "sRGB input; linear outputs; HyperSim decomposition."
+        }
+      ],
+      "checkpoints": [
+        "prs-eth/marigold-iid-lighting-v1-1"
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "marigold_v1_1_iid_appearance",
+      "name": "Marigold v1.1 IID Appearance",
+      "role": "image_prediction: albedo, roughness, metallicity",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "PRS-ETH code; dependencies retain their own terms.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "CreativeML Open RAIL++-M",
+        "note": "Applies to the named PRS-ETH checkpoint, not an arbitrary community conversion.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Official repo tested Ubuntu 22.04 / Python 3.10.12 / RTX3090; recommends WSL2 for Windows.",
+        "This does not certify RTX5060Ti runtime compatibility; use an isolated, current compatible PyTorch environment."
+      ],
+      "recommendation": "optional",
+      "recommendation_note": "Material hypotheses for external references; do not overwrite known scene material values with estimates.",
+      "sources": [
+        {
+          "url": "https://github.com/prs-eth/Marigold",
+          "evidence": "License/environment."
+        },
+        {
+          "url": "https://huggingface.co/prs-eth/marigold-iid-appearance-v1-1",
+          "evidence": "Input/albedo sRGB; material channels linear."
+        }
+      ],
+      "checkpoints": [
+        "prs-eth/marigold-iid-appearance-v1-1"
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [
+        {
+          "kind": "author_reported_memory_estimate",
+          "values": [
+            {
+              "resolution": [
+                1024,
+                1024
+              ],
+              "vram_gb": 17
+            },
+            {
+              "resolution": [
+                2048,
+                2048
+              ],
+              "vram_gb": 29
+            }
+          ],
+          "hardware": "CUDA GPU; exact model not specified in this README claim",
+          "settings": "DiT quantized to4-bit",
+          "caveat": "Approximate author guidance, not a local measurement or universal minimum.",
+          "source_url": "https://github.com/huawei-bayerlab/marigold-v2"
+        }
+      ],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "marigold_v2",
+      "name": "Marigold V2",
+      "role": "image_prediction: single-step depth, normals, albedo; selected see-through-depth variants",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "Own repository code.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "Apache-2.0 plus backbone terms",
+        "note": "Own checkpoints Apache2; Qwen-Image-Edit-2509 and other dependencies retain separate terms.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "Initial release stated 2026-09-08.",
+        "README requires Linux, Python3.10 and CUDA GPU; quantizes DiT to4-bit on first load."
+      ],
+      "recommendation": "experimental",
+      "recommendation_note": "Official 1024² resource claim exceeds16GB before Blender headroom; lower resolution/offload feasibility is untested.",
+      "sources": [
+        {
+          "url": "https://github.com/huawei-bayerlab/marigold-v2",
+          "evidence": "Release, modalities, Linux requirements, memory guidance, separate backbone licensing."
+        }
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [
+        {
+          "metric": "inference_latency",
+          "value": 0.3,
+          "unit": "s",
+          "hardware": "NVIDIA V100",
+          "settings": "Native1536×1536 depth prediction, paper setup",
+          "caveat": "Published paper result; not RTX5060Ti, loading or agent end-to-end.",
+          "source_url": "https://arxiv.org/html/2410.02073v1"
+        }
+      ],
+      "published_resource_requirements": [],
+      "performance_status": "Published paper timing only.",
+      "id": "depth_pro",
+      "name": "Apple Depth Pro",
+      "role": "image_prediction: monocular metric depth and focal-length estimation",
+      "code_license": {
+        "name": "Apple custom software LICENSE",
+        "note": "Do not relabel as MIT/Apache or assume a noncommercial restriction absent from the text.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "Apple custom software LICENSE",
+        "note": "README explicitly applies LICENSE to both code and model weights.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Official Python/PyTorch implementation with Python3.9 example.",
+        "No verified native Windows + RTX5060Ti compatibility matrix or universal VRAM minimum recorded."
+      ],
+      "recommendation": "baseline",
+      "recommendation_note": "Candidate reference-depth baseline for matching the screenshot; metric output remains an estimate and requires calibration.",
+      "sources": [
+        {
+          "url": "https://github.com/apple-aiml-research/ml-depth-pro",
+          "evidence": "API and code/weights licensing statement."
+        },
+        {
+          "url": "https://github.com/apple-aiml-research/ml-depth-pro/blob/main/LICENSE",
+          "evidence": "Actual custom license."
+        },
+        {
+          "url": "https://arxiv.org/html/2410.02073v1",
+          "evidence": "Native1536² timing and depth limitations."
+        }
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "moge2_vits_normal",
+      "name": "MoGe2 ViT-S Normal",
+      "role": "image_prediction: metric point map/depth, normals, estimated camera and valid mask",
+      "code_license": {
+        "name": "MIT",
+        "note": "DINOv2 subdirectory Apache2 and dependencies separate.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "MIT",
+        "note": "Verified HF metadata for Ruicheng/moge-2-vits-normal; pin and inspect exact checkpoint when distributing.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "35M model in official model table.",
+        "Current repository installs dependencies for all versions, including newer V3 stack; pin a tested V2-compatible environment.",
+        "Native Windows + RTX5060Ti profile not verified."
+      ],
+      "recommendation": "baseline",
+      "recommendation_note": "Compact alternative to DepthPro for the always-ready worker; choose by local task evaluation, do not keep all baselines resident.",
+      "sources": [
+        {
+          "url": "https://github.com/microsoft/MoGe",
+          "evidence": "Model table, outputs and current dependency changes."
+        },
+        {
+          "url": "https://huggingface.co/Ruicheng/moge-2-vits-normal",
+          "evidence": "Checkpoint license metadata."
+        }
+      ],
+      "checkpoints": [
+        "Ruicheng/moge-2-vits-normal"
+      ],
+      "excluded_performance_claims": [
+        "Generic MoGe README60ms ViT-L claim is not a benchmark of this ViT-S checkpoint."
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "moge3",
+      "name": "MoGe3",
+      "role": "image_prediction: refined monocular point/depth maps and camera estimates",
+      "code_license": {
+        "name": "MIT",
+        "note": "DINOv2/dependencies separate.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "MIT for reviewed moge-3-vitl metadata",
+        "note": "Do not infer every future checkpoint license from repository code.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "Released2026-08-18; Python≥3.10.",
+        "FlexGEMM/Triton; README explicitly excludes macOS. Native Windows not certified.",
+        "Default sparse refinement is3steps; runtime cannot be inferred from old single-pass MoGe claims."
+      ],
+      "recommendation": "experimental",
+      "recommendation_note": "Separate quality experiment after stable baseline; additional dependency and refinement cost.",
+      "sources": [
+        {
+          "url": "https://github.com/microsoft/MoGe",
+          "evidence": "V3 release, dependencies, outputs and refinement."
+        },
+        {
+          "url": "https://huggingface.co/Ruicheng/moge-3-vitl",
+          "evidence": "Reviewed weight license metadata."
+        }
+      ],
+      "checkpoints": [
+        "Ruicheng/moge-3-vitl"
+      ],
+      "excluded_performance_claims": [
+        "Do not assign generic60ms ViT-L README claim to V3 with3refinement steps."
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "depth_anything_v2",
+      "name": "Depth Anything V2",
+      "role": "image_prediction: relative depth; separate domain-specific metric checkpoints",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "Repository LICENSE.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "verify_checkpoint",
+        "note": "Small Apache2; Base/Large/Giant CC-BY-NC4. Metric and community checkpoints require separate review.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "Official inference chooses CUDA, MPS or CPU via PyTorch.",
+        "No native Windows/RTX5060Ti measurement recorded."
+      ],
+      "recommendation": "baseline",
+      "recommendation_note": "Small is a lightweight relative-depth alternative; not a meter-valued sensor.",
+      "sources": [
+        {
+          "url": "https://github.com/DepthAnything/Depth-Anything-V2",
+          "evidence": "Model roles, backend selection and per-size license table."
+        },
+        {
+          "url": "https://github.com/DepthAnything/Depth-Anything-V2/blob/main/LICENSE",
+          "evidence": "Code license."
+        }
+      ],
+      "checkpoint_license_variants": [
+        {
+          "selector": "Depth-Anything-V2-Small",
+          "license": "Apache-2.0"
+        },
+        {
+          "selector": "Depth-Anything-V2-Base/Large/Giant",
+          "license": "CC-BY-NC-4.0"
+        }
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "depth_anything_v3",
+      "name": "Depth Anything3",
+      "role": "image_prediction: depth/camera for one or many views; separate metric model",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "Repository code; dependencies separate.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "verify_checkpoint",
+        "note": "Small/Base/Metric-Large/Mono-Large Apache2; Large/Giant/Nested incl1.1 marked CC-BY-NC4 in official table. Large1.1 metadata inconsistency must be resolved before use.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "PyTorch≥2 and xformers in quickstart; app extra Python≥3.10; Gaussian head adds gsplat.",
+        "Exact native Windows/RTX5060Ti setup not tested here."
+      ],
+      "recommendation": "optional",
+      "recommendation_note": "Compare Small/Base as alternative depth/camera worker; multi-view inference only for related views.",
+      "sources": [
+        {
+          "url": "https://github.com/ByteDance-Seed/Depth-Anything-3",
+          "evidence": "Per-checkpoint roles/licenses, installation and metric conversion."
+        },
+        {
+          "url": "https://huggingface.co/depth-anything/DA3-SMALL",
+          "evidence": "Small weights."
+        },
+        {
+          "url": "https://huggingface.co/depth-anything/DA3METRIC-LARGE",
+          "evidence": "Metric weights."
+        },
+        {
+          "url": "https://github.com/ByteDance-Seed/Depth-Anything-3/issues/259",
+          "evidence": "Reported Large1.1 license metadata inconsistency."
+        }
+      ],
+      "checkpoint_license_variants": [
+        {
+          "selector": "DA3-SMALL, DA3-BASE, DA3METRIC-LARGE, DA3MONO-LARGE",
+          "license": "Apache-2.0"
+        },
+        {
+          "selector": "DA3-LARGE, DA3-GIANT, DA3NESTED-GIANT-LARGE and their1.1 refreshes",
+          "license": "CC-BY-NC-4.0 per official README; verify_checkpoint"
+        }
+      ],
+      "measurement_caveat": "Raw DA3METRIC-LARGE output needs focal*net_output/300 to get meters per FAQ; main-series Small/Base is relative."
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [
+        {
+          "metric": "throughput",
+          "value": 91.2,
+          "unit": "FPS",
+          "hardware": "NVIDIA A100",
+          "settings": "SAM2.1 Hiera Tiny, torch2.5.1/CUDA12.4; official compiled benchmark",
+          "caveat": "Not a multi-object agent pipeline or RTX5060Ti guarantee.",
+          "source_url": "https://github.com/facebookresearch/sam2"
+        }
+      ],
+      "published_resource_requirements": [],
+      "performance_status": "Published model benchmark only.",
+      "id": "sam2_1",
+      "name": "SAM2.1",
+      "role": "image_prediction: segmentation from points/boxes and video tracking",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "Demo assets/optional dependencies separate.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "Apache-2.0",
+        "note": "Official SAM2.1 weights.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Python≥3.10, torch≥2.5.1; Windows instructions recommend WSLUbuntu.",
+        "CUDA extension build is optional for some postprocessing; exact feature availability must be checked."
+      ],
+      "recommendation": "optional",
+      "recommendation_note": "Tiny is the starting candidate for external-reference masks. Native scene object IDs remain preferable for known objects.",
+      "sources": [
+        {
+          "url": "https://github.com/facebookresearch/sam2",
+          "evidence": "Licenses, requirements and A100 FPS table."
+        }
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "sam3",
+      "name": "SAM3 / SAM3.1",
+      "role": "image_prediction: text/concept/visual-prompt segmentation; multi-object tracking",
+      "code_license": {
+        "name": "SAM License, custom",
+        "note": "Read current exact license terms.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "SAM License, custom",
+        "note": "Gated official checkpoints; not Apache2.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Python≥3.12, PyTorch≥2.7, CUDA≥12.6 in README.",
+        "SAM3.1 release2026-03-27 introduces Object Multiplex tracking; exact speed depends on object count and setup."
+      ],
+      "recommendation": "optional",
+      "recommendation_note": "Add when semantic requests such as all windows justify larger stack; no local VRAM or latency guarantee.",
+      "sources": [
+        {
+          "url": "https://github.com/facebookresearch/sam3",
+          "evidence": "Requirements, licensing and checkpoints."
+        },
+        {
+          "url": "https://github.com/facebookresearch/sam3/blob/main/RELEASE_SAM3p1.md",
+          "evidence": "3.1 release and Object Multiplex."
+        }
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [
+        {
+          "kind": "author_stated_minimum",
+          "vram_gb": 16,
+          "hardware": "NVIDIA GPU; verifiedA100/A6000",
+          "settings": "Official implementation",
+          "caveat": "Does not guarantee coexistence with Blender on16GB or RTX5060Ti compatibility.",
+          "source_url": "https://github.com/microsoft/TRELLIS"
+        }
+      ],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "trellis",
+      "name": "TRELLIS",
+      "role": "generated_hypothesis: image/text-to-3D asset generation",
+      "code_license": {
+        "name": "MIT",
+        "note": "Majority of code; named submodules retain separate terms.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "MIT",
+        "note": "Official TRELLIS models; dependencies separate.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Official code tested only Linux; Windows setup not fully tested.",
+        "README requirement≥16GB NVIDIA GPU, verified onA100/A6000; oldCUDA instructions are not a Blackwell recommendation."
+      ],
+      "recommendation": "not_baseline",
+      "recommendation_note": "Asset generator, not a measurement sensor or default observation step.",
+      "sources": [
+        {
+          "url": "https://github.com/microsoft/TRELLIS",
+          "evidence": "Generation role,16GB requirement and code/model licenses."
+        }
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [
+        {
+          "metric": "total_generation_time",
+          "value": [
+            3,
+            17,
+            60
+          ],
+          "unit": "s",
+          "hardware": "NVIDIA H100",
+          "settings": "Respectively512³/1024³/1536³, official shape+material timing",
+          "caveat": "Approximate published numbers; not observation latency or RTX5060Ti.",
+          "source_url": "https://github.com/microsoft/TRELLIS.2"
+        }
+      ],
+      "published_resource_requirements": [
+        {
+          "kind": "author_stated_minimum",
+          "vram_gb": 24,
+          "hardware": "NVIDIA GPU; verifiedA100/H100",
+          "settings": "Official implementation",
+          "caveat": "Community offload/quantized variants are separate untested configurations.",
+          "source_url": "https://github.com/microsoft/TRELLIS.2"
+        }
+      ],
+      "performance_status": "Published H100 examples only.",
+      "id": "trellis2",
+      "name": "TRELLIS.2",
+      "role": "generated_hypothesis: image-to-3D asset with PBR attributes",
+      "code_license": {
+        "name": "MIT",
+        "note": "nvdiffrast/nvdiffrec and dependencies separately licensed.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "MIT",
+        "note": "Official TRELLIS.2 model.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Official code tested only Linux.",
+        "README requirement≥24GB NVIDIA GPU, verifiedA100/H100."
+      ],
+      "recommendation": "not_baseline",
+      "recommendation_note": "Separate optional generation service; official memory requirement exceeds target16GB.",
+      "sources": [
+        {
+          "url": "https://github.com/microsoft/TRELLIS.2",
+          "evidence": "4B model, official requirements, MIT model/code and H100 timing table."
+        }
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [
+        {
+          "metric": "peak_gpu_memory",
+          "value": [
+            {
+              "frames": 1,
+              "gb": 6.02
+            },
+            {
+              "frames": 25,
+              "gb": 7.8
+            },
+            {
+              "frames": 100,
+              "gb": 13.37
+            }
+          ],
+          "unit": "GB",
+          "hardware": "NVIDIA A100",
+          "settings": "VGGT-Omega-1B-512;624×416, balanced resize/image_resolution512; weights loading through forward",
+          "caveat": "Specific program peak; not available headroom on shared16GB GPU and not a Windows compatibility result.",
+          "source_url": "https://github.com/facebookresearch/vggt-omega"
+        }
+      ],
+      "published_resource_requirements": [],
+      "performance_status": "Published memory benchmark only.",
+      "id": "vggt_omega",
+      "name": "VGGT-Omega",
+      "role": "image_prediction: multi-view depth, cameras, intrinsics and point cloud",
+      "code_license": {
+        "name": "Noncommercial Research License",
+        "note": "Specific Omega license; do not transfer to original VGGT.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "Noncommercial Research License",
+        "note": "Covers model material and restricts commercial use of results; gated checkpoints.",
+        "verify_checkpoint": false
+      },
+      "platform_claims": [
+        "Official PyTorch workflow; target Windows/RTX5060Ti combination not validated."
+      ],
+      "recommendation": "experimental",
+      "recommendation_note": "Research comparison only under applicable terms; not a default dependency of a commercial addon.",
+      "sources": [
+        {
+          "url": "https://github.com/facebookresearch/vggt-omega",
+          "evidence": "Model and memory benchmark."
+        },
+        {
+          "url": "https://github.com/facebookresearch/vggt-omega/blob/main/LICENSE",
+          "evidence": "Actual noncommercial terms."
+        }
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "qwen3_vl_4b",
+      "name": "Qwen3-VL-4B-Instruct",
+      "role": "vision_language: describe/ground images and interpret observation tools",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "Qwen3-VL code; serving runtimes have their own licenses.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "Apache-2.0",
+        "note": "Official named checkpoint; community quantizations/projectors must be checked separately.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "Official Transformers image-text interface; exact supported backend build must be pinned.",
+        "Native Windows viability depends on serving runtime and vision projector support, not just GGUF availability."
+      ],
+      "recommendation": "optional",
+      "recommendation_note": "Local visual narrator candidate if privacy/offline latency benefits justify shared VRAM; do not infer exact geometry from prose.",
+      "sources": [
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct",
+          "evidence": "Multimodal checkpoint and Apache2 metadata."
+        },
+        {
+          "url": "https://github.com/QwenLM/Qwen3-VL/blob/main/LICENSE",
+          "evidence": "Code license."
+        }
+      ],
+      "checkpoints": [
+        "Qwen/Qwen3-VL-4B-Instruct"
+      ]
+    },
+    {
+      "local_test_status": "not_run",
+      "local_latency_ms": null,
+      "local_peak_vram_gb": null,
+      "published_performance": [],
+      "published_resource_requirements": [],
+      "performance_status": "No applicable hardware-specific benchmark recorded; not a claim that none exists.",
+      "id": "qwen3_5_4b",
+      "name": "Qwen3.5-4B",
+      "role": "vision_language: image/video/text reasoning and tool-use interpretation",
+      "code_license": {
+        "name": "Apache-2.0",
+        "note": "Reviewed Transformers Qwen3.5 implementation; runtime dependencies separate.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "Apache-2.0",
+        "note": "Official post-trained4B checkpoint; quantized variants must be checked separately.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "Official card provides Transformers, vLLM and SGLang examples; vision support must remain enabled.",
+        "Default thinking mode can add generation latency; all runtime/quantization/context/image settings need local measurement.",
+        "The repository URL QwenLM/Qwen3.5 currently redirects to the newer family repository; use exact model card/checkpoint."
+      ],
+      "recommendation": "optional",
+      "recommendation_note": "A/B candidate against Qwen3-VL4B; no verified superiority or target-hardware budget claimed.",
+      "sources": [
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3.5-4B",
+          "evidence": "Exact post-trained multimodal checkpoint, Apache2 and runtime guidance."
+        },
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE",
+          "evidence": "Weight license."
+        },
+        {
+          "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3_5/modular_qwen3_5.py",
+          "evidence": "Apache2 implementation."
+        }
+      ],
+      "checkpoints": [
+        "Qwen/Qwen3.5-4B"
+      ]
+    }
+  ],
+  "integrations": [
+    {
+      "id": "da3_blender",
+      "name": "xy-gao/DA3-blender",
+      "role": "Blender addon: image folder to point clouds, cameras and optional per-image meshes",
+      "status": "ready_candidate_not_runtime_tested",
+      "local_test_status": "not_run",
+      "recommendation": "optional",
+      "code_license": {
+        "name": "not_verified",
+        "note": "No explicit repository license was found in the reviewed root listing/README; verify before redistribution.",
+        "verify_checkpoint": true
+      },
+      "weights_license": {
+        "name": "verify_checkpoint",
+        "note": "Uses DA3 variants; default recommendationLarge1.1 has NC marking in upstream table.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "Author lists Win10/Win11 and Blender4.2/4.4/5.0; CUDA12.6/13.0.",
+        "This is author's tested-platform statement, not our test or RTX5060Ti certification."
+      ],
+      "published_performance": [],
+      "caveats": [
+        "Dependency installation modifies Blender Python environment; isolated worker remains an alternative.",
+        "Default Large1.1 should not be assumed commercially unrestricted.",
+        "Generated mesh output is per-view and needs cleanup; not a single proven watertight reconstruction."
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/xy-gao/DA3-blender",
+          "evidence": "Author README describes addon workflow and tested platforms."
+        },
+        {
+          "url": "https://github.com/ByteDance-Seed/Depth-Anything-3",
+          "evidence": "Official upstream lists DA3-blender as a community integration."
+        }
+      ]
+    },
+    {
+      "id": "comfyui_depth_anything_v3",
+      "name": "PozzettiAndrea/ComfyUI-DepthAnythingV3",
+      "role": "ComfyUI nodes for image/video depth and point clouds",
+      "status": "ready_candidate_not_runtime_tested",
+      "local_test_status": "not_run",
+      "recommendation": "optional",
+      "code_license": {
+        "name": "MIT",
+        "note": "Wrapper root; incorporated model code/dependencies separately licensed.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "verify_checkpoint",
+        "note": "Inherits selected DA3 checkpoint conditions, including Large NC marking from upstream.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "ComfyUI custom-node installation documented; no explicit Windows/RTX5060Ti matrix verified.",
+        "README says installer uses experimental comfy-env and downloads pixi."
+      ],
+      "published_performance": [],
+      "caveats": [
+        "For point-cloud reconstruction choose Raw depth, preserve confidence/cameras.",
+        "Wrapper model-size/license prose differs from upstream in places; authoritative per-checkpoint card/upstream license takes priority."
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/PozzettiAndrea/ComfyUI-DepthAnythingV3",
+          "evidence": "Author repository: nodes, workflows, Raw-depth requirement, MIT root and experimental installer."
+        },
+        {
+          "url": "https://github.com/ByteDance-Seed/Depth-Anything-3",
+          "evidence": "Official upstream links the integration."
+        }
+      ]
+    },
+    {
+      "id": "comfyui_marigold",
+      "name": "kijai/ComfyUI-Marigold",
+      "role": "Existing ComfyUI Marigold depth wrapper with OpenEXR output",
+      "status": "existing_candidate_checkpoint_support_unverified",
+      "local_test_status": "not_run",
+      "recommendation": "experimental",
+      "code_license": {
+        "name": "GPL-3.0",
+        "note": "Wrapper license differs from upstream Marigold code.",
+        "verify_checkpoint": false
+      },
+      "weights_license": {
+        "name": "verify_checkpoint",
+        "note": "README references older Bingxin/Marigold; do not infer v1.1 normals/IID or V2 support.",
+        "verify_checkpoint": true
+      },
+      "platform_claims": [
+        "ComfyUI custom-node installation exists; current Windows/RTX5060Ti compatibility and maintenance recency not verified."
+      ],
+      "published_performance": [],
+      "caveats": [
+        "Useful implementation reference for preserving depth range via EXR.",
+        "Not certified as a current all-modality Marigold solution; inspect checkpoint IDs and runtime before selecting."
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/kijai/ComfyUI-Marigold",
+          "evidence": "Author wrapper, GPL3 marker, OpenEXR node and older checkpoint reference."
+        }
+      ]
+    }
+  ]
+}

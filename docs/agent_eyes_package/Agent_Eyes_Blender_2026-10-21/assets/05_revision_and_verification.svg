@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1008pt" height="597.6pt" viewBox="0 0 1008 597.6" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-10-21T08:58:05.268609</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.8, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 597.6 
+L 1008 597.6 
+L 1008 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 327.887844 138.16512 
+Q 354.00879 138.16512 378.229078 138.16512 
+" clip-path="url(#p7f180a1c60)" style="fill: none; stroke: #173149; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 372.629078 135.36512 
+L 378.229078 138.16512 
+L 372.629078 140.96512 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #173149; stroke: #173149; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 665.363383 138.16512 
+Q 696.174569 138.16512 725.085098 138.16512 
+" clip-path="url(#p7f180a1c60)" style="fill: none; stroke: #173149; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 719.485098 135.36512 
+L 725.085098 138.16512 
+L 719.485098 140.96512 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #173149; stroke: #173149; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 841.4784 196.696859 
+Q 841.4784 225.53385 841.4784 252.470183 
+" clip-path="url(#p7f180a1c60)" style="fill: none; stroke: #b64045; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 844.2784 246.870183 
+L 841.4784 252.470183 
+L 838.6784 246.870183 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #b64045; stroke: #b64045; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 755.354533 195.659828 
+Q 700.862239 225.534328 648.036574 254.495127 
+" clip-path="url(#p7f180a1c60)" style="fill: none; stroke: #2c805e; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 654.293083 254.258278 
+L 648.036574 254.495127 
+L 651.601 249.34781 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #2c805e; stroke: #2c805e; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 380.131356 312.90336 
+Q 354.01041 312.90336 329.790122 312.90336 
+" clip-path="url(#p7f180a1c60)" style="fill: none; stroke: #2c805e; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 335.390122 315.70336 
+L 329.790122 312.90336 
+L 335.390122 310.10336 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #2c805e; stroke: #2c805e; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 185.2704 371.43855 
+Q 185.2704 402.844472 185.2704 432.349736 
+" clip-path="url(#p7f180a1c60)" style="fill: none; stroke: #2c805e; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 188.0704 426.749736 
+L 185.2704 432.349736 
+L 182.4704 426.749736 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #2c805e; stroke: #2c805e; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 665.363383 492.78096 
+Q 696.174569 492.78096 725.085098 492.78096 
+" clip-path="url(#p7f180a1c60)" style="fill: none; stroke: #2c805e; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 719.485098 489.98096 
+L 725.085098 492.78096 
+L 719.485098 495.58096 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #2c805e; stroke: #2c805e; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 63.87192 192.385368 
+L 306.66888 192.385368 
+Q 321.66792 192.385368 321.66792 184.162392 
+L 321.66792 92.167848 
+Q 321.66792 83.944872 306.66888 83.944872 
+L 63.87192 83.944872 
+Q 48.87288 83.944872 48.87288 92.167848 
+L 48.87288 184.162392 
+Q 48.87288 192.385368 63.87192 192.385368 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #eff5f8; stroke: #087f88; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 401.35032 192.385368 
+L 644.14728 192.385368 
+Q 659.14632 192.385368 659.14632 184.162392 
+L 659.14632 92.167848 
+Q 659.14632 83.944872 644.14728 83.944872 
+L 401.35032 83.944872 
+Q 386.35128 83.944872 386.35128 92.167848 
+L 386.35128 184.162392 
+Q 386.35128 192.385368 401.35032 192.385368 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #eff5f8; stroke: #173149; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 748.20312 192.385368 
+L 944.12808 192.385368 
+Q 959.12712 192.385368 959.12712 184.162392 
+L 959.12712 92.167848 
+Q 959.12712 83.944872 944.12808 83.944872 
+L 748.20312 83.944872 
+Q 733.20408 83.944872 733.20408 92.167848 
+L 733.20408 184.162392 
+Q 733.20408 192.385368 748.20312 192.385368 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #f3f0f9; stroke: #6b57a5; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 748.20312 367.123608 
+L 944.12808 367.123608 
+Q 959.12712 367.123608 959.12712 358.900632 
+L 959.12712 266.906088 
+Q 959.12712 258.683112 944.12808 258.683112 
+L 748.20312 258.683112 
+Q 733.20408 258.683112 733.20408 266.906088 
+L 733.20408 358.900632 
+Q 733.20408 367.123608 748.20312 367.123608 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #fbeff0; stroke: #b64045; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 401.35032 367.123608 
+L 644.14728 367.123608 
+Q 659.14632 367.123608 659.14632 358.900632 
+L 659.14632 266.906088 
+Q 659.14632 258.683112 644.14728 258.683112 
+L 401.35032 258.683112 
+Q 386.35128 258.683112 386.35128 266.906088 
+L 386.35128 358.900632 
+Q 386.35128 367.123608 401.35032 367.123608 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #eff7f2; stroke: #2c805e; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 63.87192 367.123608 
+L 306.66888 367.123608 
+Q 321.66792 367.123608 321.66792 358.900632 
+L 321.66792 266.906088 
+Q 321.66792 258.683112 306.66888 258.683112 
+L 63.87192 258.683112 
+Q 48.87288 258.683112 48.87288 266.906088 
+L 48.87288 358.900632 
+Q 48.87288 367.123608 63.87192 367.123608 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #eff5f8; stroke: #087f88; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 63.87192 547.001208 
+L 644.14728 547.001208 
+Q 659.14632 547.001208 659.14632 538.778232 
+L 659.14632 446.783688 
+Q 659.14632 438.560712 644.14728 438.560712 
+L 63.87192 438.560712 
+Q 48.87288 438.560712 48.87288 446.783688 
+L 48.87288 538.778232 
+Q 48.87288 547.001208 63.87192 547.001208 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #eff7f2; stroke: #2c805e; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 748.20312 547.001208 
+L 944.12808 547.001208 
+Q 959.12712 547.001208 959.12712 538.778232 
+L 959.12712 446.783688 
+Q 959.12712 438.560712 944.12808 438.560712 
+L 748.20312 438.560712 
+Q 733.20408 438.560712 733.20408 446.783688 
+L 733.20408 538.778232 
+Q 733.20408 547.001208 748.20312 547.001208 
+z
+" clip-path="url(#p7f180a1c60)" style="fill: #eff5f8; stroke: #173149; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 11.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #087f88" x="72.7776" y="110.927803" transform="rotate(-0 72.7776 110.927803)">Наблюдение R12</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(72.7776 135.864759)">RGB + камера + кадр</text>
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(72.7776 149.617052)">Геометрия одной ревизии</text>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 700; font-size: 11.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #173149" x="410.256" y="110.927803" transform="rotate(-0 410.256 110.927803)">Запрос по R12</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(410.256 135.864759)">Точка / область / задача</text>
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(410.256 149.617052)">Ожидаемая ревизия</text>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #6b57a5" x="757.1088" y="110.547881" transform="rotate(-0 757.1088 110.547881)">Проверка состояния</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(757.1088 135.484837)">Текущая ревизия</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(757.1088 148.582259)">совпадает?</text>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 700; font-size: 10.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #b64045" x="757.1088" y="284.830215" transform="rotate(-0 757.1088 284.830215)">Нет: состояние R13</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 9.4px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(757.1088 309.601202)">STALE_OBSERVATION</text>
+    <text style="font-size: 9.4px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(757.1088 322.174217)">Новый осмотр</text>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 11.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #2c805e" x="410.256" y="285.666043" transform="rotate(-0 410.256 285.666043)">Да: точное действие</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(410.256 310.602999)">Полный surface hit</text>
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(410.256 324.355292)">Ограниченная правка</text>
+   </g>
+   <g id="text_11">
+    <text style="font-weight: 700; font-size: 11.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #087f88" x="72.7776" y="286.04159" transform="rotate(-0 72.7776 286.04159)">Повторное наблюдение</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(72.7776 310.602999)">Новая ревизия после правки</text>
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(72.7776 324.355292)">Сопоставимые виды</text>
+   </g>
+   <g id="text_13">
+    <text style="font-weight: 700; font-size: 11.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #2c805e" x="72.7776" y="465.543643" transform="rotate(-0 72.7776 465.543643)">Проверка по критериям задачи</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(72.7776 490.480599)">Видимый результат + точные проверки</text>
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(72.7776 504.492193)">Нужная область исправлена; соседние области сохранены</text>
+   </g>
+   <g id="text_15">
+    <text style="font-weight: 700; font-size: 10.6px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #173149" x="757.1088" y="464.906159" transform="rotate(-0 757.1088 464.906159)">Следующий шаг</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 9.6px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(757.1088 489.79674)">Принять результат</text>
+    <text style="font-size: 9.6px; font-family: 'DejaVu Sans'; fill: #253d50" transform="translate(757.1088 502.370265)">или уточнить осмотр</text>
+   </g>
+   <g id="text_17">
+    <g id="patch_17">
+     <path d="M 877.092588 237.512662 
+L 899.608213 237.512662 
+L 899.608213 223.834537 
+L 877.092588 223.834537 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #b64045" x="888.3504" y="233.432975" transform="rotate(-0 888.3504 233.432975)">нет</text>
+   </g>
+   <g id="text_18">
+    <g id="patch_18">
+     <path d="M 645.469306 232.373302 
+L 662.511494 232.373302 
+L 662.511494 218.695177 
+L 645.469306 218.695177 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #2c805e" x="653.9904" y="228.293615" transform="rotate(-0 653.9904 228.293615)">да</text>
+   </g>
+   <g id="text_19">
+    <g id="patch_19">
+     <path d="M 335.325102 411.943934 
+L 672.674898 411.943934 
+L 672.674898 398.879746 
+L 335.325102 398.879746 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 9.1px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #b64045" x="504" y="407.796324" transform="rotate(-0 504 407.796324)">После STALE_OBSERVATION: повторный запрос с новым observation_id</text>
+   </g>
+  </g>
+  <g id="text_20">
+   <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #173149" x="40.32" y="42.742" transform="rotate(-0 40.32 42.742)">05  Актуальность наблюдения и проверка действия</text>
+  </g>
+  <g id="text_21">
+   <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b7181" x="40.32" y="64.929187" transform="rotate(-0 40.32 64.929187)">Предлагаемый цикл. Достаточность наблюдения и критерии результата проверяются отдельно.</text>
+  </g>
+  <g id="text_22">
+   <text style="font-size: 8.4px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b7181" x="40.32" y="586.8432" transform="rotate(-0 40.32 586.8432)">ЗРЕНИЕ АГЕНТОВ • Проект системы наблюдений • 21.10.2026</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p7f180a1c60">
+   <rect x="35.28" y="50.796" width="937.44" height="513.936"/>
+  </clipPath>
+ </defs>
+</svg>

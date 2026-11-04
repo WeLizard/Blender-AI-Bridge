@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Addon preferences and safe accessors used outside the addon context."""
+
+import bpy
+from bpy.props import BoolProperty, IntProperty
+
+PACKAGE = __package__ or "blender_ai_bridge"
+
+
+class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
+    bl_idname = PACKAGE
+
+    auto_start: BoolProperty(
+        name="Start server with Blender",
+        description="Start the local MCP bridge when this addon is enabled",
+        default=True,
+    )
+    preferred_port: IntProperty(
+        name="Preferred port",
+        description="0 picks a free port; the actual port is shown in the sidebar",
+        default=0,
+        min=0,
+        max=65535,
+    )
+    request_timeout: IntProperty(
+        name="Request timeout (seconds)",
+        description="How long the bridge waits for a tool running on Blender's main thread",
+        default=600,
+        min=5,
+        max=3600,
+    )
+    max_script_kb: IntProperty(
+        name="Max script size (KB)",
+        description="Largest script accepted by execute_bpy_script",
+        default=32,
+        min=1,
+        max=256,
+    )
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, "auto_start")
+        layout.prop(self, "preferred_port")
+        layout.prop(self, "request_timeout")
+        layout.prop(self, "max_script_kb")
+
+
+def _prefs():
+    try:
+        entry = bpy.context.preferences.addons.get(PACKAGE)
+        return entry.preferences if entry else None
+    except Exception:
+        return None
+
+
+def get(name, default):
+    prefs = _prefs()
+    return getattr(prefs, name, default) if prefs else default
+
+
+def auto_start():
+    return bool(get("auto_start", True))
+
+
+def request_timeout():
+    return int(get("request_timeout", 600))
+
+
+def max_script_bytes():
+    return int(get("max_script_kb", 32)) * 1024

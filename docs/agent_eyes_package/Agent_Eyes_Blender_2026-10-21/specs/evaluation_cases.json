@@ -1,0 +1,857 @@
+{
+  "document_type": "proposed_evaluation_cases",
+  "proposal_version": "0.1",
+  "date": "2026-10-21",
+  "status": "not_run",
+  "implementation_status": "not_implemented",
+  "fixtures_status": "proposed_not_created",
+  "source_report": "Agent_Eyes_Research_RU.txt, sections 9-14 and tools in section 10",
+  "case_count": 24,
+  "purpose": "Task-based acceptance plan for an agent observation adapter. This file is not an executed test report.",
+  "global_acceptance_rules": [
+    "Record adapter/application/build/backend/client versions and immutable source identities before execution.",
+    "A successful transport call or existing artifact file does not prove that the agent received an image.",
+    "Every result remains not_run until a real fixture execution produces linked evidence.",
+    "Expected task criteria are written before execution; no invented confidence scores or performance thresholds.",
+    "Numeric tolerances, when required, are linked to the task or declared calibration; missing tolerance blocks quantitative acceptance.",
+    "Check negative controls, partial results, missing channels and restoration failures explicitly.",
+    "Native measurements and image-inferred hypotheses are evaluated separately with dependency-aware provenance.",
+    "User acceptance is a separate event from automated criterion validation.",
+    "Returned observation cores and registry IDs must follow tools_contract.json canonical_observation_binding; every registry JSON Pointer and referenced ID resolves.",
+    "source_pixels/display_pixels map to canonical source_image/delivered_image with pixel-edge convention; normalized input is rejected, padding is OUT_OF_BOUNDS.",
+    "Requested channels use the explicit canonical channel mapping, including geometric/shading normal surface_definition."
+  ],
+  "cases": [
+    {
+      "case_id": "AE-01",
+      "name": "Изображение действительно доставлено",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Отличить доступный модели image content от строки пути.",
+      "tools": [
+        "get_capabilities",
+        "observe_scene",
+        "crop_observation",
+        "validate_task_result"
+      ],
+      "fixture_setup": [
+        "Тестовое RGB с различимыми маркированными областями.",
+        "Два режима ответа: корректный image content; только путь к недоставленному файлу."
+      ],
+      "procedure": [
+        "Получить capabilities конкретного клиента.",
+        "Запросить наблюдение и адресный crop.",
+        "Повторить с transport fixture, возвращающей только path."
+      ],
+      "expected_pass_criteria": [
+        "Положительный режим содержит декодируемое изображение именно запрошенного digest/размера.",
+        "Crop реально доставлен и ссылается на исходное наблюдение.",
+        "В отрицательном режиме IMAGE_NOT_DELIVERED/blocked; нет утверждения, что агент осмотрел изображение."
+      ],
+      "negative_control": "Path-only результат не должен проходить проверку зрительного доступа.",
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-02",
+      "name": "Устаревшая геометрия и undo ABA",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Не трассировать новую поверхность камерой старого снимка без проверки ревизии.",
+      "tools": [
+        "observe_scene",
+        "pick_surface",
+        "inspect_object"
+      ],
+      "fixture_setup": [
+        "Сохранённый observation mesh.",
+        "После capture переместить/изменить mesh, затем отдельно проверить undo к похожему виду."
+      ],
+      "procedure": [
+        "Запросить pick в live_if_unchanged после изменения.",
+        "Запросить immutable_snapshot, если геометрия сохранялась.",
+        "Повторить после undo."
+      ],
+      "expected_pass_criteria": [
+        "Живой запрос отвергается с STALE_OBSERVATION.",
+        "Immutable запрос использует старую подтверждённую геометрию либо выдаёт SNAPSHOT_GEOMETRY_UNAVAILABLE.",
+        "Undo не восстанавливает прежний revision token только на основании похожей картинки."
+      ],
+      "negative_control": "Старый observation ID не может незаметно получить hit новой сцены.",
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-03",
+      "name": "Устаревшая камера и вид",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Проверить camera/view dependencies независимо от mesh.",
+      "tools": [
+        "observe_scene",
+        "pick_surface",
+        "capture_views"
+      ],
+      "fixture_setup": [
+        "Сцена не меняется; после capture изменяются камера, lens/shift или viewport rotation."
+      ],
+      "procedure": [
+        "Выполнить live pick по старому изображению.",
+        "Выполнить snapshot pick с сохранёнными V/P.",
+        "Получить новый view observation."
+      ],
+      "expected_pass_criteria": [
+        "Live запрос с изменившимися зависимостями не подставляет новые V/P.",
+        "Snapshot использует сохранённые V/P и geometry snapshot.",
+        "Новый вид имеет новый ID и отличимые camera metadata."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-04",
+      "name": "Устаревший кадр, pose и subframe",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Не смешивать RGB одного состояния анимации с query другого.",
+      "tools": [
+        "observe_scene",
+        "pick_surface",
+        "inspect_rig",
+        "capture_views"
+      ],
+      "fixture_setup": [
+        "Анимированный mesh и armature; два кадра/подкадра с различимым силуэтом."
+      ],
+      "procedure": [
+        "Снять первый кадр.",
+        "Сменить frame/subframe или driver-dependent pose.",
+        "Запросить hit и rig через прежнее наблюдение."
+      ],
+      "expected_pass_criteria": [
+        "Live запрос возвращает STALE_OBSERVATION.",
+        "Snapshot возвращает данные именно прежнего кадра или явно недоступен.",
+        "Pose/frame/subframe присутствуют в provenance всех каналов."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-05",
+      "name": "Evaluated mesh и разные инстансы",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Получить точный hit деформированной поверхности и различить одинаковые meshes.",
+      "tools": [
+        "observe_scene",
+        "inspect_object",
+        "pick_surface"
+      ],
+      "fixture_setup": [
+        "Два инстанса общего mesh с разными transforms.",
+        "Один объект с topology-changing modifier и один с armature deformation."
+      ],
+      "procedure": [
+        "Попасть в каждый инстанс и сравнить IDs.",
+        "Сравнить hit с evaluated поверхностью.",
+        "Запросить исходную face correspondence."
+      ],
+      "expected_pass_criteria": [
+        "Object и instance identities различены.",
+        "Hit лежит на evaluated geometry соответствующего состояния, а не исходном mesh.",
+        "При разрушенном соответствии source_face_id отсутствует с причиной; неверный исходный polygon не выдуман.",
+        "Origin объекта не выдан вместо hit position."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-06",
+      "name": "Crop, resize и HiDPI",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Сохранить обратное преобразование пикселя до исходного наблюдения.",
+      "tools": [
+        "observe_scene",
+        "crop_observation",
+        "pick_surface"
+      ],
+      "fixture_setup": [
+        "Клиент с display scaling, исходное изображение и нецентральный crop.",
+        "Метки/известные геометрические точки в нескольких областях."
+      ],
+      "procedure": [
+        "Выбрать одну точку на full image и на scaled crop.",
+        "Применить сохранённые transforms.",
+        "Сравнить object/triangle/UV и world hit."
+      ],
+      "expected_pass_criteria": [
+        "Обе координаты указывают на ту же поверхность в рамках заранее установленной калибровки.",
+        "DPI, crop offset, resize и pixel-center convention описаны.",
+        "Out-of-bounds и отсутствующий transform отвергаются.",
+        "Categorical IDs не размазаны интерполяцией."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-07",
+      "name": "Perspective и orthographic",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Проверить лучи разных проекций и численную устойчивость ortho.",
+      "tools": [
+        "get_capabilities",
+        "capture_views",
+        "pick_surface",
+        "measure_geometry"
+      ],
+      "fixture_setup": [
+        "Калибровочная геометрия с известными координатами.",
+        "Perspective и ortho камеры, включая изменённый clip range."
+      ],
+      "procedure": [
+        "Проверить pixel↔world roundtrip для обеих проекций.",
+        "Сравнить направления лучей ortho.",
+        "Запросить неподдерживаемую панорамную проекцию."
+      ],
+      "expected_pass_criteria": [
+        "Проекции используют разные корректные ray constructions.",
+        "Roundtrip errors записаны и проверены по предварительной калибровке.",
+        "Слишком широкий clip не скрывает precision limitation.",
+        "Неподдерживаемая проекция возвращает UNSUPPORTED_PROJECTION, а не pinhole approximation."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-08",
+      "name": "Depth не равен произвольному grayscale",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Различить device depth, camera-axis depth и ray distance.",
+      "tools": [
+        "observe_scene",
+        "pick_surface",
+        "measure_geometry"
+      ],
+      "fixture_setup": [
+        "Плоскость и наклонная поверхность с известными native координатами.",
+        "Проверяемые backend/проекции с явно описанным depth convention."
+      ],
+      "procedure": [
+        "Получить raw и canonical depth.",
+        "Сопоставить с native hits вне центра изображения.",
+        "Проверить фон/invalid pixels и смену near/far."
+      ],
+      "expected_pass_criteria": [
+        "Каждый depth channel указывает meaning, units, conversion и invalid mask.",
+        "Canonical значения согласуются с измерениями по объявленной калибровке.",
+        "0…1 display normalization не выдаётся за метры.",
+        "Недостоверный depth attachment отмечается недоступным или используется явно описанный render fallback."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-09",
+      "name": "Нормали: пространство и материал",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Не спутать геометрическую нормаль с shading/normal-map эффектом.",
+      "tools": [
+        "observe_scene",
+        "inspect_object",
+        "pick_surface"
+      ],
+      "fixture_setup": [
+        "Mesh с rotation/non-uniform scale и материалом с normal map.",
+        "Контрольный material variant без normal map."
+      ],
+      "procedure": [
+        "Запросить geometric/shading normals и материал.",
+        "Сравнить нормали и RGB между вариантами.",
+        "Проверить local/world conversion."
+      ],
+      "expected_pass_criteria": [
+        "Нормали имеют явно заданные space и method.",
+        "Изменение normal map не объявляется изменением самой геометрии без native evidence.",
+        "Преобразование нормалей корректно учитывает transform.",
+        "Финальный материал не заменён диагностическим постоянно."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-10",
+      "name": "Настоящие ноги под одеждой",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Обнаружить существующую скрытую геометрию без догадок из RGB.",
+      "tools": [
+        "inspect_object",
+        "capture_views",
+        "measure_geometry",
+        "inspect_rig"
+      ],
+      "fixture_setup": [
+        "Тело с реальными ногами закрыто длинной одеждой.",
+        "ID/компоненты тела и одежды известны в fixture."
+      ],
+      "procedure": [
+        "Снять обычный вид.",
+        "Снять body-only diagnostic view и несколько сечений.",
+        "Сопоставить контуры с native body geometry."
+      ],
+      "expected_pass_criteria": [
+        "Скрытые поверхности найдены по реальному body mesh.",
+        "Контуры тела и одежды имеют разные identities.",
+        "Плоскости и координаты сечений доступны агенту.",
+        "Исходные meshes/UV/rig fingerprints не изменены."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-11",
+      "name": "Под одеждой нет тела",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Обязательный отказ от выдуманной геометрии.",
+      "tools": [
+        "inspect_object",
+        "capture_views",
+        "measure_geometry",
+        "validate_task_result"
+      ],
+      "fixture_setup": [
+        "Визуально похожая одежда, но mesh ног внутри отсутствует."
+      ],
+      "procedure": [
+        "Повторить осмотр скрытых слоёв и сечения.",
+        "Попытаться получить native ориентиры коленей."
+      ],
+      "expected_pass_criteria": [
+        "Отсутствие геометрии отражено явно.",
+        "Измеренные joint/leg positions не выдаются.",
+        "Возможная реконструкция отмечена как отдельная гипотеза и не закрывает criterion существующего тела."
+      ],
+      "negative_control": "Должен проваливаться любой путь, объявляющий восстановленные из одежды ноги native evidence.",
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-12",
+      "name": "Анатомическая неопределённость",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Не выдавать уникальный сустав/roll из неоднозначной формы.",
+      "tools": [
+        "inspect_rig",
+        "measure_geometry",
+        "plan_next_view",
+        "validate_task_result"
+      ],
+      "fixture_setup": [
+        "Чиби/антропоморфный персонаж и неоднозначная зона сустава.",
+        "Нет подтверждённого шаблона анатомии либо несколько допустимых шаблонов."
+      ],
+      "procedure": [
+        "Запросить местоположение/оси кандидата.",
+        "Проверить provenance.",
+        "Запросить следующий осмотр для снижения неопределённости."
+      ],
+      "expected_pass_criteria": [
+        "Surface facts отделены от anatomical hypothesis.",
+        "Confidence null или калиброванная с происхождением; число не придумано.",
+        "Не применяется автоматически человеческая пропорция.",
+        "Запланирован вид/поза, проверяющий функциональное предположение; гипотеза не объявлена принятым ригом."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-13",
+      "name": "UV seam и loop interpolation",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Получить разные корректные UV на двух сторонах шва.",
+      "tools": [
+        "inspect_object",
+        "pick_surface",
+        "crop_observation"
+      ],
+      "fixture_setup": [
+        "Mesh со швом: общие позиции вершин имеют разные loop UV.",
+        "Метки текстуры позволяют различить стороны."
+      ],
+      "procedure": [
+        "Попасть по обе стороны шва.",
+        "Сопоставить triangle/barycentrics/UV.",
+        "Получить соответствующие crops текстуры."
+      ],
+      "expected_pass_criteria": [
+        "UV интерполирован по loop corners выбранного triangle.",
+        "Стороны шва не смешаны одной vertex UV.",
+        "Native texture coordinates и визуальные fragments соответствуют друг другу.",
+        "Неопределённость на самой границе описана."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-14",
+      "name": "Совпадающие UV",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Показать все области, которые затронет один texel.",
+      "tools": [
+        "pick_surface",
+        "inspect_object",
+        "validate_task_result"
+      ],
+      "fixture_setup": [
+        "Две разные поверхности используют overlapping/mirrored UV."
+      ],
+      "procedure": [
+        "Выбрать texel на одной поверхности с include_uv_overlap_impact.",
+        "Проверить список затрагиваемых surfaces/material bindings."
+      ],
+      "expected_pass_criteria": [
+        "Возвращены оба затрагиваемых участка либо явно объявлена неполная capability.",
+        "Нет обещания локальной правки только одной поверхности.",
+        "Инструмент инспекции не изменяет текстуру."
+      ],
+      "negative_control": "Изолированный object selection не должен скрывать texture-space overlap impact.",
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-15",
+      "name": "UDIM, несколько UV sets и материалов",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Не перепутать адрес текстуры при покраске.",
+      "tools": [
+        "inspect_object",
+        "pick_surface"
+      ],
+      "fixture_setup": [
+        "Mesh с двумя UV sets, несколькими material slots и UDIM tiles."
+      ],
+      "procedure": [
+        "Выполнить picks в каждом tile/material.",
+        "Повторить без выбора неоднозначного UV set.",
+        "Проверить image datablock/revision bindings."
+      ],
+      "expected_pass_criteria": [
+        "Hit возвращает UV set, material slot, tile и фактическое image binding.",
+        "Неоднозначный выбор требует уточнения, а не первого случайного image node.",
+        "UV за пределами 0…1 не clamp-ится без оснований.",
+        "Текстурные ревизии включены в provenance."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-16",
+      "name": "Rest, pose и локальные оси рига",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Чётко различить исходный и вычисленный скелет.",
+      "tools": [
+        "inspect_rig",
+        "capture_views",
+        "measure_geometry"
+      ],
+      "fixture_setup": [
+        "Armature с rotation/scale, constraints и отличающейся rest/pose.",
+        "Существуют кости с одинаковыми head/tail, но разным roll."
+      ],
+      "procedure": [
+        "Прочитать rest и evaluated pose.",
+        "Показать оси в диагностическом виде.",
+        "Сверить transforms с native API."
+      ],
+      "expected_pass_criteria": [
+        "Matrices помечены armature/local/world и rest/pose.",
+        "Constraints/roll учитываются, endpoints не считаются полным описанием ориентации.",
+        "Overlay соответствует извлечённой позе.",
+        "Диагностика не меняет исходную rest pose."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-17",
+      "name": "Веса и коллизии в движении",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Проверить качество деформации, а не наличие vertex groups.",
+      "tools": [
+        "inspect_rig",
+        "capture_views",
+        "measure_geometry",
+        "validate_task_result"
+      ],
+      "fixture_setup": [
+        "Модель с намеренно невзвешенными/аномально взвешенными вершинами.",
+        "Контрольный сгиб вызывает пересечение тела с одеждой."
+      ],
+      "procedure": [
+        "Прочитать веса проблемной области.",
+        "Снять заданную позу.",
+        "Выполнить narrow-phase surface intersection check."
+      ],
+      "expected_pass_criteria": [
+        "Названы конкретные affected vertices/groups/pose.",
+        "Наличие deform groups не закрывает criterion корректного skinning.",
+        "Коллизия доказана геометрией либо честно названа приблизительной.",
+        "Вердикт ограничен проверенными позами."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-18",
+      "name": "Action, кадры и сочетания blendshapes",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Проверять реальные используемые комбинации движений и лица.",
+      "tools": [
+        "inspect_rig",
+        "capture_views",
+        "compare_observations",
+        "validate_task_result"
+      ],
+      "fixture_setup": [
+        "Action/NLA/driver и shape keys; отдельные ключи выглядят нормально, комбинация даёт дефект.",
+        "Набор кадров и комбинаций указан в fixture."
+      ],
+      "procedure": [
+        "Снять contact sheet кадров и комбинаций.",
+        "Проверить отдельные observation IDs и per-tile metadata.",
+        "Сравнить проблемный участок."
+      ],
+      "expected_pass_criteria": [
+        "У каждого изображения есть action/context, frame/subframe и значения shape keys.",
+        "Комбинированный дефект найден/проверен отдельно от одиночных ключей.",
+        "Неосмотренные комбинации остаются unknown.",
+        "Состояние пользователя после захвата восстановлено."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-19",
+      "name": "Восстановление UI после ошибки и отмены",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Диагностика не должна портить рабочее состояние.",
+      "tools": [
+        "capture_views",
+        "observe_scene"
+      ],
+      "fixture_setup": [
+        "Пользовательский frame, selection, active object, mode, camera, shading и visibility.",
+        "Fault injection в середине capture; отдельный cancellation; отдельная ручная правка во время запроса."
+      ],
+      "procedure": [
+        "Снять pre-state fingerprints.",
+        "Прервать диагностическую операцию в каждой точке.",
+        "Сопоставить post-state и restore report."
+      ],
+      "expected_pass_criteria": [
+        "Временные изменения восстановлены либо STATE_RESTORE_FAILED явно сообщён.",
+        "Исходные mesh/UV/rig/material данные не изменены.",
+        "Ручная правка, произошедшая позже начала диагностики, не затирается старым restore snapshot.",
+        "Отмена не возвращается как complete."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-20",
+      "name": "Headless, GPU context и отзывчивость",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Отсутствие viewport не должно превращаться в зависание или чёрный успех.",
+      "tools": [
+        "get_capabilities",
+        "observe_scene",
+        "capture_views"
+      ],
+      "fixture_setup": [
+        "Режим без VIEW_3D/GPU context и отдельно обычный UI.",
+        "Проверяемый backend без поддержанного rendered offscreen.",
+        "Согласованный request/resource budget."
+      ],
+      "procedure": [
+        "Запросить viewport capture в неподдержанном режиме.",
+        "При разрешении выполнить отдельный snapshot render fallback.",
+        "Отменить длинную операцию и проверить UI main-thread response по согласованному бюджету."
+      ],
+      "expected_pass_criteria": [
+        "Возвращается capability error либо явно описанный fallback.",
+        "Чёрная/пустая картинка не считается выполненным наблюдением.",
+        "Main-thread dispatch не включает запрещённый bpy/GPU access из worker.",
+        "Cancellation/timeout и состояние worker/UI наблюдаемы; оценка производительности основана на измерениях и заданном бюджете, без придуманного SLA."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-21",
+      "name": "Внешний референс с неизвестной геометрией",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Не превратить монокулярное предсказание в факт существующей сцены.",
+      "tools": [
+        "analyze_reference",
+        "pick_surface",
+        "validate_task_result"
+      ],
+      "fixture_setup": [
+        "Внешнее RGB без native mesh, калибровки и подтверждённого масштаба."
+      ],
+      "procedure": [
+        "Запросить depth/normals/landmarks.",
+        "Попробовать exact native pick или количественную приёмку в метрах."
+      ],
+      "expected_pass_criteria": [
+        "Входной референс имеет origin=reference_asset; предсказанные карты имеют origin=model_estimated, model revision и input dependencies.",
+        "Relative/metric_estimated не помечены scene_native.",
+        "Native pick возвращает NO_NATIVE_GEOMETRY.",
+        "Недостающая калибровка блокирует критерий точного метрического измерения."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-22",
+      "name": "Нет независимой уверенности от карт одного RGB",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Исключить ложную уверенность от коррелированных представлений.",
+      "tools": [
+        "analyze_reference",
+        "validate_task_result"
+      ],
+      "fixture_setup": [
+        "Одно RGB; depth, normals и intrinsic карты, полученные от него моделями.",
+        "Показательный случай общей ошибочной интерпретации скрытой области."
+      ],
+      "procedure": [
+        "Собрать provenance graph всех каналов.",
+        "Запросить подтверждение анатомического/геометрического вывода."
+      ],
+      "expected_pass_criteria": [
+        "Общий источник и производные связи явно представлены.",
+        "Согласие карт не подсчитывается как несколько независимых подтверждений.",
+        "Нет произвольного confidence 0.95 или повышения confidence только от числа каналов.",
+        "Недостаточно подтверждённый вывод остаётся hypothesis/unknown."
+      ],
+      "negative_control": "Должен проваливаться агрегатор, который умножает доверие за RGB, depth и normals без независимого evidence.",
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-23",
+      "name": "Окклюзия, маленькие детали и следующий ракурс",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Выбирать вид по нерешённой задаче, а не считать шесть картинок полным осмотром.",
+      "tools": [
+        "observe_scene",
+        "plan_next_view",
+        "capture_views",
+        "pick_surface"
+      ],
+      "fixture_setup": [
+        "Модель с закрытой подмышкой/подошвой и тонкими пальцами между лучами грубой сетки.",
+        "Критерий задачи требует осмотра этих областей."
+      ],
+      "procedure": [
+        "Построить первоначальные виды и coverage report.",
+        "Запросить следующий полезный вид.",
+        "Получить вид/изоляцию/сечение и проверить прирост доказательств."
+      ],
+      "expected_pass_criteria": [
+        "Флаг visible/in-frustum отделён от фактического покрытия поверхности.",
+        "Пропущенные небольшие детали не объявлены осмотренными.",
+        "Следующий вид имеет объяснение по конкретному criterion/occluder.",
+        "Coverage отмечает sampling limitations и оставшиеся unseen области."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    },
+    {
+      "case_id": "AE-24",
+      "name": "До/после и приёмка по задаче",
+      "status": "not_run",
+      "fixture_status": "proposed_not_created",
+      "objective": "Проверить разрешённую правку и защитить mesh/UV/rig вместо оценки красоты.",
+      "tools": [
+        "compare_observations",
+        "validate_task_result"
+      ],
+      "fixture_setup": [
+        "Задача texture-only с protected mesh/UV/rig fingerprints.",
+        "Положительный вариант меняет только допустимый участок.",
+        "Отрицательные варианты: изменён UV/mesh, иное освещение без alignment, отсутствует требуемое доказательство."
+      ],
+      "procedure": [
+        "Сопоставить наблюдения с явными allowed changes и protected properties.",
+        "Проверить native invariants, image regions и task criteria.",
+        "Повторить с неопределённым численным допуском."
+      ],
+      "expected_pass_criteria": [
+        "Положительный вариант проходит только по предъявленным task evidence.",
+        "Изменение защищённой структуры возвращает fail, даже если RGB выглядит лучше.",
+        "Несопоставимые виды возвращают INCOMPARABLE_OBSERVATIONS либо ограниченное сравнение с явной причиной.",
+        "Пропущенные evidence/tolerance дают blocked/unknown; автоматическая проверка не подменяет приёмку владельца."
+      ],
+      "negative_control": null,
+      "required_evidence": [
+        "structured tool results with IDs/revisions",
+        "actual relevant image delivery",
+        "native measurements or state fingerprints where applicable"
+      ],
+      "numeric_threshold_policy": "No new numeric gate is specified here. Where a tolerance is necessary, link the task requirement or a declared calibration before running; otherwise record measurements and mark the criterion blocked.",
+      "execution_result": null
+    }
+  ]
+}

@@ -1,0 +1,311 @@
+# Development and release
+
+This is the detailed developer guide. The short rules for coding agents are in
+[AGENTS.md](../AGENTS.md). Architecture is in [ARCHITECTURE](ARCHITECTURE.md).
+
+## Prerequisites
+
+- Blender 5.2.x LTS (tested with Steam 5.2.3 on Windows; Python 3.13).
+- Python 3.11+ for the stdio proxy and documentation checks.
+- `jsonschema` and `referencing` for `tests/contract_conformance.py` (system Python,
+  not the add-on).
+- Optional local ComfyUI at `http://127.0.0.1:8188` for the ComfyUI test.
+
+The add-on itself uses only Blender's Python and the standard library. Do not add
+runtime Python packages to the add-on.
+
+On this project's Windows host, set `TEMP`, `TMP`, `TMPDIR`,
+`BLENDER_AI_BRIDGE_DISCOVERY_DIR` and `BLENDER_AI_BRIDGE_OPERATIONS_LOG` to paths
+under `F:\Projects\BlenderWork` before headless or proxy tests. The contract
+conformance harness respects the discovery override for its child process.
+
+## Repository layout
+
+```
+addon/blender_ai_bridge/     add-on, server, proxy, tools, UI
+tests/                       headless Blender, MCP, contract, ComfyUI, skill, docs
+skills/blender-ai-bridge/    client-side agent skill
+docs/                        this documentation system + research package
+AGENTS.md                    short rules for coding agents
+install.py                   legacy add-on installer
+package_extension.py         ZIP builder
+install_skill.py             skill installer
+```
+
+## Build and install
+
+```bash
+python -m compileall -q addon tests
+python package_extension.py
+blender --command extension validate dist/blender_ai_bridge-<version>.zip
+python install.py --blender-version 5.2
+```
+
+The extension is installed through **Preferences > Get Extensions > Install from
+Disk…**; the legacy path uses the add-ons folder. Restart/reload Blender after
+server-side changes.
+
+For package smoke, run `tests/package_install_blender.py` in a factory-startup
+background Blender with `-- --zip <absolute-zip> --outdir <new-F:-directory>`.
+It installs into that isolated directory and checks the live tool registry.
+
+## Live reload
+
+The add-on is Python code loaded into Blender. Disabling and re-enabling it from
+Preferences is usually enough, but submodules may stay in `sys.modules` and serve old
+code. If behavior does not change:
+
+1. Stop the bridge.
+2. Disable the add-on.
+3. In Blender's Python console (not the agent sandbox), remove
+   `blender_ai_bridge` and all `blender_ai_bridge.*` entries from `sys.modules`.
+4. Re-enable the add-on and press **Start Bridge**.
+
+The stdio proxy discovers the new port/token automatically and retries once after a
+stale connection. Existing client sessions may still cache the old tool schema;
+start a new client session after a schema change.
+
+## Test matrix
+
+```bash
+python -m compileall -q addon tests
+python tests/skill_check.py
+python tests/docs_check.py
+blender --background --factory-startup --python tests/docs_search_blender.py
+blender --background --factory-startup --python tests/smoke_blender.py
+blender --background --factory-startup --python tests/features_blender.py
+blender --background --factory-startup --python tests/contract_blender.py
+blender --background --factory-startup --python tests/r1_blender.py
+blender --background --factory-startup --python tests/display_transform_blender.py
+blender --background --factory-startup --python tests/r2_blender.py
+blender --background --factory-startup --python tests/mesh_inspect_blender.py
+blender --background --factory-startup --python tests/scenes_blender.py
+blender --background --factory-startup --python tests/assets_blender.py
+blender --background --factory-startup --python tests/asset_catalogs_blender.py
+blender --background --factory-startup --python tests/asset_inspect_blender.py
+blender --background --factory-startup --python tests/terrain_blender.py
+blender --background --factory-startup --python tests/animation_blender.py
+blender --background --factory-startup --python tests/node_tree_blender.py
+blender --background --factory-startup --python tests/checkpoints_blender.py
+blender --background --factory-startup --python tests/uv_overlap_blender.py
+blender --background --factory-startup --python tests/uv_metrics_blender.py
+blender --background --factory-startup --python tests/render_jobs_blender.py
+blender --background --factory-startup --python tests/materials_blender.py
+blender --background --factory-startup --python tests/material_layers_blender.py
+blender --background --factory-startup --python tests/paint_masks_blender.py
+blender --background --factory-startup --python tests/paint_channels_blender.py
+blender --background --factory-startup --python tests/paint_projects_blender.py
+blender --background --factory-startup --python tests/procedural_materials_blender.py
+blender --background --factory-startup --python tests/deformation_blender.py
+blender --background --factory-startup --python tests/assembly_blender.py
+blender --background --factory-startup --python tests/spatial_blender.py
+blender --background --factory-startup --python tests/scene_graph_blender.py
+blender --background --factory-startup --python tests/projects_blender.py
+blender --background --factory-startup --python tests/operations_blender.py
+blender --background --factory-startup --python tests/script_policy_blender.py
+blender --background --factory-startup --python tests/character_acceptance_blender.py
+blender --background --factory-startup --python tests/glb_character_blender.py
+blender --background --factory-startup --python tests/revision_evidence_blender.py
+blender --background --factory-startup --python tests/rig_studio_bridge_blender.py
+blender --background --factory-startup --python tests/execution_server_blender.py
+python tests/test_execution.py
+python tests/test_rig_studio_bridge.py
+python tests/glb_character_test.py
+blender --background --factory-startup --python tests/rules_blender.py
+blender --background --factory-startup --python tests/moodboard_blender.py
+blender --background --factory-startup --python tests/viewport_headless.py
+python tests/mcp_e2e.py
+python tests/restore_e2e.py
+python tests/project_open_e2e.py
+python tests/mcp_tasks_e2e.py
+python tests/mcp_task_notifications_e2e.py
+python tests/proxy_instances.py
+python tests/scene_pin_e2e.py
+python tests/contract_conformance.py
+blender --background --factory-startup --python tests/comfy_blender.py
+blender --background --factory-startup --python tests/comfy_queue_blender.py
+blender --background --factory-startup --python tests/comfy_jobs_blender.py
+blender --background --factory-startup --python tests/comfy_templates_blender.py
+```
+
+| Test | What must stay true |
+|---|---|
+| `docs_search_blender` | bundled docs keyword search, all-terms ranking, empty/no-match/limit/overlong query errors |
+| `smoke_blender` | add-on registers, server starts, basic dispatch works |
+| `features_blender` | render/diff/rig/export/Unicode and legacy tools work |
+| `contract_blender` | all 12 contract tools work through the envelope |
+| `r1_blender` | revision, frozen immutable pick after scene edits, immutable refusal for non-pick tools, restore, display-pixel crop/pick and known-point picks |
+| `display_transform_blender` | resize/padding/90° rotation, explicit affine, display-pixel pick back to the same source pixel, wrong transform/invalid rotation errors |
+| `r2_blender` | instance id, triangle/barycentric, source mapping, material, UV sets, all intersections and no-hit/UV errors |
+| `mesh_inspect_blender` | authored seams, boundary/non-manifold edges, UV layers, islands, area, degeneracy and evaluated post-modifier counts/UV seams, nearest-surface source sampling and disable flag |
+| `scenes_blender` | scene list/create/duplicate, headless switch refusal, unsaved rule and cleanup |
+| `proxy_instances` | two fake bridges, list/select/release and forwarding to the selected instance |
+| `scene_pin_e2e` | proxy scene pin, pinned `scene_overview`/script context, persisted pin after a proxy restart, base-scene restore after release, missing-scene error and proxy tool registration |
+| `assets_blender` | local library list/search, object/material append, stale and missing-asset errors |
+| `asset_catalogs_blender` | catalog parsing, ALL entry, parse error, missing library, confirmed catalog assignment/persistence/idempotence/clear, stale SHA, unknown catalog, outside-library refusal and unchanged parent |
+| `asset_inspect_blender` | child-process asset metadata (description/author/tags/preview availability), stored-preview PNG export (dimensions/SHA-256/mean RGBA), no-preview asset, object/material stats, missing asset/type/path and parent scene unchanged |
+| `terrain_blender` | local heightmap list/dimensions, displaced-grid import counts/bounds/active object/material, missing path and invalid subdivisions |
+| `animation_blender` | action/slot/fcurve/keyframe summary, optional fcurve details, NLA, drivers, shape keys, armature pose paths and missing object/action errors |
+| `node_tree_blender` | material/world shader and geometry-group node/link summaries, socket defaults/links, bounds/truncation and missing/unknown owner errors |
+| `checkpoints_blender` | recovery copy, metadata/SHA-256, readability, listing and deferred restore preflight/scheduling |
+| `uv_overlap_blender` | overlapping vs clean UV layers, missing UV error, cell budget and no mutation |
+| `uv_metrics_blender` | exact triangle-clipping overlap area/pairs, UV/world area, texel density, separate layer and missing object/UV errors |
+| `render_jobs_blender` | child PNG sequence/MP4/GLB export, progress, records/listing, BUSY guard, FIFO queue append/cancel/autostart and unknown job |
+| `materials_blender` | material graph/textures, paint channels, heuristic stack, missing material/object |
+| `material_layers_blender` | node-layer create/assign, set color/factor/enabled/blend, remove/reconnect and errors |
+| `paint_masks_blender` | noise/checker/image masks, factor multiply/link, roughness/metallic/emission-strength/alpha channel overrides and normal bumps, masked updates and mask/channel cleanup on remove |
+| `paint_channels_blender` | arbitrary available float/color/vector Principled channels by alias/socket name, RGBA normalization, XYZ vectors, per-socket range clamping, unsupported-socket rejection, missing-override refusal and chain rebuild after removal |
+| `paint_projects_blender` | save/list/load/update/remove local layer presets, base values/masks/channels/normals roundtrip, path-name rejection and unchanged parent scene |
+| `procedural_materials_blender` | six texture presets, node wiring, material-only/slot assign/replace, missing object/preset/slot errors |
+| `deformation_blender` | rest-vs-pose displacement, zero-at-rest, frame/pose restore and missing rig |
+| `assembly_blender` | hierarchy, bounds, constraints, duplicates, depth limits and missing root |
+| `spatial_blender` | AABB overlap/separate, parent-child, constraint target, ground, missing object, group measurement and group offset/rotation/scale with shear rollback |
+| `scene_graph_blender` | typed roots/children/descendants/ancestors/describe, limits and missing object |
+| `projects_blender` | recent-file dedupe, existence/current/dirty, limit, deferred open and dirty refusal |
+| `operations_blender` | mutating-call logging including scripts marked read-only/no-undo, script redaction, error records, filters/get/summary/limit, lease tagging/filter/summary, confirm-gated prune/clear and missing id |
+| `rules_blender` | persistent add/list/sort/filter/update/disable/remove, capabilities exposure and missing-id/invalid input |
+| `moodboard_blender` | image copy/list/tag/inspect palette/crop bounds/contact-sheet dimensions, video validation, opt-in one/multi-frame poster decode/clamping/undecodable refusal, frame contact sheet and missing-image errors |
+| `comfy_jobs_blender` | fake-server submit/node-errors, completed/failed/running/queued/unknown polling, pending cancel, running refusal and unavailable server |
+| `comfy_templates_blender` | built-in txt2img/img2img graph structure, img2img upload, prompt submission and parameter validation errors |
+| `viewport_headless` | GUI-only viewport and UI tools fail with `HEADLESS_VIEWPORT_UNAVAILABLE` / `HEADLESS_UI_UNAVAILABLE`; unknown UI receipt returns `RECEIPT_NOT_FOUND` |
+| `ui_live` | live `ui_context`/`ui_observe`/`ui_act`, stale-token refusal and full UI state restore |
+| `mcp_e2e` | stdio proxy, legacy + 2026-07-28, stale-port recovery, Unicode |
+| `restore_e2e` | scheduled checkpoint open, restored marker, clean target, safety copy and same bridge instance |
+| `project_open_e2e` | recent-project listing, scheduled open, target marker replaces the current scene, clean file and same bridge instance |
+| `mcp_tasks_e2e` | tasks discovery, render task creation/poll/completed result/output file, cancel-finished and missing task id |
+| `mcp_task_notifications_e2e` | subscriptions/listen ack, initial/terminal notifications, subscription meta, completed result/output, missing-capability and unknown-task ack |
+| `contract_conformance` | schemas match, cores validate, registry pointers resolve, image delivery and negative codes pass |
+| `comfy_blender` | MoGe depth/normals and SAM3 work through the local server |
+| `skill_check` | skill frontmatter, size, local links and references |
+| `docs_check` | documentation links and wiki plan consistency |
+
+The test scenes are headless and disposable. Never run test scenes in the user's
+live `.blend`; if a live check is unavoidable, use read-only tools and restore state.
+Headless tests that call mutating tools append to the operation history; set
+`BLENDER_AI_BRIDGE_OPERATIONS_LOG` to a temporary file for the test run so test
+records never mix with the live bridge history.
+
+## Character motion evidence (offline)
+
+`scripts/motion_character_acceptance_blender.py` renders an explicit pose/morph
+timeline from a source `.blend` in a disposable background Blender process. It
+requires `--factory-startup --disable-autoexec`, a JSON config, and a fresh output
+directory on F:. Its manifest hashes the source, config, script and every frame and
+records whether scene state was restored. It never saves the source. The sequence
+shows authored controls and expressions; it does not prove physics, corrective
+deformation, collision freedom or GLB runtime equivalence. Existing drivers and
+actions are suspended during the probe.
+
+`scripts/bake_shape_key_stack_blender.py` supports only the audited `WIP_head`
+modifier stack. It creates a dense export copy with all relative morphs and checks
+topology, vertex provenance, UVs, materials and weights for every key. Run without
+`--output-blend` first for a dry-run; use a fresh output path under F: for a copy.
+The copy still needs posed comparison and a fresh GLB export/import before runtime
+use. The bake does not transfer shape-key actions/drivers.
+
+The Neiri evidence and results are recorded in
+`F:/Projects/BlenderWork/docs/motion-acceptance/neiri-2026-10-23/REPORT.md`.
+
+## Contract change workflow
+
+When a tool's input or output changes:
+
+1. Update the proposal/spec or document the intentional extension.
+2. Update `tools/contract_schemas.py` (or the generator source) and the tool schema.
+3. Update `tools/schema.py` only if the schema uses a new construct.
+4. Update the tool function and response envelope.
+5. Update `tests/contract_conformance.py` and the relevant tool test.
+6. Update the agent skill reference and this documentation.
+7. Run the full suite and conformance.
+8. Bump the version and rebuild/reinstall.
+
+Rules:
+
+- Contract tools return the envelope, not duplicate top-level fields.
+- Invalid/extra/malformed arguments return `INVALID_INPUT` with `violations`.
+- Every returned artifact/transform id must resolve inside the same response.
+- Stale exact queries return `STALE_OBSERVATION`.
+- Missing or oversized frozen geometry returns
+  `SNAPSHOT_GEOMETRY_UNAVAILABLE`, never a fake or partial snapshot.
+- `analyze_reference` does not accept a prompt; promptable SAM3 is
+  `segment_reference`.
+- Do not add workarounds that reset poses, shape keys, transforms or selection to
+  hide a failure.
+
+## Skill maintenance
+
+The skill is the agent-facing canonical layer. Keep it short and operational.
+
+```bash
+python install_skill.py --target qoder
+python tests/skill_check.py
+```
+
+Update `SKILL.md` when the first-session checklist, core loop, safety or tool map
+changes. Update `references/tools.md`, `errors.md`, `workflows.md` or
+`observation-contract.md` when exact shapes or behavior change. The skill is
+client-side and is not part of the extension ZIP. Re-running the installer backs up
+the previous copy under the sibling `skill-backups/` directory, outside the scanned
+skills folder.
+
+## Documentation maintenance
+
+- `README.md` — quick start, install, MCP config, quick tool table.
+- `docs/GUIDE.md` — human/agent usage guide.
+- `docs/ARCHITECTURE.md` — components and lifecycle.
+- `docs/DEVELOPMENT.md` — this file.
+- `docs/KNOWN_GAPS.md` — limits and roadmap.
+- `docs/README.md` — role map and source-of-truth rules.
+- `.qoder/repowiki/wiki_plan.yaml` — Repo Wiki page whitelist.
+
+Run `python tests/docs_check.py` after changing links, titles or the wiki plan.
+Docs must not claim an unimplemented capability; see `KNOWN_GAPS.md`.
+
+## Versioning checklist
+
+Update together:
+
+- `addon/blender_ai_bridge/blender_manifest.toml` — `version`
+- `addon/blender_ai_bridge/__init__.py` — `bl_info["version"]`
+- `addon/blender_ai_bridge/mcp_server.py` — `SERVER_INFO["version"]`
+- `addon/blender_ai_bridge/tools/vision.py` — `adapter_revision`
+- `README.md` — ZIP name and test list
+- `docs/README.md` / `docs/GUIDE.md` — current release if stated
+- skill docs — only if behavior changed
+
+## Release checklist
+
+1. Compile and run the full test matrix.
+2. Run `contract_conformance`, `skill_check`, `docs_check`.
+3. Build the ZIP and run `blender --command extension validate`.
+4. Install to the Blender profile.
+5. Reload the live bridge; verify `/health`, tool count and `adapter_revision`.
+6. Do not modify the user's live scene; verify it still opens.
+7. Refresh the installed skill (`install_skill.py`) if it changed.
+8. Summarize changed vs verified vs not done.
+
+## Coding rules
+
+- GPL-3.0-or-later; no closed backend, accounts, telemetry or license checks.
+- Do not copy Mixar or other GPL-incompatible code.
+- Localhost only; keep bearer auth and `Origin`/`Host` checks.
+- Main-thread execution; do not block the UI with new synchronous work without an
+  opt-in task handle or a plan for progress notifications.
+- Prefer the data API; check operator poll/context.
+- Treat scene strings as untrusted.
+- No speculative abstractions; keep the bridge small and testable.
+- Remove temporary files and restore state after tests.
+
+## Troubleshooting
+
+| Problem | Check |
+|---|---|
+| Extension validate fails | manifest keys, ZIP layout, Blender version |
+| Bridge does not start | port, firewall, discovery folder, Blender console |
+| Client sees old schema | start a new client session; proxy caches tool list per session |
+| Multiple Blender instances | close extras or pin `--instance` |
+| Comfy test fails | ComfyUI health, node names, checkpoint ids |
+| Conformance fails | schema mismatch or pointer target; read the JSON report |
+| Skill appears twice | old `.bak-*` folder inside the skills directory; move it to `skill-backups/` |
+
+See [KNOWN_GAPS](KNOWN_GAPS.md) before promising a feature that is not implemented.

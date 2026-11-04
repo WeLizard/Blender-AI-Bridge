@@ -1,0 +1,118 @@
+{
+  "version": "0.1.0-proposal",
+  "status": "not_implemented",
+  "target": {
+    "os": "Windows; exact version to verify",
+    "gpu": "RTX 5060 Ti 16 GB",
+    "ram_gb": 64,
+    "blender": "verify installed version; API reviewed at 5.2.2"
+  },
+  "phases": [
+    {
+      "id": "P0",
+      "title_ru": "Зафиксировать окружение",
+      "depends_on": [],
+      "deliverables_ru": [
+        "Blender/OS/GPU/driver/backend и версии текущего MCP",
+        "Три типичные сцены и baseline существующего наблюдения",
+        "Проверка реальной доставки image content агенту"
+      ],
+      "exit_criteria_ru": [
+        "Воспроизводимый захват и известные ограничения клиента",
+        "Раздельно записаны cold/warm latency; отсутствующие метрики оставлены unknown"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "P1",
+      "title_ru": "Согласованное нативное наблюдение",
+      "depends_on": [
+        "P0"
+      ],
+      "deliverables_ru": [
+        "RGB + scene snapshot + frame/camera/revision",
+        "Транзакционное сохранение/восстановление UI",
+        "Явный список доступных и недоступных каналов"
+      ],
+      "exit_criteria_ru": [
+        "Камера, геометрия, кадр и изображение относятся к одному observation",
+        "Отмена/ошибка не оставляет временные настройки пользователя"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "P2",
+      "title_ru": "Пиксель — поверхность — UV",
+      "depends_on": [
+        "P1"
+      ],
+      "deliverables_ru": [
+        "Обратное crop/resize/padding преобразование",
+        "Полный evaluated hit с instance, triangle, barycentrics, UV/UDIM",
+        "Отказ STALE_OBSERVATION или запрос immutable snapshot"
+      ],
+      "exit_criteria_ru": [
+        "Пройден round-trip известной точки для перспективы и ортографии",
+        "Нет молчаливого использования новой геометрии со старым снимком",
+        "Подтверждено поведение отсутствующих UV и unmapped evaluated topology"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "P3",
+      "title_ru": "Риг и текстурная задача",
+      "depends_on": [
+        "P2"
+      ],
+      "deliverables_ru": [
+        "Body-only inspection, сечения, дополнительные ракурсы",
+        "Rest/pose и диагностические кадры движения",
+        "Сравнение до/после и область разрешённого изменения"
+      ],
+      "exit_criteria_ru": [
+        "Существующая скрытая геометрия наблюдается напрямую",
+        "Отсутствующая геометрия помечается unknown/absent",
+        "UV overlap, seams и тестовые позы проверены"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "P4",
+      "title_ru": "Внешние референсы",
+      "depends_on": [
+        "P1"
+      ],
+      "deliverables_ru": [
+        "Один компактный geometry backend",
+        "Depth Pro/Marigold v1.1 как дополнительный путь по запросу",
+        "Сегментация и реестр model/checkpoint/config/license"
+      ],
+      "exit_criteria_ru": [
+        "Каждая оценка имеет model_estimated provenance",
+        "Масштаб и неизвестная камера не выдаются за измеренные",
+        "Польза относительно RGB baseline показана на тех же задачах"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "P5",
+      "title_ru": "Производительность и перенос",
+      "depends_on": [
+        "P3",
+        "P4"
+      ],
+      "deliverables_ru": [
+        "GPU scheduler/cache/cancellation",
+        "Опциональная локальная VLM с прямым доступом агента к исходному RGB",
+        "Второй адаптер: Three.js либо приоритетная среда пользователя"
+      ],
+      "exit_criteria_ru": [
+        "p50/p95/peak VRAM и отзывчивость измерены с работающим Blender",
+        "Другая среда использует тот же контракт без bpy-зависимости в общем сервисе",
+        "Каждый компонент можно отключить без потери базового нативного осмотра"
+      ],
+      "status": "not_started"
+    }
+  ],
+  "no_estimated_schedule": true
+}

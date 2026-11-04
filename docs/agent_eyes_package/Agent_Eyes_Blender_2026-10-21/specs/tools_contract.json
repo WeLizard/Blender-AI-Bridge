@@ -1,0 +1,2458 @@
+{
+  "document_type": "proposed_tools_contract",
+  "proposal_version": "0.1",
+  "date": "2026-10-21",
+  "status": "proposal_not_implemented",
+  "execution_status": "not_run",
+  "source_report": "Agent_Eyes_Research_RU.txt, section 10",
+  "scope": "Blender-first DCC observation service with reusable adapter contract; tool names are proposals, not installed commands.",
+  "common_output_envelope": {
+    "request_id": "opaque request identity",
+    "status": "complete | partial | blocked | cancelled | error",
+    "data": "Tool-specific structured result; canonical observations under data.observations and required returned artifact/transform ID registry under data.registry, as defined by canonical_observation_binding.",
+    "content": "actual image/text/resource content supported by the verified client",
+    "errors": "error code, reason, affected capability/channel and retryability; unknown execution effects explicitly stated",
+    "provenance": "scene_native | reference_asset | model_estimated | user_asserted | derived, method and input references; data_status separately labels synthetic_fixture",
+    "confidence": "null unless justified calibration is supplied"
+  },
+  "shared_invariants": [
+    "No runnable/implemented claim is implied by these schemas.",
+    "Use opaque session/object/artifact IDs; these contracts do not accept arbitrary filesystem paths or Python code.",
+    "Every exact query binds to immutable geometry or rejects changed live dependencies with STALE_OBSERVATION.",
+    "Unsaved scene edits, camera/view changes, frame/subframe, pose, visibility, material/shading and undo can invalidate dependent data.",
+    "An artifact path alone is not evidence that the model received an image.",
+    "Coordinate system, unit conversion, projection/depth meaning, dtype, invalid masks and pixel transforms are explicit.",
+    "Temporary diagnostic changes restore user state without overwriting intervening user edits.",
+    "UI buttons and MCP tools call the same observation service and return the same IDs.",
+    "Derived maps from the same RGB share provenance and are not independent confidence votes.",
+    "Quantitative acceptance thresholds come from task requirements or declared calibration, not arbitrary defaults.",
+    "Image and transform IDs obey canonical_observation_binding; all returned registry pointers resolve to the same immutable observation.",
+    "Tool channel names use requested_channel_to_observation_channel; normal subtypes are never silently merged."
+  ],
+  "error_catalog": {
+    "INVALID_INPUT": "Запрос нарушает схему или семантику параметров.",
+    "SESSION_NOT_FOUND": "Целевая сессия приложения недоступна.",
+    "CAPABILITY_UNAVAILABLE": "Backend не предоставляет запрошенную возможность; это не успешный пустой результат.",
+    "CHANNEL_UNAVAILABLE": "Требуемый канал не получен; partial разрешён только при явном запросе.",
+    "OBSERVATION_NOT_FOUND": "Неизменяемое наблюдение недоступно.",
+    "STALE_OBSERVATION": "Живая сцена, камера, кадр, видимость или зависимые данные изменились относительно наблюдения.",
+    "SNAPSHOT_GEOMETRY_UNAVAILABLE": "Снимок содержит изображение, но не сохраняет геометрию, необходимую для exact query.",
+    "OBJECT_NOT_FOUND": "ID объекта/инстанса отсутствует в выбранной ревизии.",
+    "IMAGE_NOT_DELIVERED": "Клиенту не доставлено изображение; path-only результат недостаточен.",
+    "ARTIFACT_UNAVAILABLE": "Артефакт не читается либо не соответствует digest/metadata.",
+    "NO_NATIVE_GEOMETRY": "Для наблюдения нет подтверждённой нативной геометрии.",
+    "NO_SURFACE_HIT": "Для заданного луча и политики слоёв пересечения нет.",
+    "UNSUPPORTED_PROJECTION": "Проекция не поддержана этим адаптером.",
+    "OUT_OF_BOUNDS": "Координата или crop находятся за пределами исходного изображения.",
+    "AMBIGUOUS_TARGET": "Один вход соответствует нескольким возможным объектам/слоям/пикселям и требует явного уточнения.",
+    "UV_UNAVAILABLE": "У поверхности нет запрошенного UV set или требуемого соответствия.",
+    "TOPOLOGY_MAPPING_UNAVAILABLE": "Нет доказанного соответствия evaluated triangles исходной topology.",
+    "RIG_NOT_FOUND": "Для выбранной области нет указанного рига.",
+    "STATE_RESTORE_FAILED": "После диагностики не удалось восстановить состояние; результат нельзя объявлять обычным успехом.",
+    "BUSY": "Приложение занято несовместимой операцией; запрос не выполняется скрыто параллельно.",
+    "NO_GPU_CONTEXT": "Нет GPU context для требуемого viewport capture.",
+    "HEADLESS_VIEWPORT_UNAVAILABLE": "В batch/headless отсутствует живой VIEW_3D.",
+    "CANCELLED": "Запрос отменён; частичные артефакты и восстановление состояния описываются явно.",
+    "TIMEOUT": "Запрос не завершён в согласованном бюджете; эффект и состояние не угадываются.",
+    "MODEL_UNAVAILABLE": "Выбранная модель/worker недоступна либо не подготовлена.",
+    "MODEL_NOT_AUTHORIZED": "Этот backend не разрешён в данном запросе/профиле.",
+    "RESOURCE_BUDGET_EXCEEDED": "Расчёт не помещается в объявленный бюджет.",
+    "UNCALIBRATED_ESTIMATE": "Требуется метрическая/калиброванная оценка, а доступно лишь некалиброванное предсказание.",
+    "INCOMPARABLE_OBSERVATIONS": "Не установлено корректное соответствие состояний/видов/каналов для запрошенного сравнения.",
+    "INSUFFICIENT_EVIDENCE": "Для критерия недостаточно доказательств; вердикт blocked/unknown, не pass.",
+    "TOLERANCE_NOT_DEFINED": "Для количественной приёмки не установлен требуемый допуск."
+  },
+  "tools": [
+    {
+      "name": "get_capabilities",
+      "status": "proposal_not_implemented",
+      "purpose": "Установить, к какому приложению подключён агент и какие наблюдения реально доступны.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Целевая сессия DCC."
+          },
+          "client_profile_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Профиль MCP-клиента, включая поддержку image content/resource delivery."
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "additionalProperties": false
+      },
+      "output_essentials": {
+        "session": "app/version/build_hash/adapter_revision/backend/session_id",
+        "channels": "supported/unsupported/conditional; source and relevant limitations for each",
+        "modes": "live UI, headless, render fallback, supported projections",
+        "delivery": "tested or untested client image/resource mechanisms; no assumed image visibility",
+        "coordinates": "native units, unit conversion, handedness, axis and matrix conventions",
+        "limits": "measured/configured resource limits with provenance; unknown values remain unknown"
+      },
+      "error_codes": [
+        "SESSION_NOT_FOUND",
+        "INVALID_INPUT",
+        "CAPABILITY_UNAVAILABLE"
+      ],
+      "behavioral_requirements": [
+        "A declared method is distinct from a tested capability.",
+        "Не выдавать номер версии или benchmark, который не вернуло приложение."
+      ],
+      "side_effects": "read_only; creates observation or diagnostic artifacts only"
+    },
+    {
+      "name": "observe_scene",
+      "status": "proposal_not_implemented",
+      "purpose": "Получить RGB и компактный snapshot одной согласованной ревизии сцены.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Целевая сессия."
+          },
+          "view": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "current_viewport",
+                  "scene_camera",
+                  "diagnostic"
+                ],
+                "description": "Источник параметров вида."
+              },
+              "camera_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Нативный идентификатор камеры; обязателен при kind=scene_camera."
+              },
+              "projection": {
+                "type": "string",
+                "enum": [
+                  "perspective",
+                  "orthographic"
+                ],
+                "description": "Проекция диагностического вида; другие проекции требуют отдельной capability."
+              },
+              "target_object_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Нативный ID объекта/инстанса."
+                },
+                "minItems": 0,
+                "description": "Объекты для кадрирования.",
+                "uniqueItems": true
+              },
+              "direction_world": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Направление от цели к наблюдателю в явно объявленной системе координат сцены; нулевой вектор недопустим."
+              },
+              "resolution": {
+                "type": "object",
+                "properties": {
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "scene_camera"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "camera_id"
+                  ]
+                }
+              }
+            ]
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "rgb",
+                "depth",
+                "world_position",
+                "geometric_normal",
+                "shading_normal",
+                "object_id",
+                "instance_id",
+                "material_id",
+                "uv",
+                "wireframe",
+                "rig_overlay",
+                "weight_overlay"
+              ],
+              "description": "Запрошенный канал."
+            },
+            "minItems": 1,
+            "description": "Набор каналов; RGB явно запрашивается для зрительного наблюдения.",
+            "uniqueItems": true
+          },
+          "scope": {
+            "type": "object",
+            "properties": {
+              "object_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID объекта или инстанса."
+                },
+                "minItems": 1,
+                "description": "Явно выбранные объекты.",
+                "uniqueItems": true
+              },
+              "component_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID компонента evaluated geometry в данной ревизии."
+                },
+                "minItems": 0,
+                "description": "Необязательное уточнение поверхности.",
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "object_ids"
+            ],
+            "additionalProperties": false
+          },
+          "consistency": {
+            "type": "string",
+            "enum": [
+              "immutable_snapshot",
+              "live_revision_guarded"
+            ],
+            "description": "Как обеспечивается согласованность каналов и последующих queries."
+          },
+          "allow_partial": {
+            "type": "boolean",
+            "description": "Если false, отсутствие канала означает ошибку; если true, missing channels перечислены явно."
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "image_delivery": {
+                "type": "string",
+                "enum": [
+                  "inline_image",
+                  "verified_client_resource"
+                ],
+                "description": "Изображение реально включается в ответ либо отдаётся через проверенный механизм клиента; строка пути не считается доставкой."
+              },
+              "numeric_delivery": {
+                "type": "string",
+                "enum": [
+                  "artifact_reference",
+                  "inline_small_result"
+                ],
+                "description": "Большие численные массивы возвращаются артефактами с digest и metadata."
+              }
+            },
+            "required": [
+              "image_delivery",
+              "numeric_delivery"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "session_id",
+          "view",
+          "channels",
+          "consistency",
+          "allow_partial",
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "output_essentials": {
+        "observation_id": "immutable ID plus scene/session/unsaved revision/frame/subframe/view layer",
+        "view": "actual V/P matrices, projection, clipping, resolution, pixel origin/center, crop and DPI transforms, native units",
+        "snapshot": "object and instance IDs, evaluated revisions, concise relationships and visibility policy",
+        "channels": "artifact_id/digest/type/shape/encoding/origin/method/input provenance/units/validity mask",
+        "image_content": "actual delivered image content or verified resource delivery receipt; path is insufficient",
+        "availability": "complete/partial with explicit missing channels and reasons",
+        "capture_state": "engine/color transform/shading/visibility/frame and restoration report if temporary changes occurred",
+        "canonical_binding": "data.observations validates against observation.schema.json; data.registry supplies every required artifact_id and transform_id with resolving JSON Pointers per canonical_observation_binding."
+      },
+      "error_codes": [
+        "SESSION_NOT_FOUND",
+        "INVALID_INPUT",
+        "BUSY",
+        "CHANNEL_UNAVAILABLE",
+        "NO_GPU_CONTEXT",
+        "HEADLESS_VIEWPORT_UNAVAILABLE",
+        "UNSUPPORTED_PROJECTION",
+        "IMAGE_NOT_DELIVERED",
+        "STATE_RESTORE_FAILED",
+        "CANCELLED",
+        "TIMEOUT"
+      ],
+      "behavioral_requirements": [
+        "RGB and numeric data refer to the same guarded revision.",
+        "Не называть аппаратный depth метрическим без явного преобразования и проверки.",
+        "Fallback changes are explicit; a different camera/backend is a new described observation."
+      ],
+      "side_effects": "read_only scene intent; may temporarily change diagnostic view settings and must restore them; writes artifacts"
+    },
+    {
+      "name": "inspect_object",
+      "status": "proposal_not_implemented",
+      "purpose": "Адресно прочитать геометрию, материалы, модификаторы и связи выбранного объекта.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "observation": {
+            "type": "object",
+            "properties": {
+              "observation_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Идентификатор неизменяемого ранее созданного наблюдения."
+              },
+              "access_mode": {
+                "type": "string",
+                "enum": [
+                  "immutable_snapshot",
+                  "live_if_unchanged"
+                ],
+                "description": "Запрос к сохранённой геометрии либо к живому состоянию только при полном совпадении ревизии."
+              }
+            },
+            "required": [
+              "observation_id",
+              "access_mode"
+            ],
+            "additionalProperties": false
+          },
+          "object_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Нативный объект/инстанс из данного observation."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "geometry",
+                "topology",
+                "materials",
+                "uv",
+                "modifiers",
+                "relations",
+                "visibility",
+                "shape_keys"
+              ],
+              "description": "Область инспекции."
+            },
+            "minItems": 1,
+            "description": "Нужные поля.",
+            "uniqueItems": true
+          },
+          "geometry_state": {
+            "type": "string",
+            "enum": [
+              "authored",
+              "evaluated",
+              "both"
+            ],
+            "description": "Явно различает исходное и вычисленное состояние."
+          },
+          "component_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Уточняющий ID компонента."
+            },
+            "minItems": 0,
+            "description": "Ограничение области.",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "observation",
+          "object_id",
+          "fields",
+          "geometry_state"
+        ],
+        "additionalProperties": false
+      },
+      "output_essentials": {
+        "identity": "object/instance IDs and exact source/evaluated revisions",
+        "facts": "requested native facts with units and source IDs; no rounding that destroys task precision",
+        "geometry_mapping": "available/unavailable correspondence between source and evaluated components",
+        "issues": "measured topology/material/UV findings with affected component IDs and limitations",
+        "artifacts": "optional actual diagnostic images and detailed arrays referenced by digest"
+      },
+      "error_codes": [
+        "OBSERVATION_NOT_FOUND",
+        "STALE_OBSERVATION",
+        "SNAPSHOT_GEOMETRY_UNAVAILABLE",
+        "OBJECT_NOT_FOUND",
+        "CAPABILITY_UNAVAILABLE",
+        "TOPOLOGY_MAPPING_UNAVAILABLE",
+        "INVALID_INPUT"
+      ],
+      "behavioral_requirements": [
+        "AABB is labeled as a bound, never as an exact contact surface.",
+        "Procedural materials are described as graphs/evaluated materials, not reduced to an arbitrary image node."
+      ],
+      "side_effects": "read_only; creates observation or diagnostic artifacts only"
+    },
+    {
+      "name": "inspect_rig",
+      "status": "proposal_not_implemented",
+      "purpose": "Прочитать rest/pose, локальные оси, ограничения, skinning и shape keys с привязкой к кадру.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "observation": {
+            "type": "object",
+            "properties": {
+              "observation_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Идентификатор неизменяемого ранее созданного наблюдения."
+              },
+              "access_mode": {
+                "type": "string",
+                "enum": [
+                  "immutable_snapshot",
+                  "live_if_unchanged"
+                ],
+                "description": "Запрос к сохранённой геометрии либо к живому состоянию только при полном совпадении ревизии."
+              }
+            },
+            "required": [
+              "observation_id",
+              "access_mode"
+            ],
+            "additionalProperties": false
+          },
+          "rig_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Нативный ID арматуры."
+          },
+          "mesh_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "ID связанного mesh."
+            },
+            "minItems": 0,
+            "description": "Какие поверхности исследовать.",
+            "uniqueItems": true
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "rest",
+                "evaluated_pose"
+              ],
+              "description": "Состояние рига."
+            },
+            "minItems": 1,
+            "description": "Запрошенные состояния.",
+            "uniqueItems": true
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "bones",
+                "axes",
+                "hierarchy",
+                "constraints",
+                "weights",
+                "shape_keys",
+                "deformation"
+              ],
+              "description": "Раздел отчёта."
+            },
+            "minItems": 1,
+            "description": "Нужные данные.",
+            "uniqueItems": true
+          },
+          "region_component_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Компонент для адресных весов/деформации."
+            },
+            "minItems": 0,
+            "description": "Ограниченная область.",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "observation",
+          "rig_id",
+          "states",
+          "fields"
+        ],
+        "additionalProperties": false
+      },
+      "output_essentials": {
+        "rig_state": "rig revision, frame/subframe, rest or pose, armature/world matrices",
+        "bones": "head/tail/roll/local axes/parent/constraints and evaluated transform in stated spaces",
+        "skinning": "vertex-group identities and actual weights, normalization/coverage findings with method",
+        "shape_keys": "identifiers, values, ranges and active combinations",
+        "anatomical_claims": "native facts separate from user_asserted or inferred anatomical hypotheses; confidence may be null",
+        "deformation": "only measurements actually performed; sampled poses do not certify untested motion"
+      },
+      "error_codes": [
+        "OBSERVATION_NOT_FOUND",
+        "STALE_OBSERVATION",
+        "SNAPSHOT_GEOMETRY_UNAVAILABLE",
+        "RIG_NOT_FOUND",
+        "OBJECT_NOT_FOUND",
+        "CAPABILITY_UNAVAILABLE",
+        "INVALID_INPUT"
+      ],
+      "behavioral_requirements": [
+        "Не выводить roll или центр сустава из одной нормали кожи.",
+        "Наличие костей/групп не считается проверкой качества деформации."
+      ],
+      "side_effects": "read_only; creates observation or diagnostic artifacts only"
+    },
+    {
+      "name": "capture_views",
+      "status": "proposal_not_implemented",
+      "purpose": "Сделать контрольные виды или кадры, сохранив состояние пользователя.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "observation": {
+            "type": "object",
+            "properties": {
+              "observation_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Идентификатор неизменяемого ранее созданного наблюдения."
+              },
+              "access_mode": {
+                "type": "string",
+                "enum": [
+                  "immutable_snapshot",
+                  "live_if_unchanged"
+                ],
+                "description": "Запрос к сохранённой геометрии либо к живому состоянию только при полном совпадении ревизии."
+              }
+            },
+            "required": [
+              "observation_id",
+              "access_mode"
+            ],
+            "additionalProperties": false
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "current_viewport",
+                    "scene_camera",
+                    "diagnostic"
+                  ],
+                  "description": "Источник параметров вида."
+                },
+                "camera_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Нативный идентификатор камеры; обязателен при kind=scene_camera."
+                },
+                "projection": {
+                  "type": "string",
+                  "enum": [
+                    "perspective",
+                    "orthographic"
+                  ],
+                  "description": "Проекция диагностического вида; другие проекции требуют отдельной capability."
+                },
+                "target_object_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Нативный ID объекта/инстанса."
+                  },
+                  "minItems": 0,
+                  "description": "Объекты для кадрирования.",
+                  "uniqueItems": true
+                },
+                "direction_world": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "Направление от цели к наблюдателю в явно объявленной системе координат сцены; нулевой вектор недопустим."
+                },
+                "resolution": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "scene_camera"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  "then": {
+                    "required": [
+                      "camera_id"
+                    ]
+                  }
+                }
+              ]
+            },
+            "minItems": 1,
+            "description": "Каждый вид имеет самостоятельную камеру и metadata."
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "frame": {
+                  "type": "integer"
+                },
+                "subframe": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 1
+                }
+              },
+              "required": [
+                "frame",
+                "subframe"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "description": "Необязательные конкретные кадры; если не указаны, используется кадр observation."
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "rgb",
+                "depth",
+                "world_position",
+                "geometric_normal",
+                "shading_normal",
+                "object_id",
+                "instance_id",
+                "material_id",
+                "uv",
+                "wireframe",
+                "rig_overlay",
+                "weight_overlay"
+              ],
+              "description": "Канал."
+            },
+            "minItems": 1,
+            "description": "Запрошенные каналы каждого вида.",
+            "uniqueItems": true
+          },
+          "isolation": {
+            "type": "object",
+            "properties": {
+              "include_object_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID для включения."
+                },
+                "minItems": 0,
+                "description": "Выбранные объекты.",
+                "uniqueItems": true
+              },
+              "exclude_object_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID для исключения."
+                },
+                "minItems": 0,
+                "description": "Исключённые occluders.",
+                "uniqueItems": true
+              },
+              "diagnostic_copy_required": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "diagnostic_copy_required"
+            ],
+            "additionalProperties": false
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "image_delivery": {
+                "type": "string",
+                "enum": [
+                  "inline_image",
+                  "verified_client_resource"
+                ],
+                "description": "Изображение реально включается в ответ либо отдаётся через проверенный механизм клиента; строка пути не считается доставкой."
+              },
+              "numeric_delivery": {
+                "type": "string",
+                "enum": [
+                  "artifact_reference",
+                  "inline_small_result"
+                ],
+                "description": "Большие численные массивы возвращаются артефактами с digest и metadata."
+              }
+            },
+            "required": [
+              "image_delivery",
+              "numeric_delivery"
+            ],
+            "additionalProperties": false
+          },
+          "allow_render_fallback": {
+            "type": "boolean",
+            "description": "Разрешает явно описанный batch/render fallback, не подмену незаметно."
+          }
+        },
+        "required": [
+          "observation",
+          "views",
+          "channels",
+          "delivery",
+          "allow_render_fallback"
+        ],
+        "additionalProperties": false
+      },
+      "output_essentials": {
+        "observations": "one immutable observation per view/frame, each with matrices and consistency guards",
+        "contact_sheet": "optional display artifact with per-tile bounds and exact source observation mappings",
+        "provenance": "original scene/frame, diagnostic isolation list, backend and channels",
+        "restore_report": "saved/restored UI state plus failures; user edits detected during request are not overwritten",
+        "fallback": "used/not_used with capability, different backend/camera and limitations",
+        "delivery": "actual image delivery state for every required visual artifact",
+        "canonical_binding": "data.observations validates against observation.schema.json; data.registry supplies every required artifact_id and transform_id with resolving JSON Pointers per canonical_observation_binding."
+      },
+      "error_codes": [
+        "OBSERVATION_NOT_FOUND",
+        "STALE_OBSERVATION",
+        "OBJECT_NOT_FOUND",
+        "BUSY",
+        "NO_GPU_CONTEXT",
+        "HEADLESS_VIEWPORT_UNAVAILABLE",
+        "CHANNEL_UNAVAILABLE",
+        "IMAGE_NOT_DELIVERED",
+        "STATE_RESTORE_FAILED",
+        "CANCELLED",
+        "TIMEOUT",
+        "INVALID_INPUT"
+      ],
+      "behavioral_requirements": [
+        "Не считать общий contact sheet достаточным для точной pixel query без tile mapping.",
+        "При ошибке/отмене восстановление выполняется и отдельно отчитывается."
+      ],
+      "side_effects": "temporary diagnostic view/frame/isolation changes only; must restore; may run an authorized snapshot render worker"
+    },
+    {
+      "name": "crop_observation",
+      "status": "proposal_not_implemented",
+      "purpose": "Вернуть адресный фрагмент исходного разрешения с обратным преобразованием координат.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "observation_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Исходное неизменяемое наблюдение."
+          },
+          "source_image_artifact_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Previously returned registry artifact_id with role=source_image, bound to this observation."
+          },
+          "rectangle": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "coordinate_space": {
+            "type": "string",
+            "enum": [
+              "source_pixels",
+              "display_pixels"
+            ],
+            "description": "source_pixels = source_image; display_pixels = delivered_image after recorded crop/resize/padding. Both use top_left_pixel_edges_xy. See canonical_observation_binding.coordinates."
+          },
+          "display_transform_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Previously returned registry transform_id required for display_pixels; must reference source_image_artifact_id."
+          },
+          "resampling": {
+            "type": "string",
+            "enum": [
+              "none",
+              "display_only"
+            ],
+            "description": "Численные каналы и IDs не подвергаются скрытой интерполяции."
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "image_delivery": {
+                "type": "string",
+                "enum": [
+                  "inline_image",
+                  "verified_client_resource"
+                ],
+                "description": "Изображение реально включается в ответ либо отдаётся через проверенный механизм клиента; строка пути не считается доставкой."
+              },
+              "numeric_delivery": {
+                "type": "string",
+                "enum": [
+                  "artifact_reference",
+                  "inline_small_result"
+                ],
+                "description": "Большие численные массивы возвращаются артефактами с digest и metadata."
+              }
+            },
+            "required": [
+              "image_delivery",
+              "numeric_delivery"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "observation_id",
+          "source_image_artifact_id",
+          "rectangle",
+          "coordinate_space",
+          "resampling",
+          "delivery"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "coordinate_space": {
+                  "const": "display_pixels"
+                }
+              },
+              "required": [
+                "coordinate_space"
+              ]
+            },
+            "then": {
+              "required": [
+                "display_transform_id"
+              ]
+            }
+          }
+        ]
+      },
+      "output_essentials": {
+        "crop_observation_id": "immutable derived observation referencing source and digest",
+        "image_content": "actual crop image, not only file path",
+        "pixel_mapping": "forward/inverse source↔crop↔display transforms and pixel-origin convention",
+        "channels": "corresponding native-resolution channels or explicit missing list; validity masks retained",
+        "resampling": "recorded method and display-only status; categorical IDs unchanged",
+        "canonical_binding": "data.observations validates against observation.schema.json; data.registry supplies every required artifact_id and transform_id with resolving JSON Pointers per canonical_observation_binding."
+      },
+      "error_codes": [
+        "OBSERVATION_NOT_FOUND",
+        "ARTIFACT_UNAVAILABLE",
+        "OUT_OF_BOUNDS",
+        "IMAGE_NOT_DELIVERED",
+        "INVALID_INPUT",
+        "AMBIGUOUS_TARGET"
+      ],
+      "behavioral_requirements": [
+        "Crop cannot create missing detail or improve source metric accuracy.",
+        "A screenshot of a scaled preview is not silently treated as a source-resolution crop.",
+        "Reject any crop intersecting padding with OUT_OF_BOUNDS; inverse-mapped fractional source edges require AMBIGUOUS_TARGET, not silent rounding.",
+        "Resolve artifact and transform IDs using canonical_observation_binding."
+      ],
+      "side_effects": "read_only; creates observation or diagnostic artifacts only"
+    },
+    {
+      "name": "pick_surface",
+      "status": "proposal_not_implemented",
+      "purpose": "Связать пиксель конкретного наблюдения с подтверждённой поверхностью, инстансом и UV.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "observation": {
+            "type": "object",
+            "properties": {
+              "observation_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Идентификатор неизменяемого ранее созданного наблюдения."
+              },
+              "access_mode": {
+                "type": "string",
+                "enum": [
+                  "immutable_snapshot",
+                  "live_if_unchanged"
+                ],
+                "description": "Запрос к сохранённой геометрии либо к живому состоянию только при полном совпадении ревизии."
+              }
+            },
+            "required": [
+              "observation_id",
+              "access_mode"
+            ],
+            "additionalProperties": false
+          },
+          "image_artifact_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Previously returned registry artifact_id: source_image for source_pixels, delivered_image for display_pixels; same observation."
+          },
+          "pixel": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "coordinate_space": {
+                "type": "string",
+                "enum": [
+                  "source_pixels",
+                  "display_pixels"
+                ],
+                "description": "source_pixels = source_image; display_pixels = delivered_image after recorded crop/resize/padding. Both use top_left_pixel_edges_xy. See canonical_observation_binding.coordinates."
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "coordinate_space"
+            ],
+            "additionalProperties": false
+          },
+          "pixel_transform_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Previously returned registry transform_id required for display_pixels; must bind the given delivered artifact to its source."
+          },
+          "layer_policy": {
+            "type": "string",
+            "enum": [
+              "first_visible",
+              "all_intersections",
+              "selected_objects_only"
+            ],
+            "description": "Какие поверхности входят в ответ; прозрачность задаётся явно в metadata."
+          },
+          "object_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "ID фильтруемого объекта/инстанса."
+            },
+            "minItems": 0,
+            "description": "Обязателен для selected_objects_only.",
+            "uniqueItems": true
+          },
+          "uv_set_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Явно выбранный UV set; иначе возвращаются доступные sets и ambiguity."
+          },
+          "include_uv_overlap_impact": {
+            "type": "boolean",
+            "description": "Вернуть все поверхности, затрагиваемые тем же UV/texel; инструмент ничего не красит."
+          }
+        },
+        "required": [
+          "observation",
+          "image_artifact_id",
+          "pixel",
+          "layer_policy",
+          "include_uv_overlap_impact"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "layer_policy": {
+                  "const": "selected_objects_only"
+                }
+              },
+              "required": [
+                "layer_policy"
+              ]
+            },
+            "then": {
+              "required": [
+                "object_ids"
+              ],
+              "properties": {
+                "object_ids": {
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pixel": {
+                  "properties": {
+                    "coordinate_space": {
+                      "const": "display_pixels"
+                    }
+                  },
+                  "required": [
+                    "coordinate_space"
+                  ]
+                }
+              },
+              "required": [
+                "pixel"
+              ]
+            },
+            "then": {
+              "required": [
+                "pixel_transform_id"
+              ]
+            }
+          }
+        ]
+      },
+      "output_essentials": {
+        "hit": "world/local hit position, ray distance and coordinate definitions; never object origin as a substitute",
+        "identity": "object/instance/evaluated triangle IDs and confirmed source-face mapping or null with reason",
+        "surface": "barycentrics, geometric/shading normal with space and method, material slot",
+        "uv": "UV set, interpolated loop UV, UDIM/image binding and any ambiguity/overlap impact",
+        "provenance": "observation, geometry/camera/frame revision and native or derived-from-native method",
+        "layers": "ordered hits when supported; absence/unsupported is explicit"
+      },
+      "error_codes": [
+        "OBSERVATION_NOT_FOUND",
+        "STALE_OBSERVATION",
+        "SNAPSHOT_GEOMETRY_UNAVAILABLE",
+        "NO_NATIVE_GEOMETRY",
+        "NO_SURFACE_HIT",
+        "OBJECT_NOT_FOUND",
+        "OUT_OF_BOUNDS",
+        "UNSUPPORTED_PROJECTION",
+        "UV_UNAVAILABLE",
+        "AMBIGUOUS_TARGET",
+        "CAPABILITY_UNAVAILABLE",
+        "INVALID_INPUT"
+      ],
+      "behavioral_requirements": [
+        "A reference-image prediction cannot create a native object ID.",
+        "Source-face mapping is null when topology-changing operations destroy correspondence.",
+        "Pixel and ray use one frozen or unchanged scene, including camera, frame and visibility.",
+        "Reject padding/outside-raster points with OUT_OF_BOUNDS; never clamp or silently guess a coordinate convention.",
+        "Resolve artifact and transform IDs using canonical_observation_binding before any raycast."
+      ],
+      "side_effects": "read_only; creates observation or diagnostic artifacts only"
+    },
+    {
+      "name": "measure_geometry",
+      "status": "proposal_not_implemented",
+      "purpose": "Измерить расстояния, сечения, пересечения и локальные свойства реальной геометрии.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "observation": {
+            "type": "object",
+            "properties": {
+              "observation_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Идентификатор неизменяемого ранее созданного наблюдения."
+              },
+              "access_mode": {
+                "type": "string",
+                "enum": [
+                  "immutable_snapshot",
+                  "live_if_unchanged"
+                ],
+                "description": "Запрос к сохранённой геометрии либо к живому состоянию только при полном совпадении ревизии."
+              }
+            },
+            "required": [
+              "observation_id",
+              "access_mode"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "distance",
+              "section",
+              "intersection",
+              "nearest_surface",
+              "local_surface"
+            ],
+            "description": "Операция измерения."
+          },
+          "scope": {
+            "type": "object",
+            "properties": {
+              "object_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID объекта или инстанса."
+                },
+                "minItems": 1,
+                "description": "Явно выбранные объекты.",
+                "uniqueItems": true
+              },
+              "component_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID компонента evaluated geometry в данной ревизии."
+                },
+                "minItems": 0,
+                "description": "Необязательное уточнение поверхности.",
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "object_ids"
+            ],
+            "additionalProperties": false
+          },
+          "point_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "ID ранее измеренной поверхности/точки, а не угаданная координата."
+            },
+            "minItems": 0,
+            "description": "Опорные точки."
+          },
+          "plane": {
+            "type": "object",
+            "properties": {
+              "origin_world": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Начало плоскости в native world units."
+              },
+              "normal_world": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Ненулевая нормаль в указанном пространстве."
+              }
+            },
+            "required": [
+              "origin_world",
+              "normal_world"
+            ],
+            "additionalProperties": false
+          },
+          "other_scope": {
+            "type": "object",
+            "properties": {
+              "object_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID объекта или инстанса."
+                },
+                "minItems": 1,
+                "description": "Явно выбранные объекты.",
+                "uniqueItems": true
+              },
+              "component_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID компонента evaluated geometry в данной ревизии."
+                },
+                "minItems": 0,
+                "description": "Необязательное уточнение поверхности.",
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "object_ids"
+            ],
+            "additionalProperties": false
+          },
+          "geometry_state": {
+            "type": "string",
+            "enum": [
+              "authored",
+              "evaluated"
+            ],
+            "description": "Какая поверхность измеряется."
+          },
+          "tolerance_spec_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Для сравнительного вердикта нужен заранее установленный допуск; измерение можно вернуть без verdict."
+          }
+        },
+        "required": [
+          "observation",
+          "operation",
+          "scope",
+          "geometry_state",
+          "tolerance_spec_id"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "const": "section"
+                }
+              },
+              "required": [
+                "operation"
+              ]
+            },
+            "then": {
+              "required": [
+                "plane"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "const": "intersection"
+                }
+              },
+              "required": [
+                "operation"
+              ]
+            },
+            "then": {
+              "required": [
+                "other_scope"
+              ]
+            }
+          }
+        ]
+      },
+      "output_essentials": {
+        "measurements": "values with native units, canonical conversion and numeric precision/method",
+        "components": "affected object/instance/triangle IDs and revision",
+        "sections": "per-object contours plus plane transform; original mesh unmodified",
+        "intersections": "actual narrow-phase evidence or explicitly labeled approximate bounds result",
+        "uncertainty": "numerical/model/semantic limitations separately; anatomical inference not certified by a contour",
+        "verdict": "optional only when a task criterion and tolerance are defined"
+      },
+      "error_codes": [
+        "OBSERVATION_NOT_FOUND",
+        "STALE_OBSERVATION",
+        "SNAPSHOT_GEOMETRY_UNAVAILABLE",
+        "NO_NATIVE_GEOMETRY",
+        "OBJECT_NOT_FOUND",
+        "AMBIGUOUS_TARGET",
+        "CAPABILITY_UNAVAILABLE",
+        "TOLERANCE_NOT_DEFINED",
+        "INVALID_INPUT"
+      ],
+      "behavioral_requirements": [
+        "BMesh sections operate on a diagnostic copy, not the source mesh.",
+        "Не объединять контуры тела и одежды в один неразмеченный контур.",
+        "AABB overlap cannot be reported as proven surface collision."
+      ],
+      "side_effects": "read_only; creates observation or diagnostic artifacts only"
+    },
+    {
+      "name": "analyze_reference",
+      "status": "proposal_not_implemented",
+      "purpose": "Получить необязательные CV-предсказания по внешнему изображению с честным происхождением.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "image_artifact_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Разрешённый внешний image artifact."
+          },
+          "analyses": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "depth",
+                "normals",
+                "intrinsics",
+                "segmentation",
+                "landmarks",
+                "material_decomposition"
+              ],
+              "description": "Тип оценки."
+            },
+            "minItems": 1,
+            "description": "Запрошенные оценки.",
+            "uniqueItems": true
+          },
+          "model_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Явно выбранный разрешённый model/backend ID из capabilities."
+            },
+            "minItems": 1,
+            "description": "Модели для выполнения, без скрытой установки.",
+            "uniqueItems": true
+          },
+          "known_metadata": {
+            "type": "object",
+            "properties": {
+              "camera_calibration_artifact_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Подтверждённая калибровка, если есть."
+              },
+              "scale_reference_artifact_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Подтверждённый масштаб, если есть."
+              },
+              "anatomy_template_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Шаблон пользователя; не считать измеренным из картинки."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "requested_use": {
+            "type": "string",
+            "enum": [
+              "visual_hypothesis",
+              "alignment_assistance",
+              "task_evidence"
+            ],
+            "description": "Для чего нужны оценки; metric use требует подтверждения калибровки."
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "image_delivery": {
+                "type": "string",
+                "enum": [
+                  "inline_image",
+                  "verified_client_resource"
+                ],
+                "description": "Изображение реально включается в ответ либо отдаётся через проверенный механизм клиента; строка пути не считается доставкой."
+              },
+              "numeric_delivery": {
+                "type": "string",
+                "enum": [
+                  "artifact_reference",
+                  "inline_small_result"
+                ],
+                "description": "Большие численные массивы возвращаются артефактами с digest и metadata."
+              }
+            },
+            "required": [
+              "image_delivery",
+              "numeric_delivery"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "image_artifact_id",
+          "analyses",
+          "model_ids",
+          "requested_use",
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "output_essentials": {
+        "source": "image digest, crop and camera/scale metadata provenance",
+        "predictions": "model_estimated outputs, model/version/weights identity, preprocessing and limitations",
+        "scale": "relative, metric_estimated or externally_calibrated; never native scene geometry",
+        "confidence": "null or calibrated value with calibration provenance; agreement of correlated maps is not independent evidence",
+        "dependencies": "shared RGB/model/input links for every derived channel",
+        "delivery": "actual maps/previews for requested images plus precise numeric artifacts",
+        "canonical_binding": "data.observations validates against observation.schema.json; data.registry supplies every required artifact_id and transform_id with resolving JSON Pointers per canonical_observation_binding."
+      },
+      "error_codes": [
+        "ARTIFACT_UNAVAILABLE",
+        "MODEL_UNAVAILABLE",
+        "MODEL_NOT_AUTHORIZED",
+        "RESOURCE_BUDGET_EXCEEDED",
+        "UNCALIBRATED_ESTIMATE",
+        "IMAGE_NOT_DELIVERED",
+        "CANCELLED",
+        "TIMEOUT",
+        "INVALID_INPUT"
+      ],
+      "behavioral_requirements": [
+        "Не утверждать существование скрытых частей тела по одиночной внешней фотографии.",
+        "Модели и веса не устанавливаются/меняются неявно.",
+        "Predicted maps from one RGB do not count as independent confirmations."
+      ],
+      "side_effects": "reads permitted reference artifact; may run explicitly selected worker; writes inferred artifacts; no DCC edits"
+    },
+    {
+      "name": "plan_next_view",
+      "status": "proposal_not_implemented",
+      "purpose": "Выбрать следующий ракурс/сечение, которое снимает конкретную неопределённость задачи.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "observation": {
+            "type": "object",
+            "properties": {
+              "observation_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Идентификатор неизменяемого ранее созданного наблюдения."
+              },
+              "access_mode": {
+                "type": "string",
+                "enum": [
+                  "immutable_snapshot",
+                  "live_if_unchanged"
+                ],
+                "description": "Запрос к сохранённой геометрии либо к живому состоянию только при полном совпадении ревизии."
+              }
+            },
+            "required": [
+              "observation_id",
+              "access_mode"
+            ],
+            "additionalProperties": false
+          },
+          "task_criteria": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "criterion_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Идентификатор критерия задачи."
+                },
+                "statement": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Проверяемое требование пользователя/спецификации."
+                },
+                "required_evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Требуемый вид доказательства, например native measurement, actual image, deformation pose."
+                  },
+                  "minItems": 1,
+                  "description": "Что необходимо для вердикта.",
+                  "uniqueItems": true
+                },
+                "requirement_source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Ссылка/ID требования, установленного до выполнения проверки."
+                },
+                "tolerance_spec_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Ссылка на заранее установленный допуск, если он нужен. null не разрешает придумать допуск."
+                }
+              },
+              "required": [
+                "criterion_id",
+                "statement",
+                "required_evidence",
+                "requirement_source",
+                "tolerance_spec_id"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "description": "Критерии, ради которых планируется осмотр."
+          },
+          "target_scope": {
+            "type": "object",
+            "properties": {
+              "object_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID объекта или инстанса."
+                },
+                "minItems": 1,
+                "description": "Явно выбранные объекты.",
+                "uniqueItems": true
+              },
+              "component_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID компонента evaluated geometry в данной ревизии."
+                },
+                "minItems": 0,
+                "description": "Необязательное уточнение поверхности.",
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "object_ids"
+            ],
+            "additionalProperties": false
+          },
+          "coverage_artifact_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "История осмотра с provenance и task-specific coverage."
+          },
+          "allowed_modes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "orbit",
+                "detail_crop",
+                "isolate",
+                "section",
+                "frame_sample"
+              ],
+              "description": "Разрешённый способ дополнительного наблюдения."
+            },
+            "minItems": 1,
+            "description": "Возможные способы.",
+            "uniqueItems": true
+          },
+          "budget_spec_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Согласованный бюджет изображений/времени/ресурсов, если задан."
+          }
+        },
+        "required": [
+          "observation",
+          "task_criteria",
+          "target_scope",
+          "allowed_modes"
+        ],
+        "additionalProperties": false
+      },
+      "output_essentials": {
+        "proposal": "ranked view or crop/section/frame requests with concrete parameters",
+        "rationale": "which unanswered criterion or unseen surface the proposal targets",
+        "coverage": "measured/sampled vs unseen regions with sampling assumptions; no blanket completeness claim",
+        "expected_gain": "heuristic estimate with method, not calibrated success probability",
+        "cost": "known/estimated/unknown time and resource provenance",
+        "execution": "not executed by this planning tool"
+      },
+      "error_codes": [
+        "OBSERVATION_NOT_FOUND",
+        "STALE_OBSERVATION",
+        "OBJECT_NOT_FOUND",
+        "INSUFFICIENT_EVIDENCE",
+        "CAPABILITY_UNAVAILABLE",
+        "INVALID_INPUT"
+      ],
+      "behavioral_requirements": [
+        "Six standard views or a coarse ray grid do not establish complete coverage.",
+        "Selected anatomy/template and critical small features affect view choice."
+      ],
+      "side_effects": "read_only; creates observation or diagnostic artifacts only"
+    },
+    {
+      "name": "compare_observations",
+      "status": "proposal_not_implemented",
+      "purpose": "Сопоставить до/после по определённой области и разрешённым изменениям.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "before_observation_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Неизменяемое наблюдение до."
+          },
+          "after_observation_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Неизменяемое наблюдение после."
+          },
+          "target_scope": {
+            "type": "object",
+            "properties": {
+              "object_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID объекта или инстанса."
+                },
+                "minItems": 1,
+                "description": "Явно выбранные объекты.",
+                "uniqueItems": true
+              },
+              "component_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ID компонента evaluated geometry в данной ревизии."
+                },
+                "minItems": 0,
+                "description": "Необязательное уточнение поверхности.",
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "object_ids"
+            ],
+            "additionalProperties": false
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "rgb",
+                "depth",
+                "world_position",
+                "geometric_normal",
+                "shading_normal",
+                "object_id",
+                "instance_id",
+                "material_id",
+                "uv",
+                "wireframe",
+                "rig_overlay",
+                "weight_overlay"
+              ],
+              "description": "Канал сравнения."
+            },
+            "minItems": 1,
+            "description": "Сопоставляемые данные.",
+            "uniqueItems": true
+          },
+          "alignment": {
+            "type": "string",
+            "enum": [
+              "same_view_required",
+              "native_reprojection",
+              "explicit_alignment"
+            ],
+            "description": "Способ согласования видов."
+          },
+          "alignment_artifact_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Доказанное преобразование для explicit_alignment."
+          },
+          "allowed_changes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Разрешённый аспект/регион/состояние из задачи."
+            },
+            "minItems": 1,
+            "description": "Границы допустимого изменения."
+          },
+          "protected_properties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Fingerprint/property, которые задача требует сохранить."
+            },
+            "minItems": 0,
+            "description": "Инварианты задачи.",
+            "uniqueItems": true
+          },
+          "task_criteria": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "criterion_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Идентификатор критерия задачи."
+                },
+                "statement": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Проверяемое требование пользователя/спецификации."
+                },
+                "required_evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Требуемый вид доказательства, например native measurement, actual image, deformation pose."
+                  },
+                  "minItems": 1,
+                  "description": "Что необходимо для вердикта.",
+                  "uniqueItems": true
+                },
+                "requirement_source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Ссылка/ID требования, установленного до выполнения проверки."
+                },
+                "tolerance_spec_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Ссылка на заранее установленный допуск, если он нужен. null не разрешает придумать допуск."
+                }
+              },
+              "required": [
+                "criterion_id",
+                "statement",
+                "required_evidence",
+                "requirement_source",
+                "tolerance_spec_id"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "description": "Критерии сравнения."
+          }
+        },
+        "required": [
+          "before_observation_id",
+          "after_observation_id",
+          "target_scope",
+          "channels",
+          "alignment",
+          "allowed_changes",
+          "protected_properties",
+          "task_criteria"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "alignment": {
+                  "const": "explicit_alignment"
+                }
+              },
+              "required": [
+                "alignment"
+              ]
+            },
+            "then": {
+              "required": [
+                "alignment_artifact_id"
+              ]
+            }
+          }
+        ]
+      },
+      "output_essentials": {
+        "comparability": "camera/frame/color/geometry alignment and explicit differences",
+        "differences": "image overlays and native measurements tied to exact source regions",
+        "invariants": "protected fingerprint checks actually performed and their evidence",
+        "criteria": "per-criterion pass/fail/unknown/blocked; no default pass for missing data",
+        "limitations": "changed lighting, inferred maps and resampling effects separated from target edit",
+        "delivery": "actual before/after or diff images when required"
+      },
+      "error_codes": [
+        "OBSERVATION_NOT_FOUND",
+        "ARTIFACT_UNAVAILABLE",
+        "INCOMPARABLE_OBSERVATIONS",
+        "INSUFFICIENT_EVIDENCE",
+        "TOLERANCE_NOT_DEFINED",
+        "IMAGE_NOT_DELIVERED",
+        "INVALID_INPUT"
+      ],
+      "behavioral_requirements": [
+        "Beauty-render similarity cannot substitute for topology/UV/rig invariants.",
+        "Reprojection is explicit and carries occlusion/invalid regions."
+      ],
+      "side_effects": "read_only; creates observation or diagnostic artifacts only"
+    },
+    {
+      "name": "validate_task_result",
+      "status": "proposal_not_implemented",
+      "purpose": "Проверить перечисленные критерии задачи и предъявить доказательства каждого вердикта.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Идентификатор задачи."
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "criterion_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Идентификатор критерия задачи."
+                },
+                "statement": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Проверяемое требование пользователя/спецификации."
+                },
+                "required_evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Требуемый вид доказательства, например native measurement, actual image, deformation pose."
+                  },
+                  "minItems": 1,
+                  "description": "Что необходимо для вердикта.",
+                  "uniqueItems": true
+                },
+                "requirement_source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Ссылка/ID требования, установленного до выполнения проверки."
+                },
+                "tolerance_spec_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Ссылка на заранее установленный допуск, если он нужен. null не разрешает придумать допуск."
+                }
+              },
+              "required": [
+                "criterion_id",
+                "statement",
+                "required_evidence",
+                "requirement_source",
+                "tolerance_spec_id"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "description": "Заранее заданные критерии."
+          },
+          "observation_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Наблюдение с доказательствами."
+            },
+            "minItems": 1,
+            "description": "Использованные наблюдения.",
+            "uniqueItems": true
+          },
+          "evidence_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Численное измерение/изображение/журнал проверки."
+            },
+            "minItems": 0,
+            "description": "Дополнительные доказательства.",
+            "uniqueItems": true
+          },
+          "comparison_artifact_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Результат compare_observations, если нужен."
+          },
+          "allow_additional_readonly_checks": {
+            "type": "boolean",
+            "description": "Разрешает только явно описанные чтения/измерения в рамках задачи; не разрешает изменение модели."
+          }
+        },
+        "required": [
+          "task_id",
+          "criteria",
+          "observation_ids",
+          "evidence_artifact_ids",
+          "allow_additional_readonly_checks"
+        ],
+        "additionalProperties": false
+      },
+      "output_essentials": {
+        "criteria": "one row per criterion: pass/fail/blocked/unknown/not_applicable with rationale and evidence IDs",
+        "execution": "performed/not_run/skipped with reason for every proposed check",
+        "provenance": "scene_native/reference_asset/model_estimated/user_asserted/derived chain and correlated evidence groups; data_status is separate",
+        "remaining": "unseen regions, untested poses, ambiguous anatomy, unavailable channels",
+        "overall": "criteria-based result only; owner acceptance remains distinct from automated validation",
+        "measurements": "reported values and predeclared tolerance references; no invented numeric gates"
+      },
+      "error_codes": [
+        "INVALID_INPUT",
+        "OBSERVATION_NOT_FOUND",
+        "ARTIFACT_UNAVAILABLE",
+        "STALE_OBSERVATION",
+        "INSUFFICIENT_EVIDENCE",
+        "TOLERANCE_NOT_DEFINED",
+        "CAPABILITY_UNAVAILABLE",
+        "CANCELLED",
+        "TIMEOUT"
+      ],
+      "behavioral_requirements": [
+        "Наличие файла, успешного tool call или красивого RGB само по себе не завершает задачу.",
+        "Missing evidence is blocked/unknown and cannot be converted into success.",
+        "A validation report does not impersonate user acceptance."
+      ],
+      "side_effects": "read_only; creates observation or diagnostic artifacts only"
+    }
+  ],
+  "canonical_observation_binding": {
+    "status": "proposal_not_implemented",
+    "observation_schema": "observation.schema.json",
+    "schema_id": "urn:agent-eyes:observation:0.1.0-proposal",
+    "response_layout": {
+      "/data/observations": "Array of canonical observation cores. Each item must validate against observation.schema.json. Tool-specific query results remain adjacent inside data, not inside the closed observation object.",
+      "/data/registry": "Required whenever a response returns any observation or artifact/transform ID. Registry records resolve within this same immutable response.",
+      "/content": "Actual MCP image/text/resource delivery. Registry presence alone does not prove that the model received an image."
+    },
+    "registry_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "artifact_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "observation_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "image_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "role": {
+                "enum": [
+                  "source_image",
+                  "delivered_image",
+                  "channel_raw",
+                  "channel_preview",
+                  "other"
+                ]
+              },
+              "resource_pointer": {
+                "type": "string",
+                "pattern": "^/"
+              }
+            },
+            "required": [
+              "artifact_id",
+              "observation_id",
+              "image_id",
+              "role",
+              "resource_pointer"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "transforms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "transform_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "observation_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "image_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "transform_pointer": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "source_artifact_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "delivered_artifact_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "transform_id",
+              "observation_id",
+              "image_id",
+              "transform_pointer",
+              "source_artifact_id",
+              "delivered_artifact_id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "artifacts",
+        "transforms"
+      ],
+      "additionalProperties": false
+    },
+    "required_returned_ids": [
+      "Return a unique opaque artifact_id for every images[].source_asset and images[].delivered_asset binding, and for every non-null channels[].raw and channels[].preview.asset. Different bindings may point to the same underlying URI.",
+      "Return a unique opaque transform_id for every images[].transform, bound to the same observation_id and image_id plus its source_artifact_id and delivered_artifact_id.",
+      "All JSON Pointers start at the complete tool response root. Each pointer must resolve; image and observation IDs must match the addressed object. Retain immutable registry bindings for subsequent calls, or return ARTIFACT_UNAVAILABLE/OBSERVATION_NOT_FOUND.",
+      "Every artifact or transform ID accepted by a later tool must have been returned in a registry. Do not synthesize an ID from a URI or file path. IDs referring to different observations/images must be rejected as INVALID_INPUT.",
+      "Non-image tool artifacts use role=other and point to their descriptor inside data; observation_id/image_id may be null only when genuinely inapplicable. Metadata and restoration/availability reports remain adjacent to observations inside data."
+    ],
+    "input_bindings": {
+      "crop_observation.source_image_artifact_id": "Registry artifact with role=source_image; observation_id must match the request. For display_pixels, display_transform_id must bind this source artifact to the delivered raster of the same image.",
+      "crop_observation.display_transform_id": "Registry transform_id -> transform_pointer -> images[].transform. Required only for display_pixels; reject a transform bound to another source/image/observation.",
+      "pick_surface.image_artifact_id": "Registry artifact with role=source_image for source_pixels, or role=delivered_image for display_pixels; observation_id must match the request.",
+      "pick_surface.pixel_transform_id": "Required for display_pixels and must have delivered_artifact_id equal to image_artifact_id. Its inverse source_to_delivered maps coordinates back to the source raster.",
+      "channel artifact references": "Registry artifact_id -> resource_pointer -> channels[].raw or channels[].preview.asset; channel alignment provides the numerical coordinate relationship."
+    },
+    "coordinates": {
+      "source_pixels": "Exactly observation source_image coordinates: top_left_pixel_edges_xy, using images[].source_size. No implicit DPI conversion.",
+      "display_pixels": "Exactly observation delivered_image coordinates: top_left_pixel_edges_xy, using images[].delivered_size AFTER the recorded crop, resize and padding. This does not mean OS screen coordinates; UI/provider coordinates must be converted explicitly first.",
+      "point_bounds": "For pick_surface, 0 <= x < width and 0 <= y < height. Delivered points must also lie inside [pad_left,pad_left+resized_width) x [pad_top,pad_top+resized_height). Padding or points outside the valid raster return OUT_OF_BOUNDS; never clamp.",
+      "crop_bounds": "Crop rectangle edges may reach the right/bottom raster boundary but must remain fully inside the valid unpadded raster. A display crop touching padding is OUT_OF_BOUNDS. If inverse mapping gives fractional source edges, return AMBIGUOUS_TARGET rather than silently round; caller must request explicit source pixel edges.",
+      "normalized_coordinates": "Not accepted in this proposal. Convert provider-specific coordinates to the documented source_pixels/display_pixels before calling."
+    },
+    "requested_channel_to_observation_channel": {
+      "rgb": {
+        "kind": "rgb"
+      },
+      "depth": {
+        "kind": "depth"
+      },
+      "world_position": {
+        "kind": "world_position"
+      },
+      "geometric_normal": {
+        "kind": "normals",
+        "normals.surface_definition": "geometric"
+      },
+      "shading_normal": {
+        "kind": "normals",
+        "normals.surface_definition": "shading"
+      },
+      "object_id": {
+        "kind": "object_id"
+      },
+      "instance_id": {
+        "kind": "instance_id"
+      },
+      "material_id": {
+        "kind": "material_id"
+      },
+      "uv": {
+        "kind": "uv"
+      },
+      "wireframe": {
+        "kind": "wireframe"
+      },
+      "rig_overlay": {
+        "kind": "rig_overlay"
+      },
+      "weight_overlay": {
+        "kind": "weight_overlay"
+      }
+    },
+    "channel_mapping_rules": [
+      "Each requested channel maps to the listed canonical kind. Normal channels additionally require the stated surface_definition; normal_space/axes/encoding remain explicit.",
+      "channel_id is an opaque identity, not a replacement for semantic kind. A requested native normal channel cannot silently be substituted by model_estimated normals.",
+      "world_position, instance_id and uv are distinct numerical channels; wireframe/rig_overlay/weight_overlay are diagnostic channels. Missing or unsupported channels remain explicit partial/error results."
+    ],
+    "synthetic_binding_example": {
+      "data_status": "synthetic_fixture",
+      "note": "Registry metadata only; no payload exists and no tool ran. Resolve pointers after constructing data.observations from the two named files in the listed order.",
+      "observation_fixture_files": [
+        "example_native_observation.json",
+        "example_reference_observation.json"
+      ],
+      "registry": {
+        "artifacts": [
+          {
+            "artifact_id": "fixture-artifact-0-image-0-source",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "source_image",
+            "resource_pointer": "/data/observations/0/images/0/source_asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-image-0-delivered",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "delivered_image",
+            "resource_pointer": "/data/observations/0/images/0/delivered_asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-image-1-source",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-detail",
+            "role": "source_image",
+            "resource_pointer": "/data/observations/0/images/1/source_asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-image-1-delivered",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-detail",
+            "role": "delivered_image",
+            "resource_pointer": "/data/observations/0/images/1/delivered_asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-channel-0-raw",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "channel_raw",
+            "resource_pointer": "/data/observations/0/channels/0/raw"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-channel-0-preview",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "channel_preview",
+            "resource_pointer": "/data/observations/0/channels/0/preview/asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-channel-1-raw",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "channel_raw",
+            "resource_pointer": "/data/observations/0/channels/1/raw"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-channel-1-preview",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "channel_preview",
+            "resource_pointer": "/data/observations/0/channels/1/preview/asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-channel-2-raw",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "channel_raw",
+            "resource_pointer": "/data/observations/0/channels/2/raw"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-channel-2-preview",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "channel_preview",
+            "resource_pointer": "/data/observations/0/channels/2/preview/asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-channel-3-raw",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "channel_raw",
+            "resource_pointer": "/data/observations/0/channels/3/raw"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-channel-3-preview",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "channel_preview",
+            "resource_pointer": "/data/observations/0/channels/3/preview/asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-0-channel-4-raw",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "role": "channel_raw",
+            "resource_pointer": "/data/observations/0/channels/4/raw"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-image-0-source",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "role": "source_image",
+            "resource_pointer": "/data/observations/1/images/0/source_asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-image-0-delivered",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "role": "delivered_image",
+            "resource_pointer": "/data/observations/1/images/0/delivered_asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-image-1-source",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-detail",
+            "role": "source_image",
+            "resource_pointer": "/data/observations/1/images/1/source_asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-image-1-delivered",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-detail",
+            "role": "delivered_image",
+            "resource_pointer": "/data/observations/1/images/1/delivered_asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-channel-0-raw",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "role": "channel_raw",
+            "resource_pointer": "/data/observations/1/channels/0/raw"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-channel-0-preview",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "role": "channel_preview",
+            "resource_pointer": "/data/observations/1/channels/0/preview/asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-channel-1-raw",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "role": "channel_raw",
+            "resource_pointer": "/data/observations/1/channels/1/raw"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-channel-1-preview",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "role": "channel_preview",
+            "resource_pointer": "/data/observations/1/channels/1/preview/asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-channel-2-raw",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "role": "channel_raw",
+            "resource_pointer": "/data/observations/1/channels/2/raw"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-channel-2-preview",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "role": "channel_preview",
+            "resource_pointer": "/data/observations/1/channels/2/preview/asset"
+          },
+          {
+            "artifact_id": "fixture-artifact-1-channel-3-raw",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "role": "channel_raw",
+            "resource_pointer": "/data/observations/1/channels/3/raw"
+          }
+        ],
+        "transforms": [
+          {
+            "transform_id": "fixture-transform-0-0",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-overview",
+            "transform_pointer": "/data/observations/0/images/0/transform",
+            "source_artifact_id": "fixture-artifact-0-image-0-source",
+            "delivered_artifact_id": "fixture-artifact-0-image-0-delivered"
+          },
+          {
+            "transform_id": "fixture-transform-0-1",
+            "observation_id": "fixture-native_scene-001",
+            "image_id": "native-detail",
+            "transform_pointer": "/data/observations/0/images/1/transform",
+            "source_artifact_id": "fixture-artifact-0-image-1-source",
+            "delivered_artifact_id": "fixture-artifact-0-image-1-delivered"
+          },
+          {
+            "transform_id": "fixture-transform-1-0",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-overview",
+            "transform_pointer": "/data/observations/1/images/0/transform",
+            "source_artifact_id": "fixture-artifact-1-image-0-source",
+            "delivered_artifact_id": "fixture-artifact-1-image-0-delivered"
+          },
+          {
+            "transform_id": "fixture-transform-1-1",
+            "observation_id": "fixture-reference_image-001",
+            "image_id": "reference-detail",
+            "transform_pointer": "/data/observations/1/images/1/transform",
+            "source_artifact_id": "fixture-artifact-1-image-1-source",
+            "delivered_artifact_id": "fixture-artifact-1-image-1-delivered"
+          }
+        ]
+      }
+    }
+  }
+}

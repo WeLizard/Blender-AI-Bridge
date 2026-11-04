@@ -1,0 +1,594 @@
+{
+  "schema_version": "0.1.0-proposal",
+  "data_status": "synthetic_fixture",
+  "fixture": {
+    "purpose": "Documentation and adapter-validation fixture only. Not a real screenshot, scene, observation, or inference result. All timestamps, geometry, IDs, and measurements are invented test values.",
+    "assets_materialized": false
+  },
+  "observation_id": "fixture-reference_image-001",
+  "timestamp": "2026-10-21T00:00:00Z",
+  "source_kind": "reference_image",
+  "pixel_coordinate_convention": "top_left_pixel_edges_xy",
+  "provenance": {
+    "origin": "reference_asset",
+    "method": "Synthetic fixture representing an observation of the stated source kind.",
+    "producer": "synthetic-fixture-author; no capture or inference executed",
+    "model": null,
+    "input_ids": [],
+    "confidence": null,
+    "confidence_kind": "not_applicable"
+  },
+  "scene": null,
+  "camera": {
+    "camera_id": null,
+    "projection": "unknown",
+    "calibration_image_id": "reference-overview",
+    "intrinsics": null,
+    "world_to_camera": null,
+    "camera_to_world": null,
+    "projection_matrix": null,
+    "near_clip": null,
+    "far_clip": null,
+    "conventions": {
+      "matrix_layout": "row_major",
+      "vector_convention": "column_vectors",
+      "world_axes": null,
+      "camera_axes": null,
+      "length_units": null,
+      "clip_space": null
+    }
+  },
+  "images": [
+    {
+      "image_id": "reference-overview",
+      "role": "reference",
+      "source_asset": {
+        "uri": "fixture://reference/source_rgb.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 1600,
+          "height": 1200
+        },
+        "sha256": null,
+        "available": false
+      },
+      "delivered_asset": {
+        "uri": "fixture://reference/reference-overview.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 1024,
+          "height": 768
+        },
+        "sha256": null,
+        "available": false
+      },
+      "source_size": {
+        "width": 1600,
+        "height": 1200
+      },
+      "delivered_size": {
+        "width": 1024,
+        "height": 768
+      },
+      "transform": {
+        "crop": {
+          "x": 0,
+          "y": 0,
+          "width": 1600,
+          "height": 1200
+        },
+        "resized_size": {
+          "width": 1024,
+          "height": 768
+        },
+        "padding": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "source_to_delivered": [
+          [
+            0.64,
+            0,
+            0.0
+          ],
+          [
+            0,
+            0.64,
+            0.0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "provenance": {
+        "origin": "reference_asset",
+        "method": "Synthetic fixture illustrating source capture followed by deterministic crop/resize/padding.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    },
+    {
+      "image_id": "reference-detail",
+      "role": "detail",
+      "source_asset": {
+        "uri": "fixture://reference/source_rgb.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 1600,
+          "height": 1200
+        },
+        "sha256": null,
+        "available": false
+      },
+      "delivered_asset": {
+        "uri": "fixture://reference/reference-detail.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 812,
+          "height": 812
+        },
+        "sha256": null,
+        "available": false
+      },
+      "source_size": {
+        "width": 1600,
+        "height": 1200
+      },
+      "delivered_size": {
+        "width": 812,
+        "height": 812
+      },
+      "transform": {
+        "crop": {
+          "x": 400,
+          "y": 300,
+          "width": 400,
+          "height": 400
+        },
+        "resized_size": {
+          "width": 800,
+          "height": 800
+        },
+        "padding": {
+          "left": 0,
+          "top": 0,
+          "right": 12,
+          "bottom": 12
+        },
+        "source_to_delivered": [
+          [
+            2.0,
+            0,
+            -800.0
+          ],
+          [
+            0,
+            2.0,
+            -600.0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "provenance": {
+        "origin": "reference_asset",
+        "method": "Synthetic fixture illustrating source capture followed by deterministic crop/resize/padding.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    }
+  ],
+  "channels": [
+    {
+      "channel_id": "reference-rgb",
+      "kind": "rgb",
+      "raw": {
+        "uri": "fixture://reference/source_rgb.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 1600,
+          "height": 1200
+        },
+        "sha256": null,
+        "available": false
+      },
+      "preview": {
+        "asset": {
+          "uri": "fixture://reference/reference-overview.png",
+          "mime_type": "image/png",
+          "size": {
+            "width": 1024,
+            "height": 768
+          },
+          "sha256": null,
+          "available": false
+        },
+        "encoding": "true_color",
+        "value_range": null,
+        "description": "Synthetic reference preview; camera calibration is unknown."
+      },
+      "size": {
+        "width": 1600,
+        "height": 1200
+      },
+      "dtype": "uint8",
+      "components": 3,
+      "alignment": {
+        "image_id": "reference-overview",
+        "coordinate_space": "source_image",
+        "image_to_channel": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "units": null,
+      "depth": null,
+      "normals": null,
+      "valid_mask_channel_id": null,
+      "invalid_values": {
+        "nan_is_invalid": false,
+        "sentinel_values": []
+      },
+      "provenance": {
+        "origin": "reference_asset",
+        "method": "Synthetic fixture channel. No file, renderer output, or model output exists.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    },
+    {
+      "channel_id": "reference-depth",
+      "kind": "depth",
+      "raw": {
+        "uri": "fixture://reference/reference-depth.exr",
+        "mime_type": "image/x-exr",
+        "size": {
+          "width": 1600,
+          "height": 1200
+        },
+        "sha256": null,
+        "available": false
+      },
+      "preview": {
+        "asset": {
+          "uri": "fixture://reference/depth_preview.png",
+          "mime_type": "image/png",
+          "size": {
+            "width": 1600,
+            "height": 1200
+          },
+          "sha256": null,
+          "available": false
+        },
+        "encoding": "pseudocolor",
+        "value_range": [
+          0,
+          1
+        ],
+        "description": "Fictional normalized relative-depth visualization. Range [0,1] is illustrative and supplies no meters."
+      },
+      "size": {
+        "width": 1600,
+        "height": 1200
+      },
+      "dtype": "float32",
+      "components": 1,
+      "alignment": {
+        "image_id": "reference-overview",
+        "coordinate_space": "source_image",
+        "image_to_channel": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "units": null,
+      "depth": {
+        "representation": "relative_depth",
+        "scale_status": "relative",
+        "units": null,
+        "larger_values_mean": "farther",
+        "zero_reference": null
+      },
+      "normals": null,
+      "valid_mask_channel_id": "reference-depth-validity",
+      "invalid_values": {
+        "nan_is_invalid": true,
+        "sentinel_values": []
+      },
+      "provenance": {
+        "origin": "model_estimated",
+        "method": "Hypothetical relative-depth estimator; no actual model selected or run. Model identifier and confidence are unknown.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [
+          "reference-rgb"
+        ],
+        "confidence": null,
+        "confidence_kind": "unknown"
+      }
+    },
+    {
+      "channel_id": "reference-normals",
+      "kind": "normals",
+      "raw": {
+        "uri": "fixture://reference/reference-normals.exr",
+        "mime_type": "image/x-exr",
+        "size": {
+          "width": 1600,
+          "height": 1200
+        },
+        "sha256": null,
+        "available": false
+      },
+      "preview": {
+        "asset": {
+          "uri": "fixture://reference/normals_preview.png",
+          "mime_type": "image/png",
+          "size": {
+            "width": 1600,
+            "height": 1200
+          },
+          "sha256": null,
+          "available": false
+        },
+        "encoding": "normal_rgb",
+        "value_range": null,
+        "description": "Hypothetical estimated normal directions; missing normal frame prevents world-space comparison."
+      },
+      "size": {
+        "width": 1600,
+        "height": 1200
+      },
+      "dtype": "float32",
+      "components": 3,
+      "alignment": {
+        "image_id": "reference-overview",
+        "coordinate_space": "source_image",
+        "image_to_channel": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "units": null,
+      "depth": null,
+      "normals": {
+        "space": "unknown",
+        "axes": null,
+        "raw_encoding": "signed_unit_vector",
+        "surface_definition": "model_estimated",
+        "preview_decode": "Illustrative RGB=(n+1)/2; normal coordinate frame is unknown, so vectors must not be transformed into world coordinates."
+      },
+      "valid_mask_channel_id": null,
+      "invalid_values": {
+        "nan_is_invalid": true,
+        "sentinel_values": []
+      },
+      "provenance": {
+        "origin": "model_estimated",
+        "method": "Hypothetical normal estimator; no inference executed and model coordinate conventions not yet established.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [
+          "reference-rgb"
+        ],
+        "confidence": null,
+        "confidence_kind": "unknown"
+      }
+    },
+    {
+      "channel_id": "reference-depth-validity",
+      "kind": "validity",
+      "raw": {
+        "uri": "fixture://reference/reference-depth-validity.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 1600,
+          "height": 1200
+        },
+        "sha256": null,
+        "available": false
+      },
+      "preview": null,
+      "size": {
+        "width": 1600,
+        "height": 1200
+      },
+      "dtype": "uint8",
+      "components": 1,
+      "alignment": {
+        "image_id": "reference-overview",
+        "coordinate_space": "source_image",
+        "image_to_channel": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "units": null,
+      "depth": null,
+      "normals": null,
+      "valid_mask_channel_id": null,
+      "invalid_values": {
+        "nan_is_invalid": false,
+        "sentinel_values": []
+      },
+      "provenance": {
+        "origin": "derived",
+        "method": "Fixture finite-value validity mask for reference-depth: 0=invalid, 1=finite. This is not a confidence map and does not prove correct estimated geometry.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [
+          "reference-depth"
+        ],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    }
+  ],
+  "entities": [
+    {
+      "entity_id": "reference-region-1",
+      "kind": "image_region",
+      "name": "Fixture region A",
+      "identity_scope": "reference_local",
+      "native_locator": null,
+      "id_channel_value": null,
+      "evidence_ids": [
+        "reference-region-evidence",
+        "reference-distance-unknown"
+      ],
+      "provenance": {
+        "origin": "model_estimated",
+        "method": "Hypothetical region proposed from visual inspection; no object identity is established.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [
+          "reference-rgb"
+        ],
+        "confidence": null,
+        "confidence_kind": "unknown"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "reference-region-evidence",
+      "entity_id": "reference-region-1",
+      "kind": "model_hypothesis",
+      "statement": "Synthetic proposed region [400,300,800,700] illustrates where an agent could request a larger crop. Its object identity is unverified.",
+      "certainty": "unverified",
+      "image_id": "reference-overview",
+      "channel_id": "reference-rgb",
+      "region": {
+        "coordinate_space": "source_image",
+        "bbox_xyxy": [
+          400,
+          300,
+          800,
+          700
+        ],
+        "point_xy": null
+      },
+      "native_property": null,
+      "measurement": null,
+      "provenance": {
+        "origin": "model_estimated",
+        "method": "Synthetic fixture evidence; values illustrate the contract only.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "unknown"
+      }
+    },
+    {
+      "evidence_id": "reference-distance-unknown",
+      "entity_id": "reference-region-1",
+      "kind": "model_hypothesis",
+      "statement": "Metric distance and 3D object scale are unknown because camera calibration and depth scale have not been established.",
+      "certainty": "unknown",
+      "image_id": "reference-overview",
+      "channel_id": "reference-depth",
+      "region": {
+        "coordinate_space": "source_image",
+        "bbox_xyxy": [
+          400,
+          300,
+          800,
+          700
+        ],
+        "point_xy": null
+      },
+      "native_property": null,
+      "measurement": {
+        "value": null,
+        "units": null,
+        "semantics": "No metric measurement is available from this relative-depth fixture."
+      },
+      "provenance": {
+        "origin": "model_estimated",
+        "method": "Synthetic fixture evidence; values illustrate the contract only.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "unknown"
+      }
+    }
+  ],
+  "notes": [
+    "SYNTHETIC FIXTURE: no image payloads exist. Every fixture:// URI is a placeholder, sha256 is null, and available is false.",
+    "Do not treat this document as visual evidence or a benchmark. Unknown values remain null.",
+    "scene=null and camera intrinsics/extrinsics=null are intentional. A visible region is not a native scene object.",
+    "Every estimated channel retains model_estimated origin even though the entire document is marked synthetic_fixture.",
+    "No depth map is claimed to be metrically calibrated. No confidence score or real digest is invented."
+  ]
+}

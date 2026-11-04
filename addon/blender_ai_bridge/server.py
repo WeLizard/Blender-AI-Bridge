@@ -1,0 +1,447 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Localhost HTTP bridge, discovery record and request routing."""
+
+from __future__ import annotations
+
+import hmac
+import hashlib
+import http.server
+import json
+import os
+import secrets
+import sys
+import threading
+import time
+import uuid
+from pathlib import Path
+
+import bpy
+
+from . import execution, prefs
+from . import tools as registry
+from .tools.contract import _error as contract_error
+
+
+class PinnedSceneMissing(LookupError):
+    pass
+
+DISCOVERY_DIR = Path(os.environ.get("BLENDER_AI_BRIDGE_DISCOVERY_DIR") or (Path.home() / ".blender-ai-bridge"))
+MAX_BODY_BYTES = 8 * 1024 * 1024
+STATE = {
+    "server": None,
+    "thread": None,
+    "token": None,
+    "instance_id": None,
+    "session_id": None,
+    "port": None,
+    "started_at": None,
+    "scene_name": None,
+    "blend_file": None,
+    "blender_version": None,
+    "online_access": None,
+    "last_error": None,
+    "calls": [],
+    "request_timeout": 600,
+}
+_LOCK = threading.Lock()
+_TIMER = None
+_TICKS = 0
+_ENABLED = False
+
+
+def _python_executable():
+    prefix = Path(sys.exec_prefix)
+    candidates = [
+        prefix / "bin" / "python.exe",
+        prefix / "python.exe",
+        prefix / "bin" / "python3.13",
+        prefix / "bin" / "python3",
+        prefix / "bin" / "python",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    if sys.executable and Path(sys.executable).name.lower().startswith("python"):
+        return sys.executable
+    return sys.executable
+
+
+def _record_path():
+    return DISCOVERY_DIR / f"{os.getpid()}.json"
+
+
+def _atomic_write(path, data):
+    DISCOVERY_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    with open(temporary, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False)
+        handle.flush()
+        os.fsync(handle.fileno())
+    try:
+        os.chmod(temporary, 0o600)
+    except OSError:
+        pass
+    os.replace(temporary, path)
+
+
+def _update_meta():
+    try:
+        STATE["scene_name"] = bpy.context.scene.name if bpy.context.scene else None
+        STATE["blend_file"] = bpy.path.basename(bpy.data.filepath) if bpy.data.filepath else None
+        STATE["blender_version"] = bpy.app.version_string
+        STATE["online_access"] = bool(getattr(bpy.app, "online_access", True))
+    except Exception as exc:
+        STATE["last_error"] = f"meta: {exc}"
+
+
+def _record():
+    return {
+        "version": 1,
+        "api": "blender-ai-bridge/0.1",
+        "instance_id": STATE["instance_id"],
+        "session_id": STATE["session_id"],
+        "pid": os.getpid(),
+        "port": STATE["port"],
+        "token": STATE["token"],
+        "started_at": STATE["started_at"],
+        "blender_version": STATE["blender_version"],
+        "scene_name": STATE["scene_name"],
+        "blend_file": STATE["blend_file"],
+    }
+
+
+def _write_record():
+    if STATE["instance_id"] and STATE["port"]:
+        _atomic_write(_record_path(), _record())
+
+
+def health():
+    return {
+        "ok": True,
+        "instance_id": STATE["instance_id"],
+        "session_id": STATE["session_id"],
+        "pid": os.getpid(),
+        "port": STATE["port"],
+        "blender_version": STATE["blender_version"],
+        "scene_name": STATE["scene_name"],
+        "blend_file": STATE["blend_file"],
+        "started_at": STATE["started_at"],
+        "online_access": STATE["online_access"],
+        "tools": len(registry.TOOLS),
+        "ui_control": not bool(getattr(bpy.app, "background", False)),
+        "ui_viewport": not bool(getattr(bpy.app, "background", False)),
+    }
+
+
+def _dispatch(request):
+    request_id = request.get("id")
+    method = request.get("method")
+    params = request.get("params") or {}
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": request_id, "result": {}}
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": request_id,
+            "result": {
+                "protocolVersion": params.get("protocolVersion") or "2025-03-26",
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.80"},
+            },
+        }
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": request_id, "result": {"tools": registry.list_tools()}}
+    if method == "tools/call":
+        name = params.get("name")
+        arguments = params.get("arguments") or {}
+        started = time.perf_counter()
+        meta = params.get("_meta")
+        pinned_scene = meta.get("blender_ai_bridge/pinned_scene") if isinstance(meta, dict) else None
+        operation_key = meta.get("blender_ai_bridge/operation_key") if isinstance(meta, dict) else None
+        if operation_key is not None and (not isinstance(operation_key, str) or not 1 <= len(operation_key) <= 128):
+            raise ValueError("blender_ai_bridge/operation_key must be a nonempty string of at most 128 characters")
+        payload_hash = hashlib.sha256(json.dumps(
+            {"tool": name, "arguments": arguments, "pinned_scene": pinned_scene},
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode("utf-8")).hexdigest()
+
+        def invoke():
+            if not pinned_scene:
+                return registry.call_tool(name, arguments)
+            scene = bpy.data.scenes.get(str(pinned_scene))
+            if scene is None:
+                raise PinnedSceneMissing(f"Pinned scene '{pinned_scene}' not found")
+            with bpy.context.temp_override(scene=scene, view_layer=scene.view_layers[0]):
+                return registry.call_tool(name, arguments)
+
+        try:
+            result = execution.submit(
+                invoke,
+                timeout=STATE.get("request_timeout") or 600,
+                operation_key=f"{STATE['session_id']}:{operation_key}" if operation_key is not None else None,
+                payload_hash=payload_hash,
+            )
+        except execution.CallTimeout as exc:
+            status = execution.status(exc.call_id) or {
+                "call_id": exc.call_id,
+                "status": exc.state,
+                "effects": "unknown" if exc.state == "running" else "none",
+            }
+            if status["status"] == "succeeded":
+                result = status["result"]
+            else:
+                status["message"] = (
+                    "The call is still running. Retrieve its outcome with bridge_call_status; do not retry the mutation."
+                    if status["status"] == "running"
+                    else "The call was cancelled before execution; no effects occurred."
+                    if status["status"] == "cancelled"
+                    else "Retrieve the call outcome with bridge_call_status."
+                )
+                result = registry._text(status, is_error=True)
+        except execution.CallCancelled as exc:
+            result = registry._text(execution.status(exc.call_id) or {
+                "call_id": exc.call_id, "status": "cancelled", "effects": "none",
+            }, is_error=True)
+        except execution.CallConflict as exc:
+            result = registry._text({"error": "operation_key_conflict", "message": str(exc)}, is_error=True)
+        except PinnedSceneMissing as exc:
+            result = contract_error("SCENE_NOT_FOUND", str(exc), {"scene": str(pinned_scene)}, str(request_id) if request_id is not None else None)
+        elapsed = round((time.perf_counter() - started) * 1000, 1)
+        with _LOCK:
+            STATE["calls"].append(
+                {
+                    "time": time.time(),
+                    "tool": name,
+                    "is_error": bool(result.get("isError")) if isinstance(result, dict) else False,
+                    "elapsed_ms": elapsed,
+                }
+            )
+            STATE["calls"] = STATE["calls"][-50:]
+        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+    raise ValueError(f"Unknown method '{method}'")
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "BlenderAIBridge/0.1"
+
+    def log_message(self, fmt, *args):
+        return
+
+    def _allowed(self):
+        if self.headers.get("Origin"):
+            return False
+        host = self.headers.get("Host")
+        port = STATE.get("port")
+        if host and port and host not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+            return False
+        token = STATE.get("token")
+        header = self.headers.get("Authorization", "")
+        if not token or not header.startswith("Bearer "):
+            return False
+        return hmac.compare_digest(header[7:], token)
+
+    def _send(self, status, payload=None, text=None):
+        if text is not None:
+            body = text.encode("utf-8")
+            content_type = "text/plain; charset=utf-8"
+        else:
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            content_type = "application/json; charset=utf-8"
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _unauthorized(self):
+        self._send(403, text="Forbidden")
+
+    def do_OPTIONS(self):
+        self._unauthorized()
+
+    def do_GET(self):
+        if not self._allowed():
+            self._unauthorized()
+            return
+        if self.path == "/health":
+            self._send(200, health())
+        elif self.path == "/tools":
+            self._send(200, {"tools": registry.list_tools()})
+        elif self.path.startswith("/calls/"):
+            call_id = self.path[len("/calls/"):]
+            if len(call_id) != 32 or any(char not in "0123456789abcdef" for char in call_id):
+                self._send(400, text="Invalid call id")
+                return
+            state = execution.status(call_id)
+            self._send(200 if state is not None else 404, state or {"error": "Call not found or expired"})
+        else:
+            self._send(404, text="Not found")
+
+    def do_POST(self):
+        if not self._allowed():
+            self._unauthorized()
+            return
+        if self.path != "/rpc":
+            self._send(404, text="Not found")
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send(400, text="Invalid Content-Length")
+            return
+        if length <= 0 or length > MAX_BODY_BYTES:
+            self._send(413, text="Request body missing or too large")
+            return
+        raw = self.rfile.read(length)
+        request = None
+        try:
+            request = json.loads(raw)
+            if not isinstance(request, dict):
+                raise ValueError("Expected one JSON object")
+            response = _dispatch(request)
+        except Exception as exc:
+            request_id = request.get("id") if isinstance(request, dict) else None
+            response = {
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "error": {"code": -32000, "message": str(exc)},
+            }
+            STATE["last_error"] = f"{type(exc).__name__}: {exc}"
+        self._send(200, response)
+
+
+class _Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False
+
+
+def start():
+    if STATE["server"] is not None:
+        return dict(STATE)
+    _update_meta()
+    preferred = int(prefs.get("preferred_port", 0))
+    attempts = [preferred, 0] if preferred else [0]
+    last_error = None
+    for port in attempts:
+        try:
+            server = _Server(("127.0.0.1", port), Handler)
+            break
+        except OSError as exc:
+            last_error = exc
+            server = None
+    if server is None:
+        STATE["last_error"] = f"Could not bind: {last_error}"
+        raise RuntimeError(STATE["last_error"])
+
+    STATE.update(
+        {
+            "server": server,
+            "token": secrets.token_urlsafe(32),
+            "instance_id": str(uuid.uuid4()),
+            "session_id": str(uuid.uuid4()),
+            "port": server.server_address[1],
+            "started_at": time.time(),
+            "last_error": None,
+            "calls": [],
+            "request_timeout": prefs.request_timeout(),
+        }
+    )
+    thread = threading.Thread(target=server.serve_forever, name="blender-ai-bridge", daemon=True)
+    thread.start()
+    STATE["thread"] = thread
+    _write_record()
+    return {key: value for key, value in STATE.items() if key not in {"server", "thread", "token", "calls"}}
+
+
+def stop():
+    server = STATE.get("server")
+    if server is None:
+        return False
+    try:
+        server.shutdown()
+        server.server_close()
+    finally:
+        thread = STATE.get("thread")
+        if thread:
+            thread.join(timeout=2)
+        try:
+            _record_path().unlink(missing_ok=True)
+        except OSError:
+            pass
+        STATE.update(
+            {
+                "server": None,
+                "thread": None,
+                "token": None,
+                "instance_id": None,
+                "session_id": None,
+                "port": None,
+                "started_at": None,
+            }
+        )
+    return True
+
+
+def _timer():
+    global _TICKS
+    execution.pump_once()
+    _TICKS += 1
+    if _TICKS % 20 == 0:
+        _update_meta()
+    return 0.05
+
+
+def _start_once():
+    if not _ENABLED:
+        return None
+    try:
+        start()
+    except Exception as exc:
+        STATE["last_error"] = f"start: {exc}"
+    return None
+
+
+def start_async():
+    bpy.app.timers.register(_start_once, first_interval=0.5)
+
+
+def register():
+    global _TIMER, _ENABLED
+    _ENABLED = True
+    if _TIMER is None:
+        _TIMER = _timer
+        bpy.app.timers.register(_timer, persistent=True, first_interval=0.05)
+
+
+def unregister():
+    global _TIMER, _ENABLED
+    _ENABLED = False
+    stop()
+    execution.clear()
+    if _TIMER is not None:
+        try:
+            bpy.app.timers.unregister(_timer)
+        except ValueError:
+            pass
+        _TIMER = None
+
+
+def on_load_post(*_args):
+    _update_meta()
+    if STATE["server"] is not None:
+        _write_record()
+
+
+def mcp_config():
+    shim = Path(__file__).resolve().parent / "mcp_server.py"
+    command = _python_executable()
+    return {
+        "mcpServers": {
+            "blender_bridge": {
+                "command": command,
+                "args": [str(shim)],
+            }
+        }
+    }

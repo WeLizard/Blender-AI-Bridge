@@ -1,0 +1,299 @@
+# Known gaps and roadmap
+
+This file is the truthful status board. If a feature is not listed as implemented,
+do not describe it as working in the guide, skill or chat.
+
+**Current release:** 0.4.80. **Status:** R0 complete; R1 partially complete;
+R2 partially complete; R3 partially complete; R4–R7 pending. Upstream parity audit: [PARITY](PARITY.md).
+
+## Implemented and verified
+
+- Localhost MCP bridge with bearer auth, discovery, stdio proxy, legacy and
+  MCP 2026-07-28 discovery, stale-port recovery.
+- 116 visible tools: 110 bridge tools (including source and GLB character evidence) plus six proxy tools (three instance-selection, two scene-pin and one call-status tool).
+- Strict input schemas, nested validation, `INVALID_INPUT` envelopes.
+- Sessions and `SESSION_NOT_FOUND`; `get_capabilities` with channels/modes/
+  delivery/coordinates/limits/session.
+- Canonical observation cores, registry, channel artifacts, transform pointers.
+- Source-pixel observations, pick, crop, compare, multi-view capture.
+- Scene revision covering transforms, vertices/UVs/weights (bounded), shape keys,
+  modifiers, armature rest/pose, lights, world/node values, frame/subframe,
+  selection, engine and shading.
+- State guard with real restore reports and `STATE_RESTORE_FAILED`.
+- Source-pixel and translation-only display-pixel crop/pick with transform ids,
+  strict bounds, source/delivered artifact roles and crop source raster.
+- Perspective and orthographic known-point tests through `world_to_camera_view`.
+- R2 pick core: depsgraph instance/persistent id, evaluated triangle and
+  barycentrics, exact/unavailable source-face mapping, material slot, all UV sets,
+  geometric/best-effort shading normals, `all_intersections`, multi-id
+  `selected_objects_only`, `NO_SURFACE_HIT` and `UV_UNAVAILABLE`.
+- Local ComfyUI MoGe depth/normals, promptable SAM3, read-only queue/history
+  (`comfy_queue`), generic workflow submit/poll (`submit_comfy_workflow`,
+  `get_comfy_job`) and pending-only cancel (`cancel_comfy_job`; running prompts are
+  refused because `/interrupt` is global). `list_comfy_templates` and
+  `submit_comfy_template` add standard checkpoint txt2img/img2img graphs with local
+  img2img upload. Fake-server tested; live ComfyUI offline.
+- Agent skill, AGENTS.md, documentation system, conformance/skill/docs checks,
+  and `search_documentation` local keyword search over the bundled release docs.
+- GUI viewport state, PNG capture via `Window.screenshot`, and semantic orbit/pan/
+  zoom/frame-selected/center-cursor navigation with exact state restore in live tests.
+- Semantic UI context/observe/act: window/screen/workspace/area/region tree,
+  `ui_token` stale refusal, workspace/mode/shading/overlay/gizmo/region/view/editor
+  actions, and optional UI observation images. Live test restores every touched
+  setting; workspace switching is reported as deferred because Blender applies it
+  after the current UI handler.
+- Authored mesh seam inspection (marked/boundary/non-manifold/UV-discontinuity
+  edges per UV layer) and UV-map inspection (bounds, area/ratio, islands,
+  degenerate/outside polygons, UV-seam counts), plus `inspect_evaluated_mesh` for
+  the after-modifier topology/UV seams. Exact source indices across
+  topology-changing modifiers remain unmapped, but a bounded nearest-authored-surface
+  sample (`source_surface_map`, `exact:false`) reports polygon/vertex correspondence
+  and distances; both are verified headless.
+- Local scene tabs: list scenes with window bindings and dirty state, create an
+  empty scene, switch a window binding without saving. Stale `expected_scene` /
+  `expected_scene_revision` refused. Live switch/stale/restore verified.
+- Local asset libraries: list configured libraries, parse `blender_assets.cats.txt`
+  catalogs, search datablock names in local `.blend` files, read asset metadata
+  (description/author/tags/catalog id/preview availability plus object/material
+  stats) in a read-only child Blender, optionally export the stored ID preview to a
+  bounded PNG (max 512 px, dimensions/SHA-256/byte size/mean RGBA), assign or clear
+  one asset's catalog UUID with `confirm=true` after a safety copy (configured-library
+  and stale-SHA checks), and append/link one asset with stale-revision refusal.
+  `list_terrain_assets`/`import_terrain_asset` discover local heightmap images and
+  build a displaced grid with a simple material. Headless search/append/metadata/
+  material/stale/assignment/terrain tests pass. Cloud catalogs, BlenderKit and cloud
+  terrain assets are not available.
+- Recovery checkpoints: create a copy of the current unsaved state in the bridge
+  temp folder with metadata/size/SHA-256; list checkpoints. Open filepath stays
+  unchanged. `restore_checkpoint` requires confirm, creates a safety checkpoint and
+  schedules `open_mainfile` after the response; it returns partial with
+  scene_state_changed. `tests/restore_e2e.py` exercises the scheduled callback in a
+  headless bridge and verifies the marker is restored, the target opens clean and
+  the same bridge instance keeps serving. A live GUI restore session is not tested.
+- UV metrics: `inspect_uv_overlap` gives a sampled grid estimate, while
+  `inspect_uv_metrics` computes exact triangle overlap by clipping, UV/world area
+  and texel density within triangle/pair budgets. It does not count self-overlap
+  within one polygon; evaluated-topology overlap remains outside this metric.
+- Durable render jobs: single frame, PNG sequence and MP4, temp snapshot, child
+  Blender process, persisted JSON records, per-frame progress, `BUSY` guard,
+  FIFO queue via `queue=true`, cancel of running or queued jobs, attached-process
+  cancel and post-reload state. `submit_export_job` adds GLB/GLTF/FBX/USD/STL/OBJ
+  child exports on the same queue. The open file is never saved. No Comfy job
+  kind, unattached-child cancellation or progress notifications.
+- Material graph, texture/paint-channel and color-attribute inspection. The
+  paint-layer view is a node-graph heuristic; it is not Mixar Paint layer parity.
+- Local node-layer materials: `create_layered_material`, `set_paint_layer` and
+  `remove_paint_layer` build/edit RGB+Mix chains into Base Color, with optional
+  noise/checker/image masks (scale/contrast/detail/UV map) multiplied by the layer
+  factor plus per-layer overrides for any available float, color or vector Principled
+  channel (roughness/metallic/alpha, coats, sheen, transmission, IOR, emission
+  strength and tints, subsurface radius, tangent and similar) and normal Bump
+  strength/distance. `create_procedural_material`
+  adds noise/wood/marble/checker/gradient/brick texture-node presets and optional slot
+  assignment. `save_paint_project`/`list_paint_projects`/`load_paint_project`/
+  `remove_paint_project` store and replay the node-layer stack as local JSON presets
+  (image masks reference paths; pixels are not copied). No Mixar Paint project layer
+  objects or AI material generation.
+- Assembly inspection: parent/child tree, transforms, world/overall bounds, bottom
+  Z, constraints, modifiers, mesh/armature stats and duplicate mesh parts, with
+  depth/child limits. It is not a constraint solver or physical-fit validator.
+- Spatial constraints: world AABB overlap/touch/separate/contains, axis overlaps,
+  minimum AABB gap, parent-child flags, constraint targets and optional ground
+  checks. It is AABB-based, not mesh-exact collision or physical fit.
+- Group measurement: named groups, union AABB bounds, missing members and
+  group-to-group AABB relationships.
+- Group transform: authored world-space offset, XYZ Euler rotation and uniform
+  scale around a median/cursor/origin/custom pivot, stale-revision refusal, undo,
+  selection/active preservation, before/after locations/rotation/scale and a
+  rollback when a non-uniform parent would require shear. Constraints/drivers may
+  override evaluated results and are reported.
+- Typed scene-graph queries: roots, children, descendants, ancestors and detailed
+  object description, bounded by depth/items; collections are reported but not
+  traversed.
+- Recent-project listing from `recent-files.txt` with existence, size, mtime and
+  current/dirty state. `open_recent_project` requires confirm and explicit
+  save/discard on dirty files, creates a safety checkpoint for discard and schedules
+  a deferred open. `tests/project_open_e2e.py` verifies the target opens clean on
+  the same bridge instance; a running GUI session and connection-level scene
+  pinning are still untested.
+- Display transforms: `transform_observation` resizes, pads and rotates (90/180/270)
+  a delivered image and stores one root-source-to-delivered affine; display-pixel
+  picks invert the whole chain. Crops of rotated transforms are supported only when
+  axis-aligned; fractional source rectangles return `AMBIGUOUS_TARGET`.
+- Frozen geometry snapshot: `immutable_snapshot` stores the observation camera and
+  visible evaluated mesh triangles, instance metadata, material slots and UV sets
+  in a bounded gzipped sidecar; `pick_surface` keeps hitting that geometry after
+  scene edits and reports live revision/`stale`. Other geometry tools still require
+  live mode; captures over 120k triangles, 1024 instances or 128MB report
+  `snapshot_geometry=false` and exact queries refuse.
+- Scene revisions and script diffs now include shape-key coordinates and common
+  modifier settings/targets. They still sample large geometry, round to 1e-5 and
+  omit nested modifier collections, image pixels and some node properties.
+  Equal revisions or `changes_detected=false` therefore cannot certify an
+  entirely unchanged scene; use focused inspections for critical properties.
+- Local moodboard: bridge-managed image copies from observations/local files,
+  newest-first/tag listing, mean RGBA/alpha/palette inspection, pixel crop, padded
+  contact-sheet grid, local video path validation, opt-in poster decoding of one or
+  up to 8 frames through a child Blender (bounded PNGs plus fps/frame/duration
+  metadata) and an optional frame contact sheet. No generation, video streaming or
+  cloud moodboard.
+- Local rules: persistent JSON instructions with tags, priority and enabled state,
+  CRUD tools and active rules in `get_capabilities`. The bridge stores/exposes them
+  but does not inject or enforce them; the client agent applies them.
+- Local operation history: JSONL metadata records for mutating bridge calls (tool,
+  status, request id, duration, scene revision, affected objects, redacted arguments
+  and error code) with `list_operations`, `get_operation`,
+  `operations_for_object` and `operation_history_summary`. `set_operation_lease`
+  tags subsequent records; `prune_operations`/`clear_operations` require confirm.
+  Script text is replaced by its length and steps by their count. All script
+  executions, including `read_only` and `no_undo`, are recorded; dedicated read-only
+  tools are not recorded. Script flags skip undo but cannot enforce read-only
+  scene access. This is not an undo stack; a lease is a metadata tag, not a lock.
+- Proxy multi-instance selection: `bridge_list_instances`,
+  `bridge_select_instance`, `bridge_release_instance`; tools/list stays usable
+  when several bridges exist, while bridge tools require a selection.
+  `bridge_pin_scene`/`bridge_release_scene` pin a scene context per connection
+  without switching the Blender window; the pin is saved per bridge instance in
+  `pins.json` and restored after a proxy restart, while a missing scene returns
+  `SCENE_NOT_FOUND`. Operator-heavy tools may still use the window scene. Blender UI
+  instance/session/release binding is still not implemented.
+
+## R1 — remaining
+
+- **Bounded hashing**: linked-library and node data hashing is bounded; very large
+  meshes are sampled.
+
+## R2 — Pixel → surface → UV (remaining)
+
+- Exact source-face mapping across topology-changing modifiers (nearest-surface
+  sampling exists but is approximate).
+- Panoramic projection and explicit `UNSUPPORTED_PROJECTION` behavior.
+- Exact triangle/material/UV-set behavior for linked-library and multi-instance cases
+  beyond the tested collection instance.
+- Evaluated seam/UV inspection exists (`inspect_evaluated_mesh`); indices are
+  `index_preserved` only for topology-preserving modifiers and otherwise unmapped.
+- Exact UV metrics exist for authored meshes within a work budget; evaluated-
+  topology overlap and renderer-level UV validity remain unverified.
+
+## R3 — Rig, measure, compare, validate
+
+- `inspect_object`: component ids resolved, authored/evaluated separation,
+  source↔evaluated mapping.
+- `inspect_rig`: weight normalization checks, region components and frame binding;
+  `inspect_deformation` now provides rest-vs-pose mesh displacement evidence.
+- `measure_geometry`: section, nearest/local surface, exactness, tolerance and
+  uncertainty; current distance/intersection uses the first object per scope.
+- `compare_observations`: native reprojection/explicit alignment, protected
+  properties, per-criterion verdicts.
+- `validate_task_result`: real measured verdicts (`pass/fail/blocked/unknown/
+  not_applicable`), not only evidence presence.
+- `plan_next_view`: frustum/occlusion/coverage analysis and cost, not presets.
+
+## R4 — CV and ComfyUI
+
+- Metric depth from raw `MOGE_GEOMETRY` + EXR/NPZ + camera FOV. Current preview is
+  relative.
+- VLM/scene description; QwenVL weights are not wired.
+- Image generation, Trellis2 image→3D, PBR/UltraTex/StableMaterials.
+- ComfyUI job tickets, idempotency, cancel, progress, one-heavy-job lock, durable
+  history.
+- Model weight hashes; current provenance records model identifiers only.
+
+## R5 — RigStudio
+
+- `rig_studio_command` now preserves RigStudio's versioned JSON response and its
+  own token errors on the main thread. It does not add GUI undo to direct calls.
+- `inspect_character_source` checks 52 ARKit names and bounded stored/evaluated
+  deltas, plus restoration and basic skin/UV/material evidence. A source pass does
+  not prove expression quality, GLB roundtrip or target-runtime behavior.
+- `inspect_glb_character` checks embedded GLB/glTF morph POSITION deltas,
+  skin references, UV coordinates and material references without scene import.
+  External resources, unsupported required
+  extensions and work beyond its limits remain unverified. A pass is artifact
+  evidence, not source equivalence, visual quality or engine acceptance.
+- Typed RigStudio workflow pack: capabilities → profile/model → landmarks →
+  fit.preview/candidate → weights → existing rig, with
+  `expected_revision`/`expected_scene_token`.
+- No public RigStudio docs exist; use the local adapter contract.
+
+## R6 — Durability and performance
+
+- Child-process frame/sequence/MP4/export jobs and a FIFO queue exist; a Comfy job
+  kind, unattached-child cancellation or per-percent progress notifications remain
+  absent. Task status notifications are implemented for subscribed task IDs.
+- Per-percent progress notifications and cooperative cancellation for long calls;
+  MCP task handles and task status notifications exist for render/export/Comfy submissions.
+  The tasks extension forbids `notifications/progress`; progress is polled from job records.
+- **Boundary (not planned for the local add-on):** BlenderKit/cloud terrain and
+  accounts, Mixar AI/Paint backend generation, native OS UI input, and a live video
+  stream. Semantic UI receipts, local heightmap terrain, Comfy checkpoint templates
+  and decoded video frames/contact sheets are the local equivalents.
+- p50/p95, VRAM, FPS and UI-responsiveness measurements.
+- Approval/step-budget/no-progress guard in the bridge.
+
+## R7 — Acceptance and release
+
+- Fixture generator for AE-01…AE-24; only ad-hoc fixtures now.
+- CI-like script for all tests and conformance.
+- Version 0.5/1.0 release criteria and packaging.
+- Agent UX: `outputSchema`, progressive tool discovery, actionable `remediation`,
+  prompt-injection labeling, node-tree/scene-semantics inspection, API
+  docs search, asset browsing, a benchmark suite, native UI button/menu/mouse
+  automation, UI wait/receipts and a continuous viewport stream.
+
+## Do not claim
+
+- Exact immutable geometry snapshots or byte-identical observation pairs.
+- Instance/triangle/barycentric/source-face mapping as fully exposed.
+- Section/local-surface/exact measurement or real task verdicts.
+- Metric depth, VLM scene description, image generation, Trellis2 or PBR.
+- Per-percent progress notifications and cooperative cancellation; task handles and
+  status notifications cover job submissions. The tasks extension forbids progress
+  notifications on the task stream; poll job records for progress.
+- Native node evaluation or a shading verdict; `inspect_node_tree` reports the
+  graph and optional socket defaults but does not evaluate outputs.
+  `inspect_animation` covers actions/slots/fcurves/NLA/drivers/shape keys.
+- Native widget clicks, menu navigation or text entry through `ui_act`; it performs
+  semantic state changes only.
+- A blocking `ui_wait` for UI controls and UI receipts that survive a bridge reload;
+  `ui_call_status` covers in-process action receipts only.
+- Promptable SAM3 inside `analyze_reference`; use `segment_reference`.
+- That `execute_bpy_script` is a hostile-code sandbox.
+
+## How to update this file
+
+Move an item to “Implemented and verified” only when code, a test and the user-facing
+docs/skill agree. Update [GUIDE](GUIDE.md), the agent skill and
+[ARCHITECTURE](ARCHITECTURE.md) in the same change. Run:
+
+```bash
+python tests/contract_conformance.py
+blender --background --factory-startup --python tests/r1_blender.py
+blender --background --factory-startup --python tests/display_transform_blender.py
+blender --background --factory-startup --python tests/viewport_headless.py
+blender --background --factory-startup --python tests/mesh_inspect_blender.py
+blender --background --factory-startup --python tests/scenes_blender.py
+blender --background --factory-startup --python tests/assets_blender.py
+blender --background --factory-startup --python tests/checkpoints_blender.py
+blender --background --factory-startup --python tests/uv_overlap_blender.py
+blender --background --factory-startup --python tests/uv_metrics_blender.py
+blender --background --factory-startup --python tests/render_jobs_blender.py
+blender --background --factory-startup --python tests/materials_blender.py
+blender --background --factory-startup --python tests/assembly_blender.py
+blender --background --factory-startup --python tests/spatial_blender.py
+blender --background --factory-startup --python tests/scene_graph_blender.py
+blender --background --factory-startup --python tests/projects_blender.py
+blender --background --factory-startup --python tests/operations_blender.py
+blender --background --factory-startup --python tests/rules_blender.py
+blender --background --factory-startup --python tests/moodboard_blender.py
+blender --background --factory-startup --python tests/material_layers_blender.py
+blender --background --factory-startup --python tests/paint_masks_blender.py
+blender --background --factory-startup --python tests/procedural_materials_blender.py
+blender --background --factory-startup --python tests/deformation_blender.py
+python tests/restore_e2e.py
+python tests/project_open_e2e.py
+python tests/ui_live.py
+python tests/skill_check.py
+python tests/docs_check.py
+```
+

@@ -1,0 +1,537 @@
+{
+  "checked_at": "2026-10-21",
+  "note_ru": "Первоисточники и границы подтверждения. Проектные рекомендации в отчёте обозначены как предложения. Все локальные GPU/Blender тесты: not_run.",
+  "sources": [
+    {
+      "id": "S01",
+      "title": "Blender Lab — MCP Server",
+      "url": "https://www.blender.org/lab/mcp-server/",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Официальный экспериментальный MCP-проект и заявленная область применения.",
+      "limitations": "Страница подтверждена; полный код и актуальная лицензия canonical repository не проверены."
+    },
+    {
+      "id": "S02",
+      "title": "ahujasid/mcp-for-blender",
+      "url": "https://github.com/ahujasid/mcp-for-blender",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Community MCP, транспорт и готовые инструменты осмотра.",
+      "limitations": "Отдельный проект от Blender Lab. Проверка исходников, без запуска."
+    },
+    {
+      "id": "S03",
+      "title": "Community MCP — проверенная ревизия",
+      "url": "https://github.com/ahujasid/mcp-for-blender/blob/5a3618fccb2d982d0dd61e7a1879912c3100073b/addon.py",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "pick_viewport_object, GPUOffScreen, очередь и возвращаемый origin.",
+      "limitations": "SHA 5a3618fccb2d982d0dd61e7a1879912c3100073b; чтение через GitHub API 21.10.2026."
+    },
+    {
+      "id": "S04",
+      "title": "Blender 5.2.2 — GPUOffScreen",
+      "url": "https://github.com/blender/blender/blob/d13f752e3b9c4f8c261cda552b1021f8bcc0382c/source/blender/python/gpu/gpu_py_offscreen.cc",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "draw_view3d, матрицы и требования графического контекста.",
+      "limitations": "Наличие API в теге не является проверкой конкретного backend или GPU."
+    },
+    {
+      "id": "S05",
+      "title": "Blender — Scene API",
+      "url": "https://docs.blender.org/api/current/bpy.types.Scene.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Scene.ray_cast и данные пересечения вычисленной поверхности.",
+      "limitations": "Плавающая current-документация; при внедрении сверить целевую версию."
+    },
+    {
+      "id": "S06",
+      "title": "Blender — Dependency Graph",
+      "url": "https://docs.blender.org/api/current/bpy.types.Depsgraph.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Evaluated mesh, object instances и инвалидирование evaluated-ссылок.",
+      "limitations": "Соответствие вычисленной и редактируемой топологии требует отдельного решения."
+    },
+    {
+      "id": "S07",
+      "title": "Blender 5.2.2 — view3d_utils",
+      "url": "https://github.com/blender/blender/blob/d13f752e3b9c4f8c261cda552b1021f8bcc0382c/scripts/modules/bpy_extras/view3d_utils.py",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Проекция и построение луча для перспективного и ортографического вида.",
+      "limitations": "2D-to-location с плоскостью глубины не заменяет пересечение с мешем."
+    },
+    {
+      "id": "S08",
+      "title": "Blender 5.2 — Render Passes",
+      "url": "https://docs.blender.org/manual/de/5.2/render/layers/passes.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Depth, position, normals, UV, IDs и различия движков.",
+      "limitations": "Доступность и семантику каждого прохода проверить на выбранной конфигурации."
+    },
+    {
+      "id": "S09",
+      "title": "Blender — BVHTree",
+      "url": "https://docs.blender.org/api/current/mathutils.bvhtree.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Ray cast, nearest surface и пространственный поиск.",
+      "limitations": "Точность зависит от выбранной геометрии и правильной системы координат."
+    },
+    {
+      "id": "S10",
+      "title": "Blender 5.2 — PoseBone",
+      "url": "https://docs.blender.org/api/5.2/bpy.types.PoseBone.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Кости, pose matrices и отношения состояний рига.",
+      "limitations": "API не определяет анатомически правильное положение сустава."
+    },
+    {
+      "id": "S11",
+      "title": "Blender — Mesh и VertexGroup",
+      "url": "https://docs.blender.org/api/current/bpy.types.Mesh.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Loop-данные UV и представление меша.",
+      "limitations": "Наличие весов/UV не доказывает качество деформации/развёртки.",
+      "related_urls": [
+        "https://docs.blender.org/api/current/bpy.types.VertexGroup.html"
+      ]
+    },
+    {
+      "id": "S12",
+      "title": "Blender 5.2.2 — Python threading restrictions",
+      "url": "https://github.com/blender/blender/blob/d13f752e3b9c4f8c261cda552b1021f8bcc0382c/doc/python_api/rst/info_gotchas_threading.rst",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Ограничения доступа из Python threads.",
+      "limitations": "Внешний worker не должен обращаться к живым bpy-объектам."
+    },
+    {
+      "id": "S13",
+      "title": "BlenderProc — проверенная ревизия",
+      "url": "https://github.com/DLR-RM/BlenderProc/tree/76bd8b82ee19489843578ff045298642197bf883",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Офлайн RGB/depth/normals/segmentation/camera и coarse visibility.",
+      "limitations": "GPL-3.0; default installer Blender 4.2.1; live-совместимость 5.2.2 не испытана.",
+      "related_urls": [
+        "https://github.com/DLR-RM/BlenderProc/blob/76bd8b82ee19489843578ff045298642197bf883/blenderproc/python/renderer/RendererUtility.py",
+        "https://github.com/DLR-RM/BlenderProc/blob/76bd8b82ee19489843578ff045298642197bf883/blenderproc/python/camera/CameraUtility.py",
+        "https://github.com/DLR-RM/BlenderProc/blob/76bd8b82ee19489843578ff045298642197bf883/blenderproc/python/camera/CameraValidation.py",
+        "https://github.com/DLR-RM/BlenderProc/blob/76bd8b82ee19489843578ff045298642197bf883/blenderproc/python/utility/InstallUtility.py"
+      ]
+    },
+    {
+      "id": "S14",
+      "title": "Marigold — официальный репозиторий",
+      "url": "https://github.com/prs-eth/Marigold",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Семейство v1.1, глубина, нормали и intrinsic decomposition.",
+      "limitations": "Код и веса имеют отдельные условия; pipeline выбирать по задаче."
+    },
+    {
+      "id": "S15",
+      "title": "Marigold Normals v1.1 — model card",
+      "url": "https://huggingface.co/prs-eth/marigold-normals-v1-1",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Нормали в системе камеры и лицензия соответствующих весов.",
+      "limitations": "Предсказанные векторы; не настоящая топология невидимой поверхности."
+    },
+    {
+      "id": "S16",
+      "title": "Marigold IID Lighting v1.1 — model card",
+      "url": "https://huggingface.co/prs-eth/marigold-iid-lighting-v1-1",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Albedo, diffuse shading, non-diffuse residual и цветовые соглашения.",
+      "limitations": "Точный pipeline «глины» на пользовательском коллаже не установлен."
+    },
+    {
+      "id": "S17",
+      "title": "Diffusers — Marigold usage",
+      "url": "https://huggingface.co/docs/diffusers/main/en/using-diffusers/marigold_usage",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Разные pipeline, сохранение численных outputs и режимы исполнения.",
+      "limitations": "Опубликованная latency относится к указанным авторами GPU и настройкам."
+    },
+    {
+      "id": "S18",
+      "title": "Apple Depth Pro — официальный репозиторий",
+      "url": "https://github.com/apple-aiml-research/ml-depth-pro",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Метрическая оценка глубины, focal length; оговорка про переобученную открытую модель.",
+      "limitations": "Не измерение датчиком; показатели открытой модели не тождественны paper."
+    },
+    {
+      "id": "S19",
+      "title": "Depth Pro — research paper",
+      "url": "https://arxiv.org/abs/2410.02073",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Метод, ограничения и опубликованный замер около 0.3 s на V100.",
+      "limitations": "Это не замер RTX 5060 Ti и не полный цикл работы агента."
+    },
+    {
+      "id": "S20",
+      "title": "Depth Pro — Apple LICENSE",
+      "url": "https://github.com/apple-aiml-research/ml-depth-pro/blob/main/LICENSE",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Собственная лицензия на код и веса.",
+      "limitations": "Не переименовывать в MIT/Apache или автоматически research-only."
+    },
+    {
+      "id": "S21",
+      "title": "Depth Anything V2 — официальный репозиторий",
+      "url": "https://github.com/DepthAnything/Depth-Anything-V2",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Относительная глубина и различающиеся лицензии small/large checkpoints.",
+      "limitations": "Не переносить метрический масштаб и условия одной модели на всё семейство."
+    },
+    {
+      "id": "S22",
+      "title": "Depth Anything 3 — официальный репозиторий",
+      "url": "https://github.com/ByteDance-Seed/Depth-Anything-3",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Any-view/metric варианты, таблица лицензий и интеграции.",
+      "limitations": "Small/Base и Metric-Large имеют иные условия, чем отдельные Large/Giant."
+    },
+    {
+      "id": "S23",
+      "title": "MoGe — официальный репозиторий",
+      "url": "https://github.com/microsoft/MoGe",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "MoGe2/MoGe3, points/depth/normals/camera и варианты размера.",
+      "limitations": "Нативная Windows-совместимость и latency на 5060 Ti не подтверждены."
+    },
+    {
+      "id": "S24",
+      "title": "SAM 2 — официальный репозиторий",
+      "url": "https://github.com/facebookresearch/sam2",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Сегментация по подсказке и tracking, лицензии SAM2.1.",
+      "limitations": "Маска не является геометрией, скелетом или полной семантической разметкой."
+    },
+    {
+      "id": "S25",
+      "title": "SAM 3 — официальный репозиторий",
+      "url": "https://github.com/facebookresearch/sam3",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Text/visual concept segmentation, доступ и собственная лицензия.",
+      "limitations": "Не переносить Apache-2.0 от SAM2 на SAM3/3.1."
+    },
+    {
+      "id": "S26",
+      "title": "TRELLIS.2 — официальный репозиторий",
+      "url": "https://github.com/microsoft/TRELLIS.2",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Генерация 3D-ассетов; tested Linux и минимум 24 GB в README.",
+      "limitations": "Сгенерированная скрытая форма является гипотезой, а не наблюдением."
+    },
+    {
+      "id": "S27",
+      "title": "Qwen3-VL-4B-Instruct — official model card",
+      "url": "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Мультимодальная 4B-модель, Apache-2.0.",
+      "limitations": "Поддержку конкретной квантовки, projector и runtime проверить отдельно."
+    },
+    {
+      "id": "S28",
+      "title": "Qwen3.5-4B — official model card",
+      "url": "https://huggingface.co/Qwen/Qwen3.5-4B",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Второй компактный мультимодальный кандидат, Apache-2.0.",
+      "limitations": "Публичный benchmark не доказывает качество в пользовательских Blender-сценах."
+    },
+    {
+      "id": "S29",
+      "title": "llama.cpp — multimodal documentation",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal.md",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "libmtmd, server и отдельный vision projector.",
+      "limitations": "Зафиксировать build, GGUF, projector, chat template и preprocessing."
+    },
+    {
+      "id": "S30",
+      "title": "Claude — Vision coordinates",
+      "url": "https://platform.claude.com/docs/en/build-with-claude/vision-coordinates",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Координаты с учётом resize, padding и визуального бюджета.",
+      "limitations": "Правила зависят от модели/клиента; численное обратное отображение проверить."
+    },
+    {
+      "id": "S31",
+      "title": "MCP — Tools specification 2026-07-28",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/server/tools.mdx",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Изображения, structuredContent, schemas и explicit handles.",
+      "limitations": "Наличие в протоколе не гарантирует реализацию всеми агентскими клиентами."
+    },
+    {
+      "id": "S32",
+      "title": "BlenderGym — paper",
+      "url": "https://arxiv.org/abs/2504.01786",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Исследование инструментальных Blender-задач, verifiers и вычислительного бюджета.",
+      "limitations": "Исследовательский benchmark, не гарантия производственной готовности."
+    },
+    {
+      "id": "S33",
+      "title": "3DHarnessBench — paper",
+      "url": "https://arxiv.org/abs/2609.06535",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Сравнение single-view, multi-view, active-view и 3D tools.",
+      "limitations": "Эффект зависит от модели и задачи; нужны собственные ablations."
+    },
+    {
+      "id": "S34",
+      "title": "MultiView-Bench — официальный код",
+      "url": "https://github.com/hantaoZhangrichard/MultiView-Bench",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Многовидовое пространственное рассуждение и мировые направления.",
+      "limitations": "Исследовательский код и окружение не равны совместимости с рабочей сессией."
+    },
+    {
+      "id": "S35",
+      "title": "Skill-3D — официальный код",
+      "url": "https://github.com/skill-3d/Skill-3D",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Сценовая память, процедуры и инструменты 3D-агентов.",
+      "limitations": "Содержит исследовательские режимы; не считать целиком готовым train-free addon."
+    },
+    {
+      "id": "S36",
+      "title": "Unity — RaycastHit.textureCoord",
+      "url": "https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/raycasthit/texturecoord",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Связь попадания луча и UV.",
+      "limitations": "Collider и текущая отображаемая деформированная сетка могут различаться."
+    },
+    {
+      "id": "S37",
+      "title": "Three.js — Raycaster",
+      "url": "https://threejs.org/docs/pages/Raycaster.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Point, face, UV, instance и условия пересечения.",
+      "limitations": "Учитывать материал, направление граней и актуальную геометрию."
+    },
+    {
+      "id": "S38",
+      "title": "SolidWorks — Persistent Reference IDs",
+      "url": "https://help.solidworks.com/2025/English/api/sldworksapiprogguide/overview/Persistent_Reference_IDs.htm",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Устойчивые ссылки на геометрические сущности документа.",
+      "limitations": "Изменение модели всё равно требует проверки актуальности сущности."
+    },
+    {
+      "id": "S39",
+      "title": "Marigold V2 — официальный репозиторий",
+      "url": "https://github.com/huawei-bayerlab/marigold-v2",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Релиз 08.09.2026; single-step depth/normals/albedo; опубликованные требования VRAM.",
+      "limitations": "Linux; около 17 GB для 1024², 29 GB для 2048² в описанном 4-bit режиме."
+    },
+    {
+      "id": "S40",
+      "title": "VGGT-Omega — LICENSE",
+      "url": "https://github.com/facebookresearch/vggt-omega/blob/main/LICENSE",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "FAIR Noncommercial Research License, включая условия outputs/results.",
+      "limitations": "Относится к Omega; не переносить автоматически на исходный VGGT."
+    },
+    {
+      "id": "S41",
+      "title": "MCP Python SDK — Media",
+      "url": "https://py.sdk.modelcontextprotocol.io/servers/media/",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Представление изображений/медиа в инструментах.",
+      "limitations": "Файл на диске сервера не автоматически доступен модели клиента."
+    },
+    {
+      "id": "S42",
+      "title": "Gemma 4 — official model card",
+      "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Мультимодальные E2B/E4B, effective/total parameters, актуальная Apache-2.0.",
+      "limitations": "Размер всех весов нельзя определить только по E4B в имени."
+    },
+    {
+      "id": "S43",
+      "title": "Community MCP — server.py, проверенная ревизия",
+      "url": "https://github.com/ahujasid/mcp-for-blender/blob/5a3618fccb2d982d0dd61e7a1879912c3100073b/src/blender_mcp/server.py",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "look, viewport_pick, camera metadata и проверка file/scene.",
+      "limitations": "Снимок использует старую камеру, пересечение — текущее состояние сцены."
+    },
+    {
+      "id": "S44",
+      "title": "Community MCP — observation scripts",
+      "url": "https://github.com/ahujasid/mcp-for-blender/blob/5a3618fccb2d982d0dd61e7a1879912c3100073b/src/blender_mcp/blender_scripts.py",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Multi-angle, X-ray, animation strip, topology/weights summaries.",
+      "limitations": "Сводка весов не заменяет проверку реальной деформации."
+    },
+    {
+      "id": "S45",
+      "title": "Blender 5.2.2 — GPUFrameBuffer",
+      "url": "https://github.com/blender/blender/blob/d13f752e3b9c4f8c261cda552b1021f8bcc0382c/source/blender/python/gpu/gpu_py_framebuffer.cc",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "read_depth и координаты framebuffer.",
+      "limitations": "Hardware depth требует проверки attachment и линеаризации; это не готовые метры."
+    },
+    {
+      "id": "S46",
+      "title": "Marigold IID Appearance v1.1 — model card",
+      "url": "https://huggingface.co/prs-eth/marigold-iid-appearance-v1-1",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Albedo, roughness и metallicity с отдельными цветовыми соглашениями.",
+      "limitations": "Оценочное разложение изображения, не чтение настоящего shader graph."
+    },
+    {
+      "id": "S47",
+      "title": "MoGe2 vits-normal — model card",
+      "url": "https://huggingface.co/Ruicheng/moge-2-vits-normal",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Компактный checkpoint 35M для points/depth/normals.",
+      "limitations": "Число параметров не является замером VRAM или FPS."
+    },
+    {
+      "id": "S48",
+      "title": "Qwen3-VL-4B — official GGUF files",
+      "url": "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/tree/main",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Файлы квантовок и mmproj.",
+      "limitations": "Размер файла на диске не равен peak VRAM."
+    },
+    {
+      "id": "S49",
+      "title": "Gemma 4 E4B — ggml-org GGUF files",
+      "url": "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/tree/main",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Практические файлы для llama.cpp.",
+      "limitations": "Квантовки от runtime-maintainers; измерения на машине пользователя отсутствуют."
+    },
+    {
+      "id": "S50",
+      "title": "Ollama — GPU support",
+      "url": "https://docs.ollama.com/gpu",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Поддерживаемый GPU-путь, включая RTX 5060 Ti.",
+      "limitations": "Перечень поддержки не гарантирует скорость или вместимость выбранной модели."
+    },
+    {
+      "id": "S51",
+      "title": "vLLM — GPU installation",
+      "url": "https://docs.vllm.ai/en/stable/getting_started/installation/gpu/",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Поддерживаемые платформы, отсутствие native Windows support.",
+      "limitations": "WSL/Linux — отдельное окружение, не встроенная зависимость Blender."
+    },
+    {
+      "id": "S52",
+      "title": "TRELLIS — официальный репозиторий",
+      "url": "https://github.com/microsoft/TRELLIS",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Исходное семейство image-to-3D; Linux и заявленный минимум 16 GB.",
+      "limitations": "Не переносить требования первой версии на TRELLIS.2."
+    },
+    {
+      "id": "S53",
+      "title": "Maya 2026 — MFnMesh",
+      "url": "https://help.autodesk.com/cloudhelp/2026/CHS/MAYA-API-REF/cpp_ref/class_m_fn_mesh.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Native intersections с face/triangle/barycentric data.",
+      "limitations": "Другой адаптер; legacy viewport buffer APIs требуют проверки замены."
+    },
+    {
+      "id": "S54",
+      "title": "Houdini — GeometryViewport",
+      "url": "https://www.sidefx.com/docs/houdini/hom/hou/GeometryViewport.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "queryWorldPositionAndNormal по экранной точке.",
+      "limitations": "Состояние viewport и cooked geometry должны иметь общий идентификатор."
+    },
+    {
+      "id": "S55",
+      "title": "OpenUSD/Hydra — AOV tokens",
+      "url": "https://openusd.org/release/api/pxr_2imaging_2hd_2tokens_8h_source.html",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "depth/cameraDepth, normals, prim/instance/element IDs.",
+      "limitations": "Словарь token не гарантирует поддержку каждым render delegate."
+    },
+    {
+      "id": "S56",
+      "title": "DA3-blender — авторский репозиторий",
+      "url": "https://github.com/xy-gao/DA3-blender",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Готовая интеграция реконструкции из картинок в Blender.",
+      "limitations": "Заявления Windows/Blender принадлежат автору; лицензия wrapper и целевой checkpoint требуют проверки."
+    },
+    {
+      "id": "S57",
+      "title": "ComfyUI-DepthAnythingV3 — авторский репозиторий",
+      "url": "https://github.com/PozzettiAndrea/ComfyUI-DepthAnythingV3",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Узлы depth и point cloud для ComfyUI; MIT для wrapper.",
+      "limitations": "Экспериментальный установщик; лицензия весов выбирается отдельно."
+    },
+    {
+      "id": "S58",
+      "title": "ComfyUI-Marigold — авторский репозиторий",
+      "url": "https://github.com/kijai/ComfyUI-Marigold",
+      "checked_at": "2026-10-21",
+      "source_type": "primary",
+      "supports": "Существующая обёртка Marigold depth с EXR output.",
+      "limitations": "GPL-3.0; поддержка актуальных v1.1 normals/IID и V2 не подтверждена."
+    }
+  ]
+}

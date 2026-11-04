@@ -1,0 +1,781 @@
+{
+  "schema_version": "0.1.0-proposal",
+  "data_status": "synthetic_fixture",
+  "fixture": {
+    "purpose": "Documentation and adapter-validation fixture only. Not a real screenshot, scene, observation, or inference result. All timestamps, geometry, IDs, and measurements are invented test values.",
+    "assets_materialized": false
+  },
+  "observation_id": "fixture-native_scene-001",
+  "timestamp": "2026-10-21T00:00:00Z",
+  "source_kind": "native_scene",
+  "pixel_coordinate_convention": "top_left_pixel_edges_xy",
+  "provenance": {
+    "origin": "scene_native",
+    "method": "Synthetic fixture representing an observation of the stated source kind.",
+    "producer": "synthetic-fixture-author; no capture or inference executed",
+    "model": null,
+    "input_ids": [],
+    "confidence": null,
+    "confidence_kind": "not_applicable"
+  },
+  "scene": {
+    "application": "Blender",
+    "application_version": null,
+    "scene_id": "fixture-scene",
+    "frame": {
+      "index": 1,
+      "subframe": 0
+    },
+    "revision": "fixture-r1",
+    "snapshot_id": "fixture-snapshot-r1-f1",
+    "snapshot_uri": "fixture://native/snapshot.json",
+    "capture_consistency": "single_snapshot",
+    "unit_scale_meters": 1
+  },
+  "camera": {
+    "camera_id": "fixture-camera",
+    "projection": "perspective",
+    "calibration_image_id": "native-overview",
+    "intrinsics": {
+      "matrix": [
+        [
+          1000,
+          0,
+          960
+        ],
+        [
+          0,
+          1000,
+          540
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "image_size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "distortion_model": "none",
+      "distortion_coefficients": []
+    },
+    "world_to_camera": [
+      [
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        -1,
+        2
+      ],
+      [
+        0,
+        1,
+        0,
+        5
+      ],
+      [
+        0,
+        0,
+        0,
+        1
+      ]
+    ],
+    "camera_to_world": [
+      [
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        -5
+      ],
+      [
+        0,
+        -1,
+        0,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        1
+      ]
+    ],
+    "projection_matrix": [
+      [
+        1.0416666666666667,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        -1.8518518518518519,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1.002002002002002,
+        -0.20020020020020018
+      ],
+      [
+        0,
+        0,
+        1,
+        0
+      ]
+    ],
+    "near_clip": 0.1,
+    "far_clip": 100,
+    "conventions": {
+      "matrix_layout": "row_major",
+      "vector_convention": "column_vectors",
+      "world_axes": "Right handed: +X right, +Y forward, +Z up. Units: meters.",
+      "camera_axes": "Right handed CV convention: +X right, +Y down, +Z forward. Converted from Blender camera local axes, not Blender camera local matrix directly.",
+      "length_units": "m",
+      "clip_space": "NDC x/y/z in [-1,1]; homogeneous divide by w=Z_camera. Intrinsics use source pixel-edge coordinates before crop/resize/padding."
+    }
+  },
+  "images": [
+    {
+      "image_id": "native-overview",
+      "role": "overview",
+      "source_asset": {
+        "uri": "fixture://native/source_rgb.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 1920,
+          "height": 1080
+        },
+        "sha256": null,
+        "available": false
+      },
+      "delivered_asset": {
+        "uri": "fixture://native/native-overview.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 980,
+          "height": 560
+        },
+        "sha256": null,
+        "available": false
+      },
+      "source_size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "delivered_size": {
+        "width": 980,
+        "height": 560
+      },
+      "transform": {
+        "crop": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "resized_size": {
+          "width": 960,
+          "height": 540
+        },
+        "padding": {
+          "left": 0,
+          "top": 0,
+          "right": 20,
+          "bottom": 20
+        },
+        "source_to_delivered": [
+          [
+            0.5,
+            0,
+            0.0
+          ],
+          [
+            0,
+            0.5,
+            0.0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "provenance": {
+        "origin": "scene_native",
+        "method": "Synthetic fixture illustrating source capture followed by deterministic crop/resize/padding.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    },
+    {
+      "image_id": "native-detail",
+      "role": "detail",
+      "source_asset": {
+        "uri": "fixture://native/source_rgb.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 1920,
+          "height": 1080
+        },
+        "sha256": null,
+        "available": false
+      },
+      "delivered_asset": {
+        "uri": "fixture://native/native-detail.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 980,
+          "height": 728
+        },
+        "sha256": null,
+        "available": false
+      },
+      "source_size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "delivered_size": {
+        "width": 980,
+        "height": 728
+      },
+      "transform": {
+        "crop": {
+          "x": 640,
+          "y": 240,
+          "width": 640,
+          "height": 480
+        },
+        "resized_size": {
+          "width": 960,
+          "height": 720
+        },
+        "padding": {
+          "left": 0,
+          "top": 0,
+          "right": 20,
+          "bottom": 8
+        },
+        "source_to_delivered": [
+          [
+            1.5,
+            0,
+            -960.0
+          ],
+          [
+            0,
+            1.5,
+            -360.0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "provenance": {
+        "origin": "scene_native",
+        "method": "Synthetic fixture illustrating source capture followed by deterministic crop/resize/padding.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    }
+  ],
+  "channels": [
+    {
+      "channel_id": "native-rgb",
+      "kind": "rgb",
+      "raw": {
+        "uri": "fixture://native/source_rgb.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 1920,
+          "height": 1080
+        },
+        "sha256": null,
+        "available": false
+      },
+      "preview": {
+        "asset": {
+          "uri": "fixture://native/native-overview.png",
+          "mime_type": "image/png",
+          "size": {
+            "width": 980,
+            "height": 560
+          },
+          "sha256": null,
+          "available": false
+        },
+        "encoding": "true_color",
+        "value_range": null,
+        "description": "Fixture sRGB overview; padding is part of preview, not source raster."
+      },
+      "size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "dtype": "uint8",
+      "components": 3,
+      "alignment": {
+        "image_id": "native-overview",
+        "coordinate_space": "source_image",
+        "image_to_channel": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "units": null,
+      "depth": null,
+      "normals": null,
+      "valid_mask_channel_id": null,
+      "invalid_values": {
+        "nan_is_invalid": false,
+        "sentinel_values": []
+      },
+      "provenance": {
+        "origin": "scene_native",
+        "method": "Synthetic fixture channel. No file, renderer output, or model output exists.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    },
+    {
+      "channel_id": "native-depth",
+      "kind": "depth",
+      "raw": {
+        "uri": "fixture://native/native-depth.exr",
+        "mime_type": "image/x-exr",
+        "size": {
+          "width": 1920,
+          "height": 1080
+        },
+        "sha256": null,
+        "available": false
+      },
+      "preview": {
+        "asset": {
+          "uri": "fixture://native/depth_preview.png",
+          "mime_type": "image/png",
+          "size": {
+            "width": 1920,
+            "height": 1080
+          },
+          "sha256": null,
+          "available": false
+        },
+        "encoding": "pseudocolor",
+        "value_range": [
+          0.1,
+          10
+        ],
+        "description": "Synthetic linear color range from 0.1 to 10 meters; colors are not raw samples."
+      },
+      "size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "dtype": "float32",
+      "components": 1,
+      "alignment": {
+        "image_id": "native-overview",
+        "coordinate_space": "source_image",
+        "image_to_channel": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "units": "m",
+      "depth": {
+        "representation": "camera_z",
+        "scale_status": "metric",
+        "units": "m",
+        "larger_values_mean": "farther",
+        "zero_reference": "Camera center; positive optical axis is +Z_camera."
+      },
+      "normals": null,
+      "valid_mask_channel_id": "native-validity",
+      "invalid_values": {
+        "nan_is_invalid": true,
+        "sentinel_values": []
+      },
+      "provenance": {
+        "origin": "derived",
+        "method": "Fixture for deterministic camera-space Z calculated from native surface positions; this does not assume that a renderer Z pass has identical semantics.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [
+          "fixture-snapshot-r1-f1"
+        ],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    },
+    {
+      "channel_id": "native-normals",
+      "kind": "normals",
+      "raw": {
+        "uri": "fixture://native/native-normals.exr",
+        "mime_type": "image/x-exr",
+        "size": {
+          "width": 1920,
+          "height": 1080
+        },
+        "sha256": null,
+        "available": false
+      },
+      "preview": {
+        "asset": {
+          "uri": "fixture://native/normals_preview.png",
+          "mime_type": "image/png",
+          "size": {
+            "width": 1920,
+            "height": 1080
+          },
+          "sha256": null,
+          "available": false
+        },
+        "encoding": "normal_rgb",
+        "value_range": null,
+        "description": "World geometric normals mapped componentwise from [-1,1] to [0,1]."
+      },
+      "size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "dtype": "float32",
+      "components": 3,
+      "alignment": {
+        "image_id": "native-overview",
+        "coordinate_space": "source_image",
+        "image_to_channel": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "units": null,
+      "depth": null,
+      "normals": {
+        "space": "world",
+        "axes": "+X right, +Y forward, +Z up; right handed.",
+        "raw_encoding": "signed_unit_vector",
+        "surface_definition": "geometric",
+        "preview_decode": "For preview RGB in [0,1], n_world=2*RGB-1. Use raw float vectors for calculations."
+      },
+      "valid_mask_channel_id": "native-validity",
+      "invalid_values": {
+        "nan_is_invalid": true,
+        "sentinel_values": []
+      },
+      "provenance": {
+        "origin": "scene_native",
+        "method": "Synthetic fixture channel. No file, renderer output, or model output exists.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    },
+    {
+      "channel_id": "native-object-id",
+      "kind": "object_id",
+      "raw": {
+        "uri": "fixture://native/object_ids.npz",
+        "mime_type": "application/octet-stream",
+        "size": {
+          "width": 1920,
+          "height": 1080
+        },
+        "sha256": null,
+        "available": false
+      },
+      "preview": {
+        "asset": {
+          "uri": "fixture://native/object_ids_preview.png",
+          "mime_type": "image/png",
+          "size": {
+            "width": 1920,
+            "height": 1080
+          },
+          "sha256": null,
+          "available": false
+        },
+        "encoding": "id_palette",
+        "value_range": null,
+        "description": "Display palette is arbitrary. Raw integer 7 maps to fixture-object-7; 0 means background."
+      },
+      "size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "dtype": "uint32",
+      "components": 1,
+      "alignment": {
+        "image_id": "native-overview",
+        "coordinate_space": "source_image",
+        "image_to_channel": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "units": null,
+      "depth": null,
+      "normals": null,
+      "valid_mask_channel_id": "native-validity",
+      "invalid_values": {
+        "nan_is_invalid": false,
+        "sentinel_values": [
+          0
+        ]
+      },
+      "provenance": {
+        "origin": "scene_native",
+        "method": "Synthetic fixture channel. No file, renderer output, or model output exists.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    },
+    {
+      "channel_id": "native-validity",
+      "kind": "validity",
+      "raw": {
+        "uri": "fixture://native/native-validity.png",
+        "mime_type": "image/png",
+        "size": {
+          "width": 1920,
+          "height": 1080
+        },
+        "sha256": null,
+        "available": false
+      },
+      "preview": null,
+      "size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "dtype": "uint8",
+      "components": 1,
+      "alignment": {
+        "image_id": "native-overview",
+        "coordinate_space": "source_image",
+        "image_to_channel": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "units": null,
+      "depth": null,
+      "normals": null,
+      "valid_mask_channel_id": null,
+      "invalid_values": {
+        "nan_is_invalid": false,
+        "sentinel_values": []
+      },
+      "provenance": {
+        "origin": "scene_native",
+        "method": "Fixture geometric-hit mask: 0=no surface hit, 1=valid surface hit. It does not measure model confidence.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [
+          "fixture-snapshot-r1-f1"
+        ],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    }
+  ],
+  "entities": [
+    {
+      "entity_id": "fixture-object-7",
+      "kind": "object",
+      "name": "FixtureCube",
+      "identity_scope": "snapshot",
+      "native_locator": "objects[fixture-object-7] within fixture-snapshot-r1-f1",
+      "id_channel_value": 7,
+      "evidence_ids": [
+        "native-dimensions",
+        "native-point"
+      ],
+      "provenance": {
+        "origin": "scene_native",
+        "method": "Fixture exact ID mapping within this snapshot.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "native-dimensions",
+      "entity_id": "fixture-object-7",
+      "kind": "native_property",
+      "statement": "Fixture object dimensions are [1,1,1] meters in this synthetic snapshot.",
+      "certainty": "exact_in_snapshot",
+      "image_id": null,
+      "channel_id": null,
+      "region": null,
+      "native_property": {
+        "path": "objects.fixture-object-7.dimensions_world_axis_aligned",
+        "value": [
+          1,
+          1,
+          1
+        ]
+      },
+      "measurement": {
+        "value": [
+          1,
+          1,
+          1
+        ],
+        "units": "m",
+        "semantics": "Dimensions of the synthetic world-axis-aligned bounding box."
+      },
+      "provenance": {
+        "origin": "scene_native",
+        "method": "Synthetic fixture evidence; values illustrate the contract only.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    },
+    {
+      "evidence_id": "native-point",
+      "entity_id": "fixture-object-7",
+      "kind": "derived_measurement",
+      "statement": "Synthetic world point [0,0,0.5] projects to source pixel-edge coordinate [960,840]; camera Z is 5 meters.",
+      "certainty": "exact_in_snapshot",
+      "image_id": "native-overview",
+      "channel_id": "native-depth",
+      "region": {
+        "coordinate_space": "source_image",
+        "bbox_xyxy": null,
+        "point_xy": [
+          960,
+          840
+        ]
+      },
+      "native_property": null,
+      "measurement": {
+        "value": 5,
+        "units": "m",
+        "semantics": "Camera optical-axis Z of the fixture world point; not Euclidean ray distance."
+      },
+      "provenance": {
+        "origin": "derived",
+        "method": "Synthetic fixture evidence; values illustrate the contract only.",
+        "producer": "synthetic-fixture-author; no capture or inference executed",
+        "model": null,
+        "input_ids": [],
+        "confidence": null,
+        "confidence_kind": "not_applicable"
+      }
+    }
+  ],
+  "notes": [
+    "SYNTHETIC FIXTURE: no image payloads exist. Every fixture:// URI is a placeholder, sha256 is null, and available is false.",
+    "Do not treat this document as visual evidence or a benchmark. Unknown values remain null.",
+    "Scene-native values are exact only within the fictional snapshot; no Blender session was inspected.",
+    "The depth channel demonstrates a deterministic conversion to camera Z. A production adapter must identify actual renderer pass semantics before naming it camera_z.",
+    "The detail crop is a separate view of the same source raster; evidence point [960,840] lies outside that detail crop and must not be reused there."
+  ]
+}

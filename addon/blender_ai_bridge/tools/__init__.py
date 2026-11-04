@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tool registry shared by the HTTP bridge and the MCP proxy."""
+
+from __future__ import annotations
+
+import json
+import time
+import traceback
+
+from .errors import ToolError
+from . import addons, animation, api, assembly, asset_catalogs, assets, character_acceptance, checkpoints, comfy_jobs, comfy_queue, comfy_templates, contract, contract_extra, deformation, documentation, export_scene, geometry, glb_character, inspection, material_layers, materials, mesh_inspect, moodboard, node_trees, observation_transform, operations, paint_projects, projects, render, render_jobs, rig_studio, rules, scene, scene_graph, scenes, schema, script, spatial, terrain, ui, uv_metrics, uv_overlap, viewport, vision
+
+_GROUPS = (
+    addons.TOOLS,
+    rig_studio.TOOLS,
+    character_acceptance.TOOLS,
+    glb_character.TOOLS,
+    api.TOOLS,
+    documentation.TOOLS,
+    scene.TOOLS,
+    script.TOOLS,
+    render.TOOLS,
+    inspection.TOOLS,
+    animation.TOOLS,
+    node_trees.TOOLS,
+    contract.TOOLS,
+    contract_extra.TOOLS,
+    viewport.TOOLS,
+    ui.TOOLS,
+    mesh_inspect.TOOLS,
+    scenes.TOOLS,
+    assets.TOOLS,
+    asset_catalogs.TOOLS,
+    terrain.TOOLS,
+    checkpoints.TOOLS,
+    uv_overlap.TOOLS,
+    uv_metrics.TOOLS,
+    comfy_queue.TOOLS,
+    comfy_jobs.TOOLS,
+    comfy_templates.TOOLS,
+    rules.TOOLS,
+    moodboard.TOOLS,
+    render_jobs.TOOLS,
+    materials.TOOLS,
+    material_layers.TOOLS,
+    paint_projects.TOOLS,
+    deformation.TOOLS,
+    assembly.TOOLS,
+    spatial.TOOLS,
+    scene_graph.TOOLS,
+    operations.TOOLS,
+    projects.TOOLS,
+    {"list_observations": vision.TOOLS["list_observations"]},
+    observation_transform.TOOLS,
+    export_scene.TOOLS,
+    geometry.TOOLS,
+)
+TOOLS = {}
+for _group in _GROUPS:
+    TOOLS.update(_group)
+
+CONTRACT_TOOLS = {
+    "get_capabilities", "observe_scene", "inspect_object", "inspect_rig",
+    "inspect_character_source", "inspect_glb_character",
+    "capture_views", "crop_observation", "pick_surface", "measure_geometry",
+    "analyze_reference", "plan_next_view", "compare_observations", "validate_task_result",
+    "viewport_state", "viewport_frame", "viewport_navigate",
+    "ui_context", "ui_observe", "ui_act", "ui_call_status",
+    "list_scenes", "create_scene", "switch_scene",
+    "list_asset_libraries", "search_asset_library", "inspect_asset", "append_library_asset", "assign_asset_catalog",
+    "list_terrain_assets", "import_terrain_asset",
+    "create_checkpoint", "list_checkpoints", "restore_checkpoint", "transform_observation",
+    "inspect_uv_overlap", "inspect_uv_metrics", "inspect_evaluated_mesh",
+    "submit_render_job", "submit_export_job", "get_render_job", "list_render_jobs", "cancel_render_job",
+    "inspect_material", "inspect_paint_channels", "inspect_paint_layer_stack",
+    "inspect_assembly", "inspect_spatial_constraints", "measure_groups", "move_groups",
+    "scene_graph_query", "list_recent_projects",
+    "create_layered_material", "create_procedural_material", "set_paint_layer", "remove_paint_layer",
+    "save_paint_project", "list_paint_projects", "load_paint_project", "remove_paint_project",
+    "inspect_deformation", "list_asset_catalogs", "inspect_animation", "inspect_node_tree",
+    "open_recent_project",
+    "list_operations", "get_operation", "operations_for_object", "operation_history_summary",
+    "comfy_queue", "submit_comfy_workflow", "get_comfy_job", "cancel_comfy_job",
+    "list_comfy_templates", "submit_comfy_template",
+    "add_rule", "list_rules", "update_rule", "remove_rule",
+    "add_moodboard_image", "list_moodboard_images", "inspect_moodboard_image", "crop_moodboard_image",
+    "arrange_moodboard_grid", "view_moodboard_video",
+    "search_documentation",
+    "set_operation_lease", "prune_operations", "clear_operations",
+}
+
+
+def list_tools():
+    return [
+        {
+            "name": name,
+            "description": spec["description"],
+            "inputSchema": spec["inputSchema"],
+            "annotations": spec.get("annotations", {}),
+        }
+        for name, spec in sorted(TOOLS.items())
+    ]
+
+
+def call_tool(name, arguments):
+    spec = TOOLS.get(name)
+    if spec is None:
+        return _text({"error": f"Unknown tool '{name}'", "available": sorted(TOOLS)}, is_error=True)
+    arguments = arguments or {}
+    if not isinstance(arguments, dict):
+        return _text({"error": "Arguments must be an object"}, is_error=True)
+    violations = schema.validate(arguments, spec["inputSchema"])
+    if violations:
+        if name in CONTRACT_TOOLS:
+            return contract._error(
+                "INVALID_INPUT", "Arguments do not match inputSchema", {"violations": violations[:20]}
+            )
+        return _text({"error": "Arguments do not match inputSchema", "violations": violations[:20]}, is_error=True)
+    started = time.monotonic()
+    try:
+        result = spec["fn"](**arguments)
+    except ToolError as exc:
+        if name in CONTRACT_TOOLS:
+            response = contract._error("INVALID_INPUT", str(exc), {"error_type": "invalid_request"})
+        else:
+            response = _text({"error": str(exc), "error_type": "invalid_request"}, is_error=True)
+        _log_operation(name, arguments, response, started)
+        return response
+    except Exception as exc:
+        response = _text(
+            {
+                "error": f"{type(exc).__name__}: {exc}",
+                "error_type": "tool_failed",
+                "traceback": traceback.format_exc(limit=6),
+            },
+            is_error=True,
+        )
+        _log_operation(name, arguments, response, started)
+        return response
+    response = result if isinstance(result, dict) and "content" in result else _text(result)
+    _log_operation(name, arguments, response, started)
+    return response
+
+
+def _log_operation(name, arguments, result, started):
+    try:
+        operations.record_operation(name, arguments, result, started)
+    except Exception:
+        pass
+
+
+def _text(data, is_error=False):
+    if isinstance(data, str):
+        text = data
+        structured = {"result": data}
+    else:
+        text = json.dumps(data, ensure_ascii=False, indent=2, default=str)
+        structured = data if isinstance(data, dict) else {"result": data}
+    return {"content": [{"type": "text", "text": text}], "structuredContent": structured, "isError": is_error}

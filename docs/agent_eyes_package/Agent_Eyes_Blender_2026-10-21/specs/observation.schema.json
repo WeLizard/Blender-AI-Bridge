@@ -1,0 +1,1621 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-eyes:observation:0.1.0-proposal",
+  "title": "Agent Eyes observation",
+  "description": "Observation envelope for native DCC scenes and external references. No renderer, model, client, or actual capture is implied by a synthetic fixture. Validate semantic cross-references, transforms, camera conventions and freshness in the adapter in addition to JSON Schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0-proposal"
+    },
+    "data_status": {
+      "enum": [
+        "real_observation",
+        "synthetic_fixture"
+      ]
+    },
+    "fixture": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "purpose": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assets_materialized": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "purpose",
+            "assets_materialized"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "observation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Capture time for real observations; explicitly fictional fixture time when data_status=synthetic_fixture."
+    },
+    "source_kind": {
+      "enum": [
+        "native_scene",
+        "reference_image"
+      ]
+    },
+    "pixel_coordinate_convention": {
+      "const": "top_left_pixel_edges_xy"
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    },
+    "scene": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/scene"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "camera": {
+      "$ref": "#/$defs/camera"
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/image"
+      },
+      "minItems": 1
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/channel"
+      },
+      "minItems": 1
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entity"
+      },
+      "minItems": 0
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      },
+      "minItems": 0
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "data_status",
+    "fixture",
+    "observation_id",
+    "timestamp",
+    "source_kind",
+    "pixel_coordinate_convention",
+    "provenance",
+    "scene",
+    "camera",
+    "images",
+    "channels",
+    "entities",
+    "evidence",
+    "notes"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "data_status": {
+            "const": "synthetic_fixture"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "fixture": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "fixture": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_kind": {
+            "const": "native_scene"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "scene": {
+            "$ref": "#/$defs/scene"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "scene": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "size": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "uri",
+          "description": "fixture:// identifies a synthetic placeholder, not a downloadable file."
+        },
+        "mime_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/size"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "available": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "uri",
+        "mime_type",
+        "size",
+        "sha256",
+        "available"
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "enum": [
+            "scene_native",
+            "reference_asset",
+            "model_estimated",
+            "user_asserted",
+            "derived"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "producer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "identifier": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "weights_sha256": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "identifier",
+                "revision",
+                "weights_sha256"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence_kind": {
+          "enum": [
+            "not_applicable",
+            "unknown",
+            "uncalibrated_score",
+            "calibrated_probability"
+          ]
+        }
+      },
+      "required": [
+        "origin",
+        "method",
+        "producer",
+        "model",
+        "input_ids",
+        "confidence",
+        "confidence_kind"
+      ],
+      "description": "Origin describes the physical/calculation source. Synthetic status is a separate root field. Native values and deterministic calculations do not need neural confidence.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "confidence_kind": {
+                "enum": [
+                  "not_applicable",
+                  "unknown"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "confidence": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "application": {
+          "type": "string",
+          "minLength": 1
+        },
+        "application_version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scene_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "index": {
+              "type": "integer"
+            },
+            "subframe": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 1
+            }
+          },
+          "required": [
+            "index",
+            "subframe"
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "snapshot_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "snapshot_uri": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capture_consistency": {
+          "enum": [
+            "single_snapshot",
+            "best_effort",
+            "unknown"
+          ]
+        },
+        "unit_scale_meters": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "application",
+        "application_version",
+        "scene_id",
+        "frame",
+        "revision",
+        "snapshot_id",
+        "snapshot_uri",
+        "capture_consistency",
+        "unit_scale_meters"
+      ],
+      "description": "Native channels refer to this frame and revision. If capture_consistency is not single_snapshot, the consumer must not assume pixel/geometry simultaneity. IDs are scoped to the stated snapshot unless declared persistent."
+    },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "camera_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "projection": {
+          "enum": [
+            "perspective",
+            "orthographic",
+            "panoramic",
+            "unknown"
+          ]
+        },
+        "calibration_image_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "intrinsics": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "matrix": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "image_size": {
+                  "$ref": "#/$defs/size"
+                },
+                "distortion_model": {
+                  "enum": [
+                    "none",
+                    "brown_conrady",
+                    "other",
+                    "unknown"
+                  ]
+                },
+                "distortion_coefficients": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "matrix",
+                "image_size",
+                "distortion_model",
+                "distortion_coefficients"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "world_to_camera": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "camera_to_world": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "projection_matrix": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "near_clip": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "far_clip": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conventions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "matrix_layout": {
+              "const": "row_major"
+            },
+            "vector_convention": {
+              "const": "column_vectors"
+            },
+            "world_axes": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "camera_axes": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "length_units": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "clip_space": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "matrix_layout",
+            "vector_convention",
+            "world_axes",
+            "camera_axes",
+            "length_units",
+            "clip_space"
+          ]
+        }
+      },
+      "required": [
+        "camera_id",
+        "projection",
+        "calibration_image_id",
+        "intrinsics",
+        "world_to_camera",
+        "camera_to_world",
+        "projection_matrix",
+        "near_clip",
+        "far_clip",
+        "conventions"
+      ],
+      "description": "Intrinsics describe the uncropped source raster named by calibration_image_id. Matrices use column vectors; transforms are camera_point = world_to_camera * world_point. Unknown intrinsics/extrinsics must be null. No metric calibration is inferred merely from a reference image."
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "crop": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ]
+        },
+        "resized_size": {
+          "$ref": "#/$defs/size"
+        },
+        "padding": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "left": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "top": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "right": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "bottom": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "left",
+            "top",
+            "right",
+            "bottom"
+          ]
+        },
+        "source_to_delivered": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "crop",
+        "resized_size",
+        "padding",
+        "source_to_delivered"
+      ],
+      "description": "Order: crop, resize, pad. For source pixel-edge coordinates, sx=resized_width/crop_width, sy=resized_height/crop_height; x_out=sx*(x_in-crop_x)+pad_left, y_out=sy*(y_in-crop_y)+pad_top. The 3x3 matrix must equal this affine transform. Delivered size includes padding. Dimensions and matrix equality are semantic checks beyond JSON Schema."
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "enum": [
+            "overview",
+            "detail",
+            "reference",
+            "render",
+            "ui_screenshot"
+          ]
+        },
+        "source_asset": {
+          "$ref": "#/$defs/asset"
+        },
+        "delivered_asset": {
+          "$ref": "#/$defs/asset"
+        },
+        "source_size": {
+          "$ref": "#/$defs/size"
+        },
+        "delivered_size": {
+          "$ref": "#/$defs/size"
+        },
+        "transform": {
+          "$ref": "#/$defs/transform"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "image_id",
+        "role",
+        "source_asset",
+        "delivered_asset",
+        "source_size",
+        "delivered_size",
+        "transform",
+        "provenance"
+      ]
+    },
+    "depth_semantics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "representation": {
+          "enum": [
+            "camera_z",
+            "ray_distance",
+            "relative_depth",
+            "inverse_depth",
+            "unknown"
+          ]
+        },
+        "scale_status": {
+          "enum": [
+            "metric",
+            "relative",
+            "unknown"
+          ]
+        },
+        "units": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "larger_values_mean": {
+          "enum": [
+            "farther",
+            "nearer",
+            "unknown"
+          ]
+        },
+        "zero_reference": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "representation",
+        "scale_status",
+        "units",
+        "larger_values_mean",
+        "zero_reference"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scale_status": {
+                "const": "metric"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "units": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scale_status": {
+                "enum": [
+                  "relative",
+                  "unknown"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "units": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "representation": {
+                "const": "relative_depth"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scale_status": {
+                "const": "relative"
+              }
+            }
+          }
+        }
+      ],
+      "description": "Metric means scale is established by the stated provenance. camera_z is signed optical-axis depth; ray_distance is Euclidean distance along the viewing ray. They are not interchangeable. Relative/unknown depth must not acquire meters from its preview colors."
+    },
+    "normal_semantics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "space": {
+          "enum": [
+            "world",
+            "camera",
+            "object",
+            "tangent",
+            "unknown"
+          ]
+        },
+        "axes": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw_encoding": {
+          "enum": [
+            "signed_unit_vector",
+            "rgb_zero_one",
+            "rgb_uint8",
+            "unknown"
+          ]
+        },
+        "surface_definition": {
+          "enum": [
+            "geometric",
+            "shading",
+            "model_estimated",
+            "unknown"
+          ]
+        },
+        "preview_decode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "space",
+        "axes",
+        "raw_encoding",
+        "surface_definition",
+        "preview_decode"
+      ]
+    },
+    "preview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/asset"
+        },
+        "encoding": {
+          "enum": [
+            "true_color",
+            "linear_grayscale",
+            "pseudocolor",
+            "normal_rgb",
+            "id_palette",
+            "binary"
+          ]
+        },
+        "value_range": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "asset",
+        "encoding",
+        "value_range",
+        "description"
+      ],
+      "description": "Preview colors are a visualization. Read raw data and semantics for numerical operations; a palette is not a measurement."
+    },
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "rgb",
+            "depth",
+            "normals",
+            "object_id",
+            "material_id",
+            "validity",
+            "segmentation",
+            "other",
+            "world_position",
+            "instance_id",
+            "uv",
+            "wireframe",
+            "rig_overlay",
+            "weight_overlay"
+          ]
+        },
+        "raw": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/asset"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "preview": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/preview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "dtype": {
+          "enum": [
+            "uint8",
+            "uint16",
+            "uint32",
+            "int32",
+            "float16",
+            "float32",
+            "float64",
+            "encoded",
+            "unknown"
+          ]
+        },
+        "components": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "alignment": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "coordinate_space": {
+              "enum": [
+                "source_image",
+                "delivered_image",
+                "unaligned"
+              ]
+            },
+            "image_to_channel": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "image_id",
+            "coordinate_space",
+            "image_to_channel"
+          ]
+        },
+        "units": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/depth_semantics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "normals": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/normal_semantics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "valid_mask_channel_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "invalid_values": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "nan_is_invalid": {
+              "type": "boolean"
+            },
+            "sentinel_values": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "nan_is_invalid",
+            "sentinel_values"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "channel_id",
+        "kind",
+        "raw",
+        "preview",
+        "size",
+        "dtype",
+        "components",
+        "alignment",
+        "units",
+        "depth",
+        "normals",
+        "valid_mask_channel_id",
+        "invalid_values",
+        "provenance"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "depth"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "depth": {
+                "$ref": "#/$defs/depth_semantics"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "normals"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "normals": {
+                "$ref": "#/$defs/normal_semantics"
+              }
+            }
+          }
+        }
+      ],
+      "description": "Raw channels are tied to this observation and native snapshot, when present. Alignment maps the named image coordinate space to raw channel pixel-edge coordinates. A validity mask uses 0=invalid, 1=valid unless its provenance explicitly defines another encoding. Canonical tool mapping: geometric_normal -> kind=normals with normals.surface_definition=geometric; shading_normal -> kind=normals with normals.surface_definition=shading. Other named channels retain their canonical kind. Overlay channels describe display diagnostics, not exact geometry. Units and provenance still apply."
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "object",
+            "mesh",
+            "bone",
+            "material",
+            "image_region",
+            "other"
+          ]
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "identity_scope": {
+          "enum": [
+            "snapshot",
+            "scene_persistent",
+            "reference_local"
+          ]
+        },
+        "native_locator": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id_channel_value": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "entity_id",
+        "kind",
+        "name",
+        "identity_scope",
+        "native_locator",
+        "id_channel_value",
+        "evidence_ids",
+        "provenance"
+      ],
+      "description": "Reference-region IDs label evidence regions only; they do not identify real Blender objects. native_locator is descriptive, not an instruction to execute code. Numeric ID-channel values map exactly to entity_id within the stated scope."
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "coordinate_space": {
+          "enum": [
+            "source_image",
+            "delivered_image"
+          ]
+        },
+        "bbox_xyxy": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "point_xy": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "coordinate_space",
+        "bbox_xyxy",
+        "point_xy"
+      ],
+      "description": "Continuous top-left pixel-edge coordinates. bbox=[left,top,right,bottom]; each point/box is interpreted in the referenced image and named coordinate space."
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entity_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "enum": [
+            "image_region",
+            "native_property",
+            "channel_sample",
+            "derived_measurement",
+            "model_hypothesis"
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "certainty": {
+          "enum": [
+            "exact_in_snapshot",
+            "estimated",
+            "unverified",
+            "unknown"
+          ]
+        },
+        "image_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "channel_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "region": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/region"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "native_property": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {}
+              },
+              "required": [
+                "path",
+                "value"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "measurement": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 1
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "units": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "semantics": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "value",
+                "units",
+                "semantics"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "entity_id",
+        "kind",
+        "statement",
+        "certainty",
+        "image_id",
+        "channel_id",
+        "region",
+        "native_property",
+        "measurement",
+        "provenance"
+      ],
+      "description": "Evidence is explicitly sourced. exact_in_snapshot means exact for the captured native state, not for an external reference. A synthetic fixture remains synthetic even when demonstrating an exact_in_snapshot record."
+    }
+  },
+  "$comment": "Coordinates: image outer top-left is (0,0), centers are (i+0.5,j+0.5), image extent is [0,width] x [0,height]. Adapters must convert provider-specific coordinates. JSON Schema cannot prove reference integrity, matching captures, equal dimensions, affine correctness, invertible camera matrices, calibrated confidence, or payload availability."
+}
