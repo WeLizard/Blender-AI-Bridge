@@ -77,7 +77,7 @@ def _bounds(obj):
     if getattr(obj, 'type', None) != 'MESH':
         return None
     matrix = _matrix(getattr(obj, 'matrix_world', None))
-    if matrix is None:
+    if matrix is None or any(value is None for row in matrix for value in row):
         return None
     points = []
     for vertex in getattr(obj, 'bound_box', ()):
@@ -149,7 +149,8 @@ def inspect(context, command):
 
 
 def _collection(data, attribute):
-    return getattr(data, attribute, ()) if data is not None else ()
+    value = getattr(data, attribute, ()) if data is not None else ()
+    return value if value is not None else ()
 
 
 def _shape_keys(data):
