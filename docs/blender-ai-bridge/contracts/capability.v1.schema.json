@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/baib/capability.v1",
+  "title": "BAIB capability descriptor v1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "baib.capability.v1"
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9_.-]{1,127}$"
+    },
+    "provider_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provider_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "addon_fingerprint": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "available",
+        "experimental",
+        "lab_only",
+        "unavailable"
+      ]
+    },
+    "tier": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "access": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "enum": [
+          "observe",
+          "candidate_write",
+          "authoring_write",
+          "external_io",
+          "lab_exec"
+        ]
+      }
+    },
+    "modes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "enum": [
+          "read",
+          "candidate",
+          "commit"
+        ]
+      }
+    },
+    "input_schema": {
+      "type": "object",
+      "required": [
+        "type"
+      ]
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "requires_context": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "minLength": 1
+        },
+        "area": {
+          "type": "string",
+          "minLength": 1
+        },
+        "object_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "verified_on": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "limitation": {
+      "type": "string"
+    },
+    "documentation_uri": {
+      "type": "string",
+      "format": "uri"
+    }
+  },
+  "required": [
+    "schema",
+    "tool",
+    "provider_id",
+    "provider_version",
+    "status",
+    "tier",
+    "access",
+    "modes",
+    "input_schema",
+    "effects"
+  ],
+  "additionalProperties": false
+}

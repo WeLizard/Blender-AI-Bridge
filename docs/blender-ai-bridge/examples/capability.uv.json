@@ -1,0 +1,48 @@
+{
+  "schema": "baib.capability.v1",
+  "tool": "uv.unwrap.preview",
+  "provider_id": "blender.native",
+  "provider_version": "0.1.0",
+  "addon_fingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
+  "status": "experimental",
+  "tier": "A",
+  "access": [
+    "candidate_write"
+  ],
+  "modes": [
+    "candidate"
+  ],
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "object_ref": {
+        "type": "string"
+      },
+      "method": {
+        "enum": [
+          "ANGLE_BASED",
+          "CONFORMAL"
+        ]
+      }
+    },
+    "required": [
+      "object_ref",
+      "method"
+    ],
+    "additionalProperties": false
+  },
+  "effects": [
+    "UV_MAP_CANDIDATE_CREATED"
+  ],
+  "requires_context": {
+    "mode": "EDIT_MESH",
+    "object_types": [
+      "MESH"
+    ]
+  },
+  "verified_on": [
+    "Blender 5.2.3 synthetic fixture only"
+  ],
+  "limitation": "No authoring scene writes or production readiness claimed",
+  "documentation_uri": "https://docs.blender.org/api/5.2/"
+}

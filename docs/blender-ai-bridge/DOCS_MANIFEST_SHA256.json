@@ -1,0 +1,180 @@
+{
+  "generated": "2026-11-04",
+  "files": [
+    {
+      "path": "docs/blender-ai-bridge/ASTRA_HANDOFF.md",
+      "sha256": "b6c9006e9d7410f9155331a2e8b1421070e1ad6f45080ac2dde9745731f8e067",
+      "size": 12699
+    },
+    {
+      "path": "docs/blender-ai-bridge/DECISIONS_AND_GATES.md",
+      "sha256": "de8e62f22b09d4c35c4200e08b0d29acc37b9752dca2a972a12c596d23d7798e",
+      "size": 4480
+    },
+    {
+      "path": "docs/blender-ai-bridge/EXTERNAL_SOURCES_AND_RIGHTS.md",
+      "sha256": "28622a5b9978ae1d848907efa79209ea67c1084bb8474734fde5b2592e8c96f0",
+      "size": 6688
+    },
+    {
+      "path": "docs/blender-ai-bridge/LIVE_STATUS_AND_GLM_REVIEW.md",
+      "sha256": "35c5a89a7f4a4e97fd42de3a16523519269f56d3b913f988b163c848edb9728d",
+      "size": 7837
+    },
+    {
+      "path": "docs/blender-ai-bridge/MASTER_ARCHITECTURE_RU.md",
+      "sha256": "4be1bac161005291babddbe982cfde2091aeead524f1208354e492428e8d0ca6",
+      "size": 112216
+    },
+    {
+      "path": "docs/blender-ai-bridge/ORIGINAL_REPO_LINKS.md",
+      "sha256": "c196790770ceccd36eeeb34dc3d61e46273f1328b7bd5d15d4c2f026e55af3bb",
+      "size": 695
+    },
+    {
+      "path": "docs/blender-ai-bridge/README.md",
+      "sha256": "63ce791204fbefce1bc8b1bfee0e834ba06dec9a3a8782707b4669ca915d7905",
+      "size": 9485
+    },
+    {
+      "path": "docs/blender-ai-bridge/TEST_RUNBOOK.md",
+      "sha256": "364bafb363894405332c07834bf5e6815c2e66ac6172a1d43d45fba82a86ad66",
+      "size": 4793
+    },
+    {
+      "path": "docs/blender-ai-bridge/architecture/01_EXECUTIVE_DESIGN_RU.md",
+      "sha256": "159bb8b813e58e247e2387a93c6c7b38a4bc87f774c48f8b7de6e449332c6b7d",
+      "size": 12839
+    },
+    {
+      "path": "docs/blender-ai-bridge/architecture/02_HOST_AND_TRANSACTIONS_RU.md",
+      "sha256": "9c37e213c7287ea1ab0349d7dbb1a805b6f17ee115675551c98caa3fe69919d7",
+      "size": 21114
+    },
+    {
+      "path": "docs/blender-ai-bridge/architecture/03_ADDONS_AND_SKILL_LAB_RU.md",
+      "sha256": "a3e135a3dcc4a7043f691a0b9c697ad19bff104489351cd3a60eb52bddaed616",
+      "size": 21115
+    },
+    {
+      "path": "docs/blender-ai-bridge/architecture/04_MULTI_AGENT_SECURITY_RU.md",
+      "sha256": "68e93b0b6365370a3d052ffab9de00735b819c8e028bf22b65f495ba02e262b2",
+      "size": 16625
+    },
+    {
+      "path": "docs/blender-ai-bridge/architecture/05_ROADMAP_AND_ACCEPTANCE_RU.md",
+      "sha256": "4956b8c6e6ecb3bb2e5ae13d07cdf57d62557924604a4164e4610862f2eaeda0",
+      "size": 14355
+    },
+    {
+      "path": "docs/blender-ai-bridge/architecture/06_VERTICAL_SLICES_AND_QA_RU.md",
+      "sha256": "be10878bc7930b5829ad39e0371dfcdc9fe80fb5431cf7108ed61c2b749aff67",
+      "size": 15655
+    },
+    {
+      "path": "docs/blender-ai-bridge/architecture/07_REUSE_AUDIT_AND_ADRS_RU.md",
+      "sha256": "c9c11567f4ade6b6285f0c8858bb42abbde24e7d228e04bd7330b14258a4dc75",
+      "size": 10015
+    },
+    {
+      "path": "docs/blender-ai-bridge/contracts/capability.v1.schema.json",
+      "sha256": "0cefe2c3579b9a82cdbeadbf73e7fbb0d6ed6ff0d1726c8d8842de3511fb0336",
+      "size": 2684
+    },
+    {
+      "path": "docs/blender-ai-bridge/contracts/command.v1.schema.json",
+      "sha256": "5f45f418c7d9310f1378bcccdf14058cd382c67eb4ee1b5296382b678cd3619f",
+      "size": 2858
+    },
+    {
+      "path": "docs/blender-ai-bridge/contracts/handoff.v1.schema.json",
+      "sha256": "6f8fc90be1ee98d2e293528f4c3094f070743e7d95675d228b240d3372f905e9",
+      "size": 2734
+    },
+    {
+      "path": "docs/blender-ai-bridge/contracts/result.v1.schema.json",
+      "sha256": "aec8c8ca523e3f112cdddfd5592a8a5a0c327e0c62eec2b93ab38047d53f5446",
+      "size": 2636
+    },
+    {
+      "path": "docs/blender-ai-bridge/contracts/skill.v1.schema.json",
+      "sha256": "67f15a8f9e6a80d5db84a342e70e95e73ff35dd217cac6b67ce852960bb168a8",
+      "size": 3722
+    },
+    {
+      "path": "docs/blender-ai-bridge/examples/candidate.uv.json",
+      "sha256": "029dfb1320d6ec000b709d3a0b65b8443bde45af5515e52b41398db4be813723",
+      "size": 737
+    },
+    {
+      "path": "docs/blender-ai-bridge/examples/capability.uv.json",
+      "sha256": "1691f580247f69845bac52176007aa3602f324be420f09fdcc858c704b222cde",
+      "size": 1018
+    },
+    {
+      "path": "docs/blender-ai-bridge/examples/handoff.claude.deepseek.json",
+      "sha256": "53ab8961d68370a8b3c3a4d5fe0b8b96b35b0fd24d4501f0cad0c26bc241882b",
+      "size": 985
+    },
+    {
+      "path": "docs/blender-ai-bridge/examples/read.inspect.json",
+      "sha256": "47e6ebbd3cb9f03120aadc9e65faf97aa3d15bf9f85a4d5478e2613724fd6f63",
+      "size": 585
+    },
+    {
+      "path": "docs/blender-ai-bridge/examples/result.inspect.json",
+      "sha256": "aa8818592dca541f48daba50579ad52455330c89f6e573ca999712924e7d11f6",
+      "size": 291
+    },
+    {
+      "path": "docs/blender-ai-bridge/examples/skill.uv.experimental.json",
+      "sha256": "d6fa87056454743faacb3ebc731e94af3109f0095e9a495e717be0f5bf7576c3",
+      "size": 881
+    },
+    {
+      "path": "docs/blender-ai-bridge/knowledge/AGENT_GUIDE_RU.md",
+      "sha256": "c97c7b8ee857d807358573f13c1f0718430dd0f8645cfef28a7346935ebfb3d9",
+      "size": 6629
+    },
+    {
+      "path": "docs/blender-ai-bridge/knowledge/LICENSES_AND_SCOPE_RU.md",
+      "sha256": "7aabac2495b44551bdf738c1610399ddce1fb02a3b1dfc814e246d01ef153c36",
+      "size": 3673
+    },
+    {
+      "path": "docs/blender-ai-bridge/knowledge/README_RU.md",
+      "sha256": "c212407fae7852c3b44673c472d9d0988ebc5f13affdc05facd037a9275a1195",
+      "size": 9477
+    },
+    {
+      "path": "docs/blender-ai-bridge/knowledge/SKILL_MATRIX_RU.md",
+      "sha256": "6b3762b23e1c5dcf789093b7c284cfa9aafedc3f6efce45ad56a5b0ad57470df",
+      "size": 5905
+    },
+    {
+      "path": "docs/blender-ai-bridge/knowledge/SOURCES_RU.md",
+      "sha256": "d252981621d2f05615069c21e460beab861a7a357a679b24c9ece65865e9ef42",
+      "size": 6873
+    },
+    {
+      "path": "docs/blender-ai-bridge/legacy/ARCHITECTURE_V1_RU.md",
+      "sha256": "0a9ffb387957c692e4f4695155d915942b443285fc86b70aeb463386b9a31f79",
+      "size": 71825
+    },
+    {
+      "path": "docs/blender-ai-bridge/legacy/DEEP_RESEARCH_2026-11-04_RU.md",
+      "sha256": "59acad929c23231339a1803677bc0cefe6deb61cc016bd5c7a6f4ac0a169f605",
+      "size": 33006
+    },
+    {
+      "path": "docs/blender-ai-bridge/tests/test_schemas.py",
+      "sha256": "886c649f404f55f62cc460979f71f2ad36746a1f0193ea1e84767be89b728bf6",
+      "size": 2848
+    },
+    {
+      "path": "docs/blender-ai-bridge/tools/create_contracts.py",
+      "sha256": "a19643576660c44d8845993b69c4b864c6517e14c40efc65978a4ba8aa1561e5",
+      "size": 9784
+    }
+  ]
+}
