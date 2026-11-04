@@ -17,25 +17,28 @@ class StorageTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        package = types.ModuleType("storage_fixture")
+        parent = types.ModuleType("storage_fixture")
+        parent.__path__ = [str(TOOLS.parent)]
+        sys.modules["storage_fixture"] = parent
+        package = types.ModuleType("storage_fixture.tools")
         package.__path__ = [str(TOOLS)]
-        contract = types.ModuleType("storage_fixture.contract")
+        contract = types.ModuleType("storage_fixture.tools.contract")
         contract._request = lambda: "request"
         contract._error = lambda code, message: {"error": code, "message": message}
         contract._result = lambda value: value
-        vision = types.ModuleType("storage_fixture.vision_contract")
+        vision = types.ModuleType("storage_fixture.tools.vision_contract")
         vision.envelope = lambda request, status, data, content: data
         fake = types.SimpleNamespace(utils=types.SimpleNamespace(
             user_resource=lambda kind: str(self.root / "config")))
-        self.modules = patch.dict(sys.modules, {"storage_fixture": package,
-            "storage_fixture.contract": contract, "storage_fixture.vision_contract": vision, "bpy": fake})
+        self.modules = patch.dict(sys.modules, {"storage_fixture.tools": package,
+            "storage_fixture.tools.contract": contract, "storage_fixture.tools.vision_contract": vision, "bpy": fake})
         self.modules.start()
         self.addCleanup(self.modules.stop)
         self.env = patch.dict(os.environ)
         self.env.start()
         self.addCleanup(self.env.stop)
         os.environ.pop("BLENDER_AI_BRIDGE_CANDIDATE_ROOT", None)
-        spec = importlib.util.spec_from_file_location("storage_fixture.candidate_tasks", TOOLS / "candidate_tasks.py")
+        spec = importlib.util.spec_from_file_location("storage_fixture.tools.candidate_tasks", TOOLS / "candidate_tasks.py")
         self.tasks = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = self.tasks
         spec.loader.exec_module(self.tasks)

@@ -58,7 +58,7 @@ def list_jobs(db, active, epoch, refusal, limit=20, after_job_id=""):
             break
         # No before-state, payload, key, nonce, output path, process id or raw log.
         item = {key: copy.deepcopy(record[key]) for key in
-                ("job_id", "state", "verdict", "target", "delta_xyz", "exit_code",
+                ("job_id", "creator", "state", "verdict", "target", "delta_xyz", "exit_code",
                  "cancel_requested", "cancel_phase") if key in record}
         item["source_session_matches"] = record.get("source", {}).get("epoch") == epoch
         item["process_owned"] = name in active
@@ -161,7 +161,11 @@ def cancel_job(db, record, active, refresh, refusal):
         refresh(db, record)
         raise refusal("OWNERSHIP_UNKNOWN", "No owned process handle; stored PID is not cancellation authority")
     if owned["process"].poll() is not None:
-        # Completion known before the request wins: preserve normal verification.
+        # Completion wins, but a drainer may still be finishing. Never block UI.
+        owned["process"].wait(timeout=0)
+        owned["reader"].join(timeout=0)
+        if owned["reader"].is_alive():
+            return record
         return refresh(db, record)
     record.update(state="cancelling", verdict="not_verified", cancel_requested=True,
                   cancel_phase="requested")

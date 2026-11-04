@@ -91,11 +91,13 @@ class Store:
             if path.is_dir():
                 yield self.read(path.name)
 
-    def reserve(self, kind, operation_key, payload):
+    def reserve(self, kind, operation_key, payload, client_key=""):
+        if not isinstance(client_key, str) or len(client_key) > 128 or any(ord(c) < 32 or ord(c) == 127 for c in client_key):
+            raise ValueError("Invalid client_key")
         if not isinstance(operation_key, str) or not 1 <= len(operation_key) <= 128:
             raise ValueError("operation_key must be a nonempty string of at most 128 characters")
         fingerprint = hashlib.sha256(encoded(payload)).hexdigest()
-        key_id = hashlib.sha256(encoded([kind, operation_key])).hexdigest()
+        key_id = hashlib.sha256(encoded([kind, client_key, operation_key] if client_key else [kind, operation_key])).hexdigest()
         index = self.root / ("operation-" + key_id + ".json")
         if index.exists():
             old = verify(read_json(index), self.key)
@@ -104,7 +106,7 @@ class Store:
             return self.read(old["job_id"]), False
         job_id = uuid.uuid4().hex
         record = {"job_id": job_id, "kind": kind, "operation_key": operation_key,
-                  "payload": payload, "payload_sha256": fingerprint, "state": "preparing"}
+                  "payload": payload, "payload_sha256": fingerprint, "state": "preparing", "client_key": client_key}
         self.directory(job_id).mkdir(exist_ok=False)
         self.write(record)
         # Main-thread serialized reservation, exclusive index creation. A crash

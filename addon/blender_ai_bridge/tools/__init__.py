@@ -90,7 +90,7 @@ CONTRACT_TOOLS = {
     "add_moodboard_image", "list_moodboard_images", "inspect_moodboard_image", "crop_moodboard_image",
     "arrange_moodboard_grid", "view_moodboard_video",
     "search_documentation",
-    "set_operation_lease", "prune_operations", "clear_operations",
+    "bridge_clients", "set_operation_lease", "prune_operations", "clear_operations",
 }
 
 
@@ -141,7 +141,7 @@ def call_tool(name, arguments):
         )
         _log_operation(name, arguments, response, started)
         return response
-    response = result if isinstance(result, dict) and "content" in result else _text(result)
+    response = result if isinstance(result, dict) and "content" in result else _text(result, is_error=isinstance(result, dict) and result.get("success") is False)
     _log_operation(name, arguments, response, started)
     return response
 

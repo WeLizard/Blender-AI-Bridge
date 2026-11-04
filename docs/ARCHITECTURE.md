@@ -298,3 +298,7 @@ measurement. Shared `worker_admission.py` guards candidate and legacy render/exp
 launches in both directions. No sampled scene revision, metadata lease or proxy
 call cache is treated as an exact source gate or durable operation authority.
 [State, lifecycle, integrity and crash boundaries](CANDIDATE_TRANSLATION.md).
+
+## Client context (S1)
+
+The proxy injects reserved descriptive identity in every backend request; the server validates bounded fields before enqueueing. `execution.Call` copies ContextVars, runs them on the main thread and releases context/closures after cancellation or completion. A tool-start lease snapshot supplies audit and creator receipts. Candidate durable keys include the client namespace. Registry size and activity age are bounded; no authorization or extra process slots are inferred. See [client context](CLIENT_CONTEXT.md).

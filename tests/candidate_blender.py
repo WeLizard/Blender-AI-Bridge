@@ -81,7 +81,7 @@ def main():
     try:
         first, second = fixture()
         checks["native_version"] = list(bpy.app.version)
-        checks["registry_exposes_115_bridge_tools"] = len(list_tools()) == 115
+        checks["registry_exposes_118_bridge_tools"] = len(list_tools()) == 118
         checks["unknown_code_argument_refused"] = (call_tool("candidate_inspect", {"code": "raise RuntimeError()"})
             .get("structuredContent", {}).get("errors", [{}])[0].get("code") == "INVALID_INPUT")
         checks["nonfinite_delta_refused_by_schema"] = (call_tool("candidate_translate", {

@@ -321,3 +321,9 @@ on cleanup. Never use a live authoring scene. Final checks also cover related
 execution/adapter regressions, legacy render jobs, contract conformance, docs/skill
 and package validation. Do not install into the owner's live addon for these tests.
 [Exact storage and workflow contract](CANDIDATE_TRANSLATION.md).
+
+## S1 regression checks
+
+Run `python -m unittest discover -s tests -p test_client_context.py`, `test_execution.py`, `test_candidate_control.py`, `test_candidate_tasks.py`, `test_candidate_storage.py` and `test_render_job_ownership.py` (use each as the `-p` pattern), then schema/skill/docs checks. General `test_*.py` discovery also finds `test_motion_character_acceptance_blender.py`, which requires Blender Python. [S1 acceptance](CLIENT_CONTEXT.md) additionally requires five real stdio proxies against one isolated factory-startup host, stable restart/release checks, interleaved mutations/history, and separate one-scene candidate lifecycle qualification. Never load the owner profile for acceptance.
+
+Native focused regressions: `tests/script_audit_blender.py` and `tests/candidate_control_blender.py` run through the standard factory-only Blender flags; set a fresh isolated candidate root for each control run. `python tests/s1_clients_e2e.py` extracts the built ZIP into private ignored test storage and owns/stops its host and five clients.

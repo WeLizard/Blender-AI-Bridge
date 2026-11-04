@@ -15,6 +15,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from .. import client_context
 from .contract import _error, _request, _result
 from .render import _scene_revision
 from .vision_contract import envelope
@@ -27,7 +28,6 @@ MAX_LINES = 2000
 MAX_LIST = 200
 MAX_LEASE = 64
 MAX_LEASE_LABEL = 120
-CURRENT_LEASE = {"lease_id": "", "label": ""}
 MUTATING = {
     "execute_bpy_script", "call_addon_operator", "move_groups", "append_library_asset",
     "create_scene", "switch_scene", "create_checkpoint", "restore_checkpoint",
@@ -117,13 +117,15 @@ def record_operation(name, arguments, result, started):
         )
     elif not is_error:
         status = "complete"
+    actor = client_context.snapshot()
     record = {
+        **actor,
         "operation_id": uuid.uuid4().hex[:16],
         "tool": name,
         "status": status,
         "created_at": _now(),
-        "lease_id": CURRENT_LEASE.get("lease_id") or "",
-        "lease_label": CURRENT_LEASE.get("label") or "",
+        "lease_id": actor["lease_id"],
+        "lease_label": actor["lease_label"],
         "elapsed_ms": round((time.monotonic() - started) * 1000, 2),
         "request_id": envelope_data.get("request_id") if isinstance(envelope_data, dict) else None,
         "objects": _objects_from_result(result),
@@ -177,12 +179,14 @@ def _read(limit=MAX_LIST):
     return records, len(records)
 
 
-def list_operations(limit=50, tool="", object_id="", status="", lease_id=""):
+def list_operations(limit=50, tool="", object_id="", status="", lease_id="", client_key=""):
     request_id = _request()
     limit = max(1, min(int(limit), MAX_LIST))
     records, total = _read()
     filtered = []
     for record in reversed(records):
+        if client_key and (record.get("client_key") or "") != client_key:
+            continue
         if tool and record.get("tool") != tool:
             continue
         if status and record.get("status") != status:
@@ -218,20 +222,26 @@ def operations_for_object(object_id, limit=50):
     return list_operations(limit=limit, object_id=object_id)
 
 
-def operation_history_summary(limit=200):
+def operation_history_summary(limit=200, client_key=""):
     request_id = _request()
     limit = max(1, min(int(limit), MAX_LIST))
     records, total = _read()
-    records = records[-limit:]
+    records = [row for row in records if not client_key or (row.get("client_key") or "") == client_key][-limit:]
     by_tool = {}
     by_status = {}
     by_lease = {}
+    by_client = {}
+    by_client_lease = {}
     objects = set()
     for record in records:
         by_tool[record.get("tool")] = by_tool.get(record.get("tool"), 0) + 1
         by_status[record.get("status")] = by_status.get(record.get("status"), 0) + 1
         lease = record.get("lease_id") or ""
         by_lease[lease] = by_lease.get(lease, 0) + 1
+        key = record.get("client_key") or ""
+        by_client[key] = by_client.get(key, 0) + 1
+        grouped = by_client_lease.setdefault(key, {})
+        grouped[lease] = grouped.get(lease, 0) + 1
         objects.update(record.get("objects") or [])
     data = {
         "scanned": len(records),
@@ -239,7 +249,9 @@ def operation_history_summary(limit=200):
         "by_tool": dict(sorted(by_tool.items())),
         "by_status": dict(sorted(by_status.items())),
         "by_lease": dict(sorted(by_lease.items())),
-        "active_lease": dict(CURRENT_LEASE),
+        "by_client": by_client,
+        "by_client_lease": by_client_lease,
+        "active_lease": client_context.lease(),
         "object_count": len(objects),
         "latest": records[-1] if records else None,
         "oldest": records[0] if records else None,
@@ -254,12 +266,10 @@ def set_operation_lease(lease_id="", label=""):
         lease_id = _lease_id(lease_id)
     except ValueError as exc:
         return _error("INVALID_INPUT", str(exc), {"max_length": MAX_LEASE}, request_id)
-    previous = dict(CURRENT_LEASE)
-    CURRENT_LEASE["lease_id"] = lease_id
-    CURRENT_LEASE["label"] = _lease_label(label) if lease_id else ""
+    previous = client_context.set_lease(lease_id, _lease_label(label) if lease_id else "")
     data = {
         "previous": previous,
-        "current": dict(CURRENT_LEASE),
+        "current": client_context.lease(),
         "note": "Subsequent logged mutating calls carry this lease; an empty lease_id clears it.",
     }
     return _result(envelope(request_id, "complete", data, []))
@@ -351,6 +361,7 @@ TOOLS = {
                 "object_id": {"type": "string", "default": ""},
                 "status": {"type": "string", "default": ""},
                 "lease_id": {"type": "string", "default": ""},
+                "client_key": {"type": "string", "maxLength": 128, "default": ""},
             },
             "additionalProperties": False,
         },
@@ -386,7 +397,8 @@ TOOLS = {
         "description": "Summarize local operation history: counts by tool/status/lease, affected object count, active lease and latest/oldest records.",
         "inputSchema": {
             "type": "object",
-            "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIST, "default": 200}},
+            "properties": {"client_key": {"type": "string", "maxLength": 128, "default": ""},
+                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIST, "default": 200}},
             "additionalProperties": False,
         },
         "annotations": READ_ONLY,
@@ -428,4 +440,17 @@ TOOLS = {
         },
         "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False},
     },
+}
+
+
+def bridge_clients():
+    return _result(envelope(_request(), "complete", {
+        "clients": client_context.clients(), "recent_seconds": client_context.RECENT_SECONDS,
+        "basis": "observed_requests", "note": "Descriptive identity only; recent activity is not proof of an open connection."}, []))
+
+TOOLS["bridge_clients"] = {
+    "fn": bridge_clients,
+    "description": "Read bounded observed client identities, last activity, declared scene pins and lease labels. Metadata only; no authorization or connection liveness guarantee.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
 }

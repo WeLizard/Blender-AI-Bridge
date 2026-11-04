@@ -3,14 +3,14 @@
 This file is the truthful status board. If a feature is not listed as implemented,
 do not describe it as working in the guide, skill or chat.
 
-**Current release:** 0.4.82. **Status:** R0 complete; R1 partially complete;
+**Current release:** 0.4.83. **Status:** R0 complete; R1 partially complete;
 R2 partially complete; R3 partially complete; R4–R7 pending. Upstream parity audit: [PARITY](PARITY.md).
 
 ## Implemented and verified
 
 - Localhost MCP bridge with bearer auth, discovery, stdio proxy, legacy and
   MCP 2026-07-28 discovery, stale-port recovery.
-- 121 visible tools: 115 bridge tools (including source and GLB character evidence) plus six proxy tools (three instance-selection, two scene-pin and one call-status tool).
+- 124 visible tools: 118 bridge tools (including source and GLB character evidence) plus six proxy tools (three instance-selection, two scene-pin and one call-status tool).
 - Strict input schemas, nested validation, `INVALID_INPUT` envelopes.
 - Sessions and `SESSION_NOT_FOUND`; `get_capabilities` with channels/modes/
   delivery/coordinates/limits/session.
@@ -153,8 +153,8 @@ R2 partially complete; R3 partially complete; R4–R7 pending. Upstream parity a
   `bridge_select_instance`, `bridge_release_instance`; tools/list stays usable
   when several bridges exist, while bridge tools require a selection.
   `bridge_pin_scene`/`bridge_release_scene` pin a scene context per connection
-  without switching the Blender window; the pin is saved per bridge instance in
-  `pins.json` and restored after a proxy restart, while a missing scene returns
+  without switching the Blender window; stable client keys persist only their own namespace under
+  `pins-v2/`; legacy shared `pins.json` is never inherited, while a missing scene returns
   `SCENE_NOT_FOUND`. Operator-heavy tools may still use the window scene. Blender UI
   instance/session/release binding is still not implemented.
 
@@ -313,3 +313,9 @@ merge, visual/artistic acceptance and an OS sandbox are not part of this slice.
 The owner's installed addon is not updated automatically. Restarted jobs are readable
 but cannot be silently rebound/accepted. Publication has no overwrite fallback and
 does not claim a universal exactly-once filesystem transaction.
+
+## Client context S1 (0.4.83)
+
+Implemented client identity, independent stable scene pins, per-client audit labels, durable candidate idempotency namespaces and strict read-only `bridge_clients`; see [client context](CLIENT_CONTEXT.md). PR #1 adds durable candidate listing and owned-child cancellation. Separate process slots and writer-lock enforcement remain future work. Live owner sessions retain their loaded version until an explicit session-boundary upgrade.
+
+The 0.4.83 revision encoder now covers large finite float32 mesh coordinates without int32/int64 overflow; obtain fresh observations after upgrading because the opaque revision encoding changed.

@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.82 | `addon/blender_ai_bridge/`; existing HTTP server and stdio proxy described below | `python package_extension.py` from this root | Existing legacy source, separately tested; no new Blender runtime acceptance from this consolidation |
+| Legacy Blender AI Bridge 0.4.83 | `addon/blender_ai_bridge/`; existing HTTP server and stdio proxy described below | `python package_extension.py` from this root | Existing legacy source, separately tested; no new Blender runtime acceptance from this consolidation |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -55,7 +55,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.82.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.83.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -218,7 +218,7 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `move_groups` | Rotate/scale/translate named groups around a pivot with stale/shear refusal, undo and selection preservation |
 | `bridge_list_instances` | Proxy: healthy local Blender bridges, scene/pid/port and selection |
 | `bridge_select_instance` / `bridge_release_instance` | Proxy: pin or release one bridge instance for this MCP connection |
-| `bridge_pin_scene` / `bridge_release_scene` | Proxy: pin/release a scene context for subsequent calls; persists per bridge instance |
+| `bridge_pin_scene` / `bridge_release_scene` | Proxy: pin/release a scene context for subsequent calls; stable client keys persist per instance and client |
 | `export_scene` | GLB, GLTF, FBX, USD, USDZ, STL, OBJ with selection restore |
 
 The vision contract tools (`get_capabilities`, `observe_scene`, `pick_surface`, `crop_observation`,
@@ -354,7 +354,7 @@ R2 surface mapping (0.4.11): `pick_surface` now returns a depsgraph `instance_id
 
 ## Current limits
 
-The authoritative status board is [docs/KNOWN_GAPS.md](docs/KNOWN_GAPS.md). At 0.4.82:
+The authoritative status board is [docs/KNOWN_GAPS.md](docs/KNOWN_GAPS.md). At 0.4.83:
 translation-only display crop/pick, R2 instance/triangle/barycentric/UV pick, mesh-seam/UV-map/UV-overlap
 inspection, material/paint-channel inspection, local scene tabs, local asset-library search/append,
 recovery checkpoint copies, durable child-process render/export jobs with a FIFO queue, local operation
@@ -471,3 +471,9 @@ translate one eligible native mesh in a child copy, independently verify its sav
 state, and publish a NEW `.blend` exclusively. Source/stale/unsupported checks are
 explicit; this does not merge into the live scene or expand Observer authority.
 [Domain, storage configuration, numeric evidence and limits](docs/CANDIDATE_TRANSLATION.md).
+
+## Client context and job control (0.4.83)
+
+[S1 client context](docs/CLIENT_CONTEXT.md) gives each proxy its own scene pin and audit lease namespace, with stable `--client-key` / `BLENDER_AI_BRIDGE_CLIENT_KEY` recovery and read-only `bridge_clients`. [PR #1 job control](docs/CANDIDATE_JOB_CONTROL.md) adds candidate listing/cancellation. These changes do not add parallel slots or writer-lock enforcement.
+
+Additional checks: `python -m unittest discover -s tests -p test_client_context.py`, `python -m unittest discover -s tests -p test_candidate_control.py`, `python -m unittest discover -s tests -p test_execution.py`. Native acceptance remains an isolated factory-startup Blender check; upgrading the owner's loaded add-on requires a session boundary.

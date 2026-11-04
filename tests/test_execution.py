@@ -4,6 +4,8 @@ import importlib.util
 from pathlib import Path
 import threading
 import unittest
+import contextvars
+import time
 
 
 spec = importlib.util.spec_from_file_location(
@@ -16,6 +18,23 @@ spec.loader.exec_module(execution)
 class ExecutionTests(unittest.TestCase):
     def setUp(self):
         execution.clear()
+
+    def test_context_is_captured_and_reset_after_mainthread_execution(self):
+        actor = contextvars.ContextVar("test_actor", default="anonymous")
+        results = []
+        def caller():
+            actor.set("creator-a")
+            results.append(execution.submit(lambda: actor.get(), timeout=2))
+        thread = threading.Thread(target=caller)
+        thread.start()
+        deadline = time.monotonic() + 1
+        while not execution.pending_count() and time.monotonic() < deadline:
+            time.sleep(.001)
+        actor.set("main-b")
+        execution.pump_once()
+        thread.join(2)
+        self.assertEqual(results, ["creator-a"])
+        self.assertEqual(actor.get(), "main-b")
 
     def test_queued_timeout_never_runs(self):
         effects = []

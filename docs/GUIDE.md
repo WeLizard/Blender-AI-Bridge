@@ -13,7 +13,7 @@ to them instead of duplicating every field.
 ## 1. What the system is
 
 - A free GPL-3.0-or-later Blender add-on runs a **localhost HTTP bridge**.
-- A stdlib-only **stdio MCP proxy** exposes 115 bridge tools and 6 connection/status tools to the client.
+- A stdlib-only **stdio MCP proxy** exposes 118 bridge tools and 6 connection/status tools to the client.
 - The add-on executes tools on Blender's **main thread** and returns an Agent Eyes
   envelope with a canonical observation, registry and image content.
 - Neural analysis is optional and local: **ComfyUI** on loopback for MoGe depth /
@@ -28,7 +28,7 @@ The quick start is in the [README](../README.md). In short:
 
 ```bash
 python package_extension.py
-# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.82.zip
+# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.83.zip
 # or: python install.py --blender-version 5.2
 ```
 
@@ -611,3 +611,7 @@ Use `candidate_inspect` -> `candidate_translate` -> `candidate_status` ->
 first. Acceptance publishes only a NEW `.blend`; it never merges into the live
 scene. Read [the supported domain and exact workflow](CANDIDATE_TRANSLATION.md).
 Stale source, unknown ownership and output collisions are refusals, not retry hints.
+
+## Client identity and leases
+
+Configure a stable `--client-key` (or `BLENDER_AI_BRIDGE_CLIENT_KEY`) only when the same client should restore its namespace. Random defaults never inherit another client pin. Use `bridge_clients({})` for observed activity and `list_operations(client_key=...)` for filtered history. Read [client context](CLIENT_CONTEXT.md) for persistence, legacy compatibility and honest lease limits.

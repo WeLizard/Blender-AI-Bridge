@@ -67,7 +67,12 @@ class Fixture(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        name = "baib_control_fixture_" + uuid.uuid4().hex
+        parent_name = "baib_control_fixture_" + uuid.uuid4().hex
+        parent = types.ModuleType(parent_name)
+        parent.__path__ = [str(ROOT.parent)]
+        sys.modules[parent_name] = parent
+        self.addCleanup(sys.modules.pop, parent_name, None)
+        name = parent_name + ".tools"
         package = types.ModuleType(name)
         package.__path__ = [str(ROOT)]
         contract = types.ModuleType(name + ".contract")
@@ -92,6 +97,17 @@ class Fixture(unittest.TestCase):
         self.clock = patch.object(self.control.time, "monotonic", return_value=100.)
         self.now = self.clock.start()
         self.addCleanup(self.clock.stop)
+
+    def test_exited_child_with_draining_reader_never_blocks_cancel(self):
+        record = self.job(code=0)
+        owned = self.tasks.ACTIVE[record["job_id"]]
+        owned["reader"].alive = True
+        result = self.tasks.candidate_cancel(job_id=record["job_id"])
+        self.assertEqual(result["cancellation_outcome"], "pending")
+        self.assertFalse(any(event[0] == "wait" and event[1] > 0 for event in owned["process"].events if isinstance(event, tuple)))
+        self.assertFalse(any(wait > 0 for wait in owned["reader"].waits))
+        self.assertEqual(self.db.read(record["job_id"])["state"], "running")
+        self.assertIn(record["job_id"], self.tasks.ACTIVE)
 
     def job(self, status="running", owned=True, code=None):
         record, _ = self.db.reserve("translate", uuid.uuid4().hex,
@@ -302,6 +318,21 @@ class CancelTests(Fixture):
             self.tasks.tick()
         self.assertEqual(self.db.read(record["job_id"])["state"], "cancelled")
         self.assertFalse((self.root / "other").exists())
+
+    def test_cancel_final_write_failure_tick_never_waits_and_keeps_admission(self):
+        record = self.job()
+        self.cancel(record)
+        owned = self.tasks.ACTIVE[record["job_id"]]
+        owned["process"].returncode = -15
+        with patch.object(self.db, "write", side_effect=OSError("disk write failure")):
+            self.tasks.tick()
+        self.assertIn(record["job_id"], self.tasks.ACTIVE)
+        self.assertTrue(self.tasks._blocker())
+        self.assertFalse(any(event[0] == "wait" and event[1] > 0 for event in owned["process"].events if isinstance(event, tuple)))
+        self.assertFalse(any(wait > 0 for wait in owned["reader"].waits))
+        self.tasks.tick()
+        self.assertEqual(self.db.read(record["job_id"])["state"], "cancelled")
+        self.assertNotIn(record["job_id"], self.tasks.ACTIVE)
 
     def test_tick_stop_error_keeps_process_handle(self):
         record = self.job()

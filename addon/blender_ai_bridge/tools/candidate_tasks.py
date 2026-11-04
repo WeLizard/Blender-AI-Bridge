@@ -16,6 +16,8 @@ import uuid
 
 import bpy
 
+from .. import client_context
+
 from . import candidate_state as state, candidate_store as journal, worker_admission, candidate_config, candidate_control
 from .contract import _error, _request, _result
 from .vision_contract import envelope
@@ -241,8 +243,8 @@ def candidate_translate(source_token, target, delta_xyz, operation_key):
     # Reserve/replay happens before token lookup: reload can inspect a durable
     # same-key outcome even though its old source token is no longer in memory.
     for old in db.records():
-        if old["kind"] == "translate" and old["operation_key"] == operation_key:
-            existing, _ = db.reserve("translate", operation_key, payload)
+        if old["kind"] == "translate" and old["operation_key"] == operation_key and old.get("client_key", "") == client_context.identity()["client_key"]:
+            existing, _ = db.reserve("translate", operation_key, payload, client_key=client_context.identity()["client_key"])
             return _public(_refresh(db, existing))
     _admit()
     if source_token not in TOKENS:
@@ -251,8 +253,8 @@ def candidate_translate(source_token, target, delta_xyz, operation_key):
     _source(token)
     _save_handlers()
     state.expected_translation(token["before"], target, change)
-    record, _ = db.reserve("translate", operation_key, payload)
-    record.update(**token, target=target, delta_xyz=change, verdict="not_verified",
+    record, _ = db.reserve("translate", operation_key, payload, client_key=client_context.identity()["client_key"])
+    record.update(creator=client_context.snapshot(), **token, target=target, delta_xyz=change, verdict="not_verified",
                   job_secret=secrets.token_hex(32), nonce=uuid.uuid4().hex)
     db.write(record)
     directory = db.directory(record["job_id"])
@@ -311,7 +313,14 @@ def _refresh(db, record):
     timed_out = time.monotonic() > owned["deadline"]
     if process.poll() is None and not timed_out:
         return record
-    exit_code = _reap(owned, stop=timed_out)
+    if process.poll() is not None:
+        # Process exit and pipe EOF can race; keep ownership while the reader drains.
+        exit_code = process.wait(timeout=0)
+        owned["reader"].join(timeout=0)
+        if owned["reader"].is_alive():
+            return record
+    else:
+        exit_code = _reap(owned, stop=timed_out)
     ACTIVE.pop(record["job_id"], None)
     record["exit_code"] = exit_code
     try:
@@ -327,7 +336,7 @@ def _refresh(db, record):
 
 
 def _public(record):
-    return {k: record[k] for k in ("job_id", "state", "verdict", "target", "delta_xyz", "error", "exit_code",
+    return {k: record[k] for k in ("job_id", "creator", "state", "verdict", "target", "delta_xyz", "error", "exit_code",
         "result_sha256", "candidate_sha256", "measurement", "output_path", "publication_reconciled",
         "cancel_requested", "cancel_phase", "cancel_error") if k in record}
 
@@ -374,7 +383,7 @@ def candidate_cancel(job_id):
     record = candidate_control.cancel_job(db, db.read(job_id), ACTIVE, _refresh, Refusal)
     result = _public(record)
     result["cancellation_outcome"] = ("cancelled" if record["state"] == "cancelled" else
-        "pending" if record["state"] == "cancelling" else
+        "pending" if record["state"] in {"running", "cancelling"} else
         "unconfirmed" if record["state"] == "interrupted" else "already_finished")
     return result
 
@@ -406,7 +415,7 @@ def candidate_accept(job_id, expected_result_sha256, output_path, operation_key)
         raise Refusal("INTEGRITY_ERROR", "Expected report hash does not match verified receipt")
     if record["state"] == "publishing":
         record = _reconcile(db, record)
-    intent, fresh = db.reserve("accept", operation_key, payload)
+    intent, fresh = db.reserve("accept", operation_key, payload, client_key=client_context.identity()["client_key"])
     if record["state"] == "accepted":
         if record.get("output_path") != str(path) or not path.is_file() or journal.sha(path) != record["candidate_sha256"]:
             raise Refusal("CONFLICT", "Task already accepted at another path or published file changed")
@@ -462,7 +471,10 @@ def tick():
                 owned = ACTIVE.get(job_id)
                 if owned:
                     try:
-                        _reap(owned, stop=True)
+                        # A failed durable write must not trigger blocking cleanup.
+                        # Keep the handle/admission until later nonblocking servicing.
+                        owned["process"].poll()
+                        owned["reader"].join(timeout=0)
                     except (ValueError, OSError, subprocess.TimeoutExpired):
                         pass
     return .25

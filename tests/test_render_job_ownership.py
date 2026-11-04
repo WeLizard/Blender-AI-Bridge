@@ -16,23 +16,26 @@ class OwnershipTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        package = types.ModuleType("ownership_fixture")
+        parent = types.ModuleType("ownership_fixture")
+        parent.__path__ = [str(ROOT.parent)]
+        sys.modules["ownership_fixture"] = parent
+        package = types.ModuleType("ownership_fixture.tools")
         package.__path__ = [str(ROOT)]
-        contract = types.ModuleType("ownership_fixture.contract")
+        contract = types.ModuleType("ownership_fixture.tools.contract")
         contract._request = lambda: "request"
         contract._result = lambda data: data
         contract._error = lambda *args: {"error": args[0]}
-        render = types.ModuleType("ownership_fixture.render")
+        render = types.ModuleType("ownership_fixture.tools.render")
         render._scene_revision = lambda: "revision"
-        vision = types.ModuleType("ownership_fixture.vision_contract")
+        vision = types.ModuleType("ownership_fixture.tools.vision_contract")
         vision.envelope = lambda request, status, data, content: data
-        modules = {"ownership_fixture": package, "ownership_fixture.contract": contract,
-                   "ownership_fixture.render": render, "ownership_fixture.vision_contract": vision,
+        modules = {"ownership_fixture.tools": package, "ownership_fixture.tools.contract": contract,
+                   "ownership_fixture.tools.render": render, "ownership_fixture.tools.vision_contract": vision,
                    "bpy": types.SimpleNamespace()}
         self.modules = patch.dict(sys.modules, modules)
         self.modules.start()
         self.addCleanup(self.modules.stop)
-        spec = importlib.util.spec_from_file_location("ownership_fixture.render_jobs", ROOT / "render_jobs.py")
+        spec = importlib.util.spec_from_file_location("ownership_fixture.tools.render_jobs", ROOT / "render_jobs.py")
         self.jobs = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.jobs)
         self.jobs.JOB_ROOT = Path(self.tmp.name)

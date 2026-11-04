@@ -6,6 +6,7 @@ Only pump_once executes work. HTTP threads may inspect status without touching b
 
 from __future__ import annotations
 
+import contextvars
 import queue
 import threading
 import time
@@ -38,10 +39,12 @@ class CallConflict(ValueError):
 
 
 class Call:
-    __slots__ = ("id", "fn", "args", "kwargs", "event", "result", "error", "traceback_text", "state", "finished_at", "operation_key", "payload_hash")
+    __slots__ = ("id", "fn", "args", "kwargs", "event", "result", "error", "traceback_text", "state", "finished_at", "operation_key", "payload_hash", "context", "actor")
 
-    def __init__(self, fn, args, kwargs, operation_key=None, payload_hash=None):
+    def __init__(self, fn, args, kwargs, operation_key=None, payload_hash=None, actor=None):
         self.id = uuid.uuid4().hex
+        self.actor = dict(actor or {})
+        self.context = contextvars.copy_context()
         self.fn = fn
         self.args = args
         self.kwargs = kwargs
@@ -74,6 +77,7 @@ def _cancel_queued_locked(call):
         return False
     call.state = "cancelled"
     call.finished_at = time.monotonic()
+    call.context = None
     call.fn = None
     call.args = ()
     call.kwargs = {}
@@ -81,7 +85,7 @@ def _cancel_queued_locked(call):
     return True
 
 
-def submit(fn, args=(), kwargs=None, timeout=600, operation_key=None, payload_hash=None):
+def submit(fn, args=(), kwargs=None, timeout=600, operation_key=None, payload_hash=None, actor=None):
     if operation_key is not None and (not isinstance(operation_key, str) or not operation_key or not payload_hash):
         raise ValueError("operation_key requires a nonempty key and payload_hash")
     with _LOCK:
@@ -92,7 +96,7 @@ def submit(fn, args=(), kwargs=None, timeout=600, operation_key=None, payload_ha
             if call.payload_hash != payload_hash:
                 raise CallConflict("operation_key was already used with different tool arguments or scene")
         else:
-            call = Call(fn, args, kwargs or {}, operation_key, payload_hash)
+            call = Call(fn, args, kwargs or {}, operation_key, payload_hash, actor)
             _CALLS[call.id] = call
             if operation_key is not None:
                 _KEYS[operation_key] = call.id
@@ -121,6 +125,7 @@ def status(call_id):
             return None
         payload = {
             "call_id": call.id,
+            "creator": dict(call.actor),
             "status": call.state,
             "effects": "none" if call.state == "cancelled" else "unknown" if call.state in {"queued", "running"} else "possible",
         }
@@ -146,7 +151,7 @@ def pump_once(max_calls=16):
                 continue
             call.state = "running"
         try:
-            result = call.fn(*call.args, **call.kwargs)
+            result = call.context.run(call.fn, *call.args, **call.kwargs)
             error = None
             traceback_text = None
         except Exception as exc:
@@ -159,6 +164,7 @@ def pump_once(max_calls=16):
             call.traceback_text = traceback_text
             call.state = "failed" if error is not None else "succeeded"
             call.finished_at = time.monotonic()
+            call.context = None
             call.fn = None
             call.args = ()
             call.kwargs = {}

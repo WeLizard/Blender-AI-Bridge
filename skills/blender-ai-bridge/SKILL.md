@@ -60,7 +60,7 @@ orient -> observe -> inspect -> plan -> mutate (small) -> diff -> re-observe -> 
 | GUI viewport | `viewport_state`, `viewport_frame`, `viewport_navigate` |
 | Semantic UI | `ui_context`, `ui_observe`, `ui_act`, `ui_call_status` |
 | Scenes | `list_scenes`, `create_scene`, `switch_scene`, `list_recent_projects`, `open_recent_project` |
-| History | `list_operations`, `get_operation`, `operations_for_object`, `operation_history_summary`, `set_operation_lease`, `prune_operations`, `clear_operations` |
+| History / client identity | `bridge_clients`, `list_operations`, `get_operation`, `operations_for_object`, `operation_history_summary`, `set_operation_lease`, `prune_operations`, `clear_operations` |
 | Rules | `add_rule`, `list_rules`, `update_rule`, `remove_rule` |
 | Moodboard | `add_moodboard_image`, `list_moodboard_images`, `inspect_moodboard_image`, `crop_moodboard_image`, `arrange_moodboard_grid`, `view_moodboard_video` |
 | Assets | `list_asset_libraries`, `list_asset_catalogs`, `search_asset_library`, `inspect_asset`, `append_library_asset` |
@@ -332,7 +332,7 @@ The stdio proxy adds `bridge_list_instances`, `bridge_select_instance`,
 Blender bridges are running, list them and pin one before calling bridge tools;
 `tools/list` remains available while selection is required. Scene pinning sets the
 scene context for subsequent calls on this connection without switching the Blender
-window; the pin is saved per bridge instance and restored after a proxy restart, while
+window; stable `--client-key` / `BLENDER_AI_BRIDGE_CLIENT_KEY` pins restore only their own instance/client namespace; random keys keep memory-only pins, while
 operator-heavy tools may still use the window scene. Passing `--instance` at startup
 is the static alternative.
 
@@ -429,3 +429,7 @@ For eligible plain-mesh translation use `candidate_inspect`, `candidate_translat
 operation keys and the exact result hash. Acceptance creates only a NEW `.blend`;
 never silently rebind stale/restarted tasks, bypass unsupported-state checks with
 raw execution, or treat numeric evidence as artistic acceptance.
+
+### Descriptive client context (0.4.83)
+
+Use a unique stable proxy client key only when restart recovery is needed. Equal human names do not share a namespace; equal configured keys deliberately do. `bridge_clients({})` reports observed requests, declared pins and lease labels, not connection liveness or permissions. Legacy shared pins are not inherited. `set_operation_lease` affects only future operations by the caller; history supports `client_key` filters and nested `by_client_lease` grouping. A receipt's creator remains its original actor across status/cancel/retry calls. S1 adds no writer lock, Python isolation or parallel process slots. See [client context reference](references/client-context.md).

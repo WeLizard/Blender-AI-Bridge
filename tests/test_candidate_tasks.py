@@ -125,22 +125,25 @@ class HostTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        package = types.ModuleType("candidate_fixture")
+        parent = types.ModuleType("candidate_fixture")
+        parent.__path__ = [str(ROOT.parent)]
+        sys.modules["candidate_fixture"] = parent
+        package = types.ModuleType("candidate_fixture.tools")
         package.__path__ = [str(ROOT)]
-        contract = types.ModuleType("candidate_fixture.contract")
+        contract = types.ModuleType("candidate_fixture.tools.contract")
         contract._request = lambda: "request"
         contract._error = lambda code, message: {"error": code, "message": message}
         contract._result = lambda result: result
-        vision = types.ModuleType("candidate_fixture.vision_contract")
+        vision = types.ModuleType("candidate_fixture.tools.vision_contract")
         vision.envelope = lambda request, status, data, content: data
         fake_bpy = types.SimpleNamespace(context=types.SimpleNamespace(
             scene=types.SimpleNamespace(as_pointer=lambda: 123)),
             data=types.SimpleNamespace(filepath="", is_dirty=True),
             app=types.SimpleNamespace(handlers=types.SimpleNamespace(save_pre=[], save_post=[], save_post_fail=[])))
         self.addCleanup(patch.stopall)
-        patch.dict(sys.modules, {"candidate_fixture": package, "candidate_fixture.contract": contract,
-            "candidate_fixture.vision_contract": vision, "bpy": fake_bpy}).start()
-        spec = importlib.util.spec_from_file_location("candidate_fixture.candidate_tasks", ROOT / "candidate_tasks.py")
+        patch.dict(sys.modules, {"candidate_fixture.tools": package, "candidate_fixture.tools.contract": contract,
+            "candidate_fixture.tools.vision_contract": vision, "bpy": fake_bpy}).start()
+        spec = importlib.util.spec_from_file_location("candidate_fixture.tools.candidate_tasks", ROOT / "candidate_tasks.py")
         self.tasks = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.tasks)
         patch.dict(self.tasks.worker_admission.GUARDS, {"candidate": self.tasks._blocker}, clear=True).start()

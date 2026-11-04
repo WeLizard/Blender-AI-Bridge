@@ -17,6 +17,7 @@ import traceback
 import bpy
 
 from .. import prefs
+from ..quantized_hash import _hash_quantized
 from . import sandbox
 
 MAX_STEPS = 20
@@ -87,14 +88,7 @@ def _mesh_fingerprint(mesh):
     step = max(1, math.ceil(vertices / MAX_HASH_VERTS)) if vertices else 1
     for index in range(0, vertices, step):
         co = mesh.vertices[index].co
-        digest.update(
-            struct.pack(
-                "<3i",
-                int(round(co[0] * HASH_DIGITS)),
-                int(round(co[1] * HASH_DIGITS)),
-                int(round(co[2] * HASH_DIGITS)),
-            )
-        )
+        _hash_quantized(digest, (int(round(value * HASH_DIGITS)) for value in co))
     uv_hash = None
     loops = len(mesh.loops)
     uv_layer = mesh.uv_layers.active
@@ -103,13 +97,7 @@ def _mesh_fingerprint(mesh):
         uv_step = max(1, math.ceil(loops / MAX_HASH_LOOPS))
         for index in range(0, loops, uv_step):
             uv = uv_layer.data[index].uv
-            uv_digest.update(
-                struct.pack(
-                    "<2i",
-                    int(round(uv[0] * HASH_DIGITS)),
-                    int(round(uv[1] * HASH_DIGITS)),
-                )
-            )
+            _hash_quantized(uv_digest, (int(round(value * HASH_DIGITS)) for value in uv))
         uv_hash = uv_digest.hexdigest()
     shape_keys, shape_keys_limited = _shape_keys_fingerprint(mesh, MAX_HASH_VERTS)
     return (
@@ -128,15 +116,7 @@ def _pose_fingerprint(obj):
     digest = hashlib.blake2b(digest_size=8)
     for bone in obj.pose.bones:
         for row in bone.matrix:
-            digest.update(
-                struct.pack(
-                    "<4i",
-                    int(round(row[0] * HASH_DIGITS)),
-                    int(round(row[1] * HASH_DIGITS)),
-                    int(round(row[2] * HASH_DIGITS)),
-                    int(round(row[3] * HASH_DIGITS)),
-                )
-            )
+            _hash_quantized(digest, (int(round(value * HASH_DIGITS)) for value in row))
         local = (
             tuple(round(float(value), 5) for value in bone.location),
             tuple(round(float(value), 5) for value in bone.rotation_euler),
@@ -156,8 +136,8 @@ def _edit_bones_fingerprint(obj):
     for bone in obj.data.bones:
         for values in (bone.head_local, bone.tail_local):
             for value in values:
-                digest.update(struct.pack("<i", int(round(value * HASH_DIGITS))))
-        digest.update(struct.pack("<i", int(round(float(getattr(bone, "roll", 0.0)) * HASH_DIGITS))))
+                _hash_quantized(digest, [int(round(value * HASH_DIGITS))])
+        _hash_quantized(digest, [int(round(float(getattr(bone, "roll", 0.0)) * HASH_DIGITS))])
         digest.update(str((bone.parent.name if bone.parent else None, bone.use_connect, bone.use_deform)).encode())
     return digest.hexdigest()
 
@@ -185,9 +165,26 @@ def _material_fingerprint(material):
     return material.name, nodes, links
 
 
+def _view_layer_visibility(obj):
+    layer = getattr(bpy.context, "view_layer", None)
+    if layer is None or obj.name not in layer.objects:
+        return {"available": False, "reason": "not_in_current_view_layer"}
+    return {"available": True, "hidden": bool(obj.hide_get(view_layer=layer))}
+
+
+def _data_identity(obj):
+    data = getattr(obj, "data", None)
+    if data is None:
+        return None
+    return (data.bl_rna.identifier, data.name, getattr(data, "session_uid", None),
+            data.library.filepath if data.library else None)
+
+
 def _object_fingerprint(obj, heavy=False):
     entry = {
         "type": obj.type,
+        "data_identity": _data_identity(obj),
+        "view_layer_visibility": _view_layer_visibility(obj),
         "parent": obj.parent.name if obj.parent else None,
         "hide_viewport": bool(obj.hide_viewport),
         "hide_render": bool(obj.hide_render),
@@ -421,10 +418,10 @@ def execute_bpy_script(code="", steps=None, script="", label="", read_only=False
             "no_undo only skips the checkpoint. changes_detected uses the bounded diff; false is not proof of no changes."
         ),
         "diff_note": (
-            "Compares names, transforms, visibility, parents, ordered vertex-group names, modifier scalar/array RNA settings and ID targets, "
+            "Compares names, datablock identity, transforms, current-view-layer visibility, parents, ordered vertex-group names, modifier scalar/array RNA settings and ID targets, "
             "material/node counts, vertex/UV/shape-key coordinate hashes and render settings. "
             "Coordinate hashes round to 5 decimals and sample large meshes/key sets; diff.limited reports sampling/skipped objects. "
-            "Image pixels, nested modifier collections and some node-property edits are not tracked."
+            "Image pixels, in-place custom normals, nested modifier collections and some node-property edits are not tracked."
         ),
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
     }

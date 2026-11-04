@@ -9,6 +9,8 @@ addon's authenticated localhost HTTP server. It never imports bpy.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import uuid
 import http.client
 import json
 import os
@@ -25,7 +27,7 @@ DEFAULT_TIMEOUT = 610
 PROTOCOL_VERSION = "2025-03-26"
 MODERN_PROTOCOL_VERSION = "2026-07-28"
 SUPPORTED_VERSIONS = (PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION)
-SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.82"}
+SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.83"}
 TOOLS_TTL_MS = 60000
 TASK_TTL_MS = 3600000
 TASK_POLL_MS = 1000
@@ -122,14 +124,14 @@ def local_request(record, method, path, body=None, headers=None, timeout=DEFAULT
         connection.close()
 
 
-def discover_all():
+def discover_all(headers=None):
     candidates = []
     for path in sorted(DISCOVERY_DIR.glob("*.json")):
         if path.name == "pins.json":
             continue
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-            status, data = local_request(record, "GET", "/health", timeout=2)
+            status, data = local_request(record, "GET", "/health", headers=headers, timeout=2)
             health = json.loads(data)
             if status == 200 and health.get("instance_id") == record.get("instance_id"):
                 candidates.append(
@@ -147,8 +149,8 @@ def discover_all():
     return candidates
 
 
-def discover(instance_id=None):
-    candidates = discover_all()
+def discover(instance_id=None, headers=None):
+    candidates = discover_all(headers=headers)
     if instance_id:
         candidates = [item for item in candidates if item.get("instance_id") == instance_id]
         if not candidates:
@@ -209,7 +211,14 @@ def save_pins(pins):
 
 
 class Stdio:
-    def __init__(self, instance_id=None):
+    def __init__(self, instance_id=None, client_key=None):
+        configured = client_key if client_key is not None else os.environ.get("BLENDER_AI_BRIDGE_CLIENT_KEY")
+        if configured is not None and (not isinstance(configured, str) or not 1 <= len(configured) <= 128 or any(ord(c) < 32 or ord(c) == 127 for c in configured)):
+            raise ValueError("client_key must be a nonempty string of at most 128 characters without controls")
+        self.stable_client_key = configured is not None
+        self.client_key = configured or uuid.uuid4().hex
+        self.agent_name = ""
+        self.agent_version = ""
         self.pinned_instance_id = instance_id
         self.selected_instance_id = None
         self.record = None
@@ -218,6 +227,7 @@ class Stdio:
         self.cancelled_tasks = set()
         self.pinned_scene = ""
         self.pin_loaded = False
+        self._pin_instance_id = None
         if instance_id:
             self._load_pin_for(instance_id)
         self.known_tasks = {}
@@ -244,19 +254,66 @@ class Stdio:
 
     def record_or_discover(self):
         if self.record is None:
-            self.record = discover(self.selected_instance_id or self.pinned_instance_id)
-        if not self.pin_loaded:
+            self.record = discover(self.selected_instance_id or self.pinned_instance_id, headers=self._identity_headers())
+        if not self.pin_loaded or self._pin_instance_id != self.record.get("instance_id"):
             self._load_pin_for(self.record.get("instance_id"))
         return self.record
 
     def _load_pin_for(self, instance_id):
+        self._pin_instance_id = instance_id
         self.pin_loaded = True
         self.pinned_scene = ""
         if not instance_id:
             return
-        entry = load_pins().get(str(instance_id))
+        if not self.stable_client_key:
+            return
+        try:
+            entry = json.loads(self._pin_path(instance_id).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
         if isinstance(entry, dict) and isinstance(entry.get("scene"), str):
             self.pinned_scene = entry["scene"]
+
+    def _pin_path(self, instance_id):
+        namespace = json.dumps([str(instance_id), self.client_key], separators=(",", ":")).encode("utf-8")
+        return DISCOVERY_DIR / "pins-v2" / (hashlib.sha256(namespace).hexdigest() + ".json")
+
+    def _save_pin_for(self, instance_id, scene):
+        if not self.stable_client_key or not instance_id:
+            return False
+        path = self._pin_path(instance_id)
+        temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
+        try:
+            if not scene:
+                path.unlink(missing_ok=True)
+                return True
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with temporary.open("x", encoding="utf-8") as handle:
+                json.dump({"scene": scene}, handle)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+            return True
+        except OSError:
+            return False
+        finally:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def _identity(self):
+        return {"client_key": self.client_key, "name": self.agent_name, "version": self.agent_version}
+
+    def _identity_headers(self):
+        return {"X-Blender-AI-Client": json.dumps(self._identity(), ensure_ascii=True, separators=(",", ":"))}
+
+    def _notify_pin(self):
+        try:
+            self.forward({"jsonrpc": "2.0", "id": "client-update", "method": "bridge/client_update", "params": {}})
+            return True
+        except Exception:
+            return False
 
     def _public_instance(self, record):
         return {
@@ -280,7 +337,7 @@ class Stdio:
 
     def _proxy_tool(self, name, arguments):
         if name == "bridge_list_instances":
-            candidates = [self._public_instance(record) for record in discover_all()]
+            candidates = [self._public_instance(record) for record in discover_all(headers=self._identity_headers())]
             selected = self.record.get("instance_id") if self.record else None
             return self._tool_result(
                 {
@@ -295,12 +352,13 @@ class Stdio:
             if not instance_id:
                 return self._tool_result({"error": "instance_id is required"}, is_error=True)
             try:
-                record = discover(instance_id)
+                record = discover(instance_id, headers=self._identity_headers())
             except Exception as exc:
                 return self._tool_result({"error": str(exc), "instance_id": instance_id}, is_error=True)
             self.selected_instance_id = instance_id
             self.record = record
             self._load_pin_for(instance_id)
+            self._notify_pin()
             return self._tool_result(
                 {
                     "selected": self._public_instance(record),
@@ -327,17 +385,16 @@ class Stdio:
             except Exception as exc:
                 return self._tool_result({"error": str(exc)}, is_error=True)
             instance_id = str(record.get("instance_id") or "")
-            pins = load_pins()
-            if instance_id:
-                pins[instance_id] = {"scene": scene_name, "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-                save_pins(pins)
+            persisted = self._save_pin_for(instance_id, scene_name)
             self.pinned_scene = scene_name
+            backend_observed = self._notify_pin()
             return self._tool_result(
                 {
                     "pinned_scene": scene_name,
                     "instance_id": instance_id or None,
-                    "persisted": bool(instance_id),
-                    "note": "Bridge calls on this connection now run with this scene in context; the pin is saved for this bridge instance and restored after a proxy restart. The Blender window is not switched.",
+                    "persisted": persisted,
+                    "backend_observed": backend_observed,
+                    "note": "Bridge calls on this connection now run with this scene in context; a configured stable client key restores only its own successfully saved pin. The Blender window is not switched.",
                 }
             )
         if name == "bridge_release_scene":
@@ -347,19 +404,18 @@ class Stdio:
                 instance_id = str(record.get("instance_id") or "")
             except Exception:
                 instance_id = ""
-            if instance_id:
-                pins = load_pins()
-                if pins.pop(instance_id, None) is not None:
-                    save_pins(pins)
+            persisted = self._save_pin_for(instance_id, "")
             self.pinned_scene = ""
             self.pin_loaded = True
-            return self._tool_result({"released_scene": previous, "pinned_scene": "", "instance_id": instance_id or None})
+            backend_observed = self._notify_pin()
+            return self._tool_result({"released_scene": previous, "pinned_scene": "", "instance_id": instance_id or None,
+                                      "persisted": persisted, "backend_observed": backend_observed})
         if name == "bridge_call_status":
             call_id = (arguments or {}).get("call_id")
             if not isinstance(call_id, str) or len(call_id) != 32 or any(char not in "0123456789abcdef" for char in call_id):
                 return self._tool_result({"error": "call_id must be 32 lowercase hexadecimal characters"}, is_error=True)
             try:
-                status, data = local_request(self.record_or_discover(), "GET", "/calls/" + call_id, timeout=3)
+                status, data = local_request(self.record_or_discover(), "GET", "/calls/" + call_id, headers=self._identity_headers(), timeout=3)
                 payload = json.loads(data)
             except Exception as exc:
                 return self._tool_result({"error": str(exc), "call_id": call_id}, is_error=True)
@@ -368,11 +424,22 @@ class Stdio:
 
     def forward(self, request):
         with self._forward_lock:
-            try:
-                return forward(self.record_or_discover(), request)
-            except (StaleRecord, ConnectionRefusedError):
-                self.record = None
-                return forward(self.record_or_discover(), request)
+            for attempt in range(2):
+                # Resolve both instance and stable pin before capturing metadata.
+                record = self.record_or_discover()
+                forwarded = dict(request)
+                params = dict(request.get("params") or {})
+                meta = dict(params.get("_meta") or {})
+                meta["blender_ai_bridge/client"] = self._identity()
+                meta["blender_ai_bridge/pinned_scene"] = self.pinned_scene
+                params["_meta"] = meta
+                forwarded["params"] = params
+                try:
+                    return forward(record, forwarded)
+                except (StaleRecord, ConnectionRefusedError):
+                    self.record = None
+                    if attempt:
+                        raise
 
     def _request_meta(self, params):
         meta = params.get("_meta") if isinstance(params, dict) else None
@@ -624,6 +691,13 @@ class Stdio:
             is_notification = "id" not in request
 
             if method == "initialize":
+                info = params.get("clientInfo") or {}
+                if not isinstance(info, dict):
+                    raise RpcError("clientInfo must be an object")
+                def label(value, maximum):
+                    return " ".join(str(value or "").split())[:maximum]
+                self.agent_name = label(info.get("name"), 120)
+                self.agent_version = label(info.get("version"), 64)
                 self.modern = False
                 self.protocol_version = params.get("protocolVersion") or PROTOCOL_VERSION
                 if not is_notification:
@@ -756,8 +830,8 @@ class Stdio:
             self.error(request_id, -32000, str(exc))
 
 
-def loop(instance_id=None):
-    bridge = Stdio(instance_id)
+def loop(instance_id=None, client_key=None):
+    bridge = Stdio(instance_id, client_key=client_key)
     while True:
         line = sys.stdin.buffer.readline(MAX_MESSAGE_BYTES + 1)
         if not line:
@@ -813,6 +887,7 @@ def list_instances():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", choices=("claude", "qoder", "codex"))
+    parser.add_argument("--client-key", help="Stable descriptive client namespace (or BLENDER_AI_BRIDGE_CLIENT_KEY)")
     parser.add_argument("--instance", help="Pin one running Blender instance")
     parser.add_argument("--list", action="store_true", help="List discovered Blender instances")
     options = parser.parse_args()
@@ -822,7 +897,7 @@ def main():
     if options.list:
         list_instances()
         return
-    loop(options.instance)
+    loop(options.instance, options.client_key)
 
 
 if __name__ == "__main__":

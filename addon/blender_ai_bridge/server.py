@@ -17,7 +17,7 @@ from pathlib import Path
 
 import bpy
 
-from . import execution, prefs
+from . import client_context, execution, prefs
 from . import tools as registry
 from .tools.contract import _error as contract_error
 
@@ -134,9 +134,26 @@ def health():
 
 
 def _dispatch(request):
+    params = request.get("params") or {}
+    meta = params.get("_meta") or {}
+    if not isinstance(meta, dict):
+        raise ValueError("params._meta must be an object")
+    declared = meta.get("blender_ai_bridge/client")
+    if declared is not None and not isinstance(declared, dict):
+        raise ValueError("client identity must be an object")
+    declared = declared or {}
+    actor = client_context.validate(declared.get("client_key", ""), declared.get("name", ""), declared.get("version", ""))
+    client_context.observe(actor, meta.get("blender_ai_bridge/pinned_scene"))
+    with client_context.scope(actor):
+        return _dispatch_scoped(request)
+
+
+def _dispatch_scoped(request):
     request_id = request.get("id")
     method = request.get("method")
     params = request.get("params") or {}
+    if method == "bridge/client_update":
+        return {"jsonrpc": "2.0", "id": request_id, "result": {"observed": True}}
     if method == "ping":
         return {"jsonrpc": "2.0", "id": request_id, "result": {}}
     if method == "initialize":
@@ -146,7 +163,7 @@ def _dispatch(request):
             "result": {
                 "protocolVersion": params.get("protocolVersion") or "2025-03-26",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.82"},
+                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.83"},
             },
         }
     if method == "tools/list":
@@ -166,6 +183,11 @@ def _dispatch(request):
         ).encode("utf-8")).hexdigest()
 
         def invoke():
+            # Lease is frozen at tool start, not while waiting in the queue.
+            with client_context.scope(client_context.identity(), freeze=True):
+                return invoke_scoped()
+
+        def invoke_scoped():
             if not pinned_scene:
                 return registry.call_tool(name, arguments)
             scene = bpy.data.scenes.get(str(pinned_scene))
@@ -178,7 +200,8 @@ def _dispatch(request):
             result = execution.submit(
                 invoke,
                 timeout=STATE.get("request_timeout") or 600,
-                operation_key=f"{STATE['session_id']}:{operation_key}" if operation_key is not None else None,
+                operation_key=json.dumps([STATE["session_id"], client_context.identity()["client_key"], operation_key], separators=(",", ":")) if operation_key is not None else None,
+                actor=dict(client_context.identity()),
                 payload_hash=payload_hash,
             )
         except execution.CallTimeout as exc:
@@ -212,6 +235,8 @@ def _dispatch(request):
                 {
                     "time": time.time(),
                     "tool": name,
+                    "client_key": client_context.identity()["client_key"],
+                    "agent_label": client_context.identity()["agent_label"],
                     "is_error": bool(result.get("isError")) if isinstance(result, dict) else False,
                     "elapsed_ms": elapsed,
                 }
@@ -265,6 +290,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self._allowed():
             self._unauthorized()
             return
+        declared = self.headers.get("X-Blender-AI-Client")
+        if declared:
+            try:
+                declared = json.loads(declared)
+                actor = client_context.validate(declared.get("client_key", ""), declared.get("name", ""), declared.get("version", ""))
+                client_context.observe(actor)
+            except (ValueError, AttributeError):
+                self._send(400, text="Invalid client identity")
+                return
         if self.path == "/health":
             self._send(200, health())
         elif self.path == "/tools":
@@ -420,6 +454,7 @@ def unregister():
     _ENABLED = False
     stop()
     execution.clear()
+    client_context.clear()
     if _TIMER is not None:
         try:
             bpy.app.timers.unregister(_timer)

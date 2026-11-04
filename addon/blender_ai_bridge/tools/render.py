@@ -14,6 +14,8 @@ import time
 from pathlib import Path
 
 import bpy
+
+from ..quantized_hash import _hash_quantized
 from mathutils import Vector
 
 from .errors import ToolError
@@ -259,7 +261,7 @@ def _scene_revision():
                 except TypeError:
                     continue
         if items:
-            digest.update(struct.pack(f"<{len(items)}i", *items))
+            _hash_quantized(digest, items)
 
     scene = bpy.context.scene
     render = scene.render

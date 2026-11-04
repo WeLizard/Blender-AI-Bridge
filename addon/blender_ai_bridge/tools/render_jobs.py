@@ -20,6 +20,8 @@ from pathlib import Path
 
 import bpy
 
+from .. import client_context
+
 from .contract import _error, _request, _result
 from .render import _scene_revision
 from .vision_contract import envelope
@@ -572,6 +574,7 @@ def submit_render_job(frame=0, frame_end=0, step=1, width=0, height=0, samples=0
     progress = {"frames_done": 0, "frames_total": total_frames, "percent": 0.0, "frame": frame_start}
     queued = running is not None or bool(queued_before)
     record = {
+        "creator": client_context.snapshot(),
         "job_id": job_id,
         "kind": kind,
         "status": "queued",
@@ -686,6 +689,7 @@ def submit_export_job(format="glb", target_scope="scene", object_names=None, app
     started = _now()
     queued = running is not None or bool(queued_before)
     record = {
+        "creator": client_context.snapshot(),
         "job_id": job_id,
         "kind": "export",
         "status": "queued",
@@ -745,7 +749,7 @@ def _public_record(record):
     return {
         key: record.get(key)
         for key in (
-            "job_id", "kind", "status", "created_at", "queued_at", "started_at", "finished_at",
+            "job_id", "creator", "kind", "status", "created_at", "queued_at", "started_at", "finished_at",
             "pid", "source_file", "snapshot", "log_path", "output_path", "progress",
             "params", "timeout_seconds", "current_filepath_unchanged", "scene_revision",
             "result", "error",
