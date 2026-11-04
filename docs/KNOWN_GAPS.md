@@ -3,7 +3,7 @@
 This file is the truthful status board. If a feature is not listed as implemented,
 do not describe it as working in the guide, skill or chat.
 
-**Current release:** 0.4.81. **Status:** R0 complete; R1 partially complete;
+**Current release:** 0.4.82. **Status:** R0 complete; R1 partially complete;
 R2 partially complete; R3 partially complete; R4–R7 pending. Upstream parity audit: [PARITY](PARITY.md).
 
 ## Implemented and verified
@@ -298,7 +298,7 @@ python tests/docs_check.py
 ```
 
 
-## Candidate translation first slice (0.4.81)
+## Candidate translation first slice (0.4.82)
 
 The four typed candidate extensions are implemented for bounded plain native meshes.
 Factory Blender 5.2.3 integration verifies an unsaved source, fractional translation,

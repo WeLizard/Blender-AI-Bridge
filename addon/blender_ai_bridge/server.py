@@ -146,7 +146,7 @@ def _dispatch(request):
             "result": {
                 "protocolVersion": params.get("protocolVersion") or "2025-03-26",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.81"},
+                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.82"},
             },
         }
     if method == "tools/list":

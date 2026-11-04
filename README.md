@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.81 | `addon/blender_ai_bridge/`; existing HTTP server and stdio proxy described below | `python package_extension.py` from this root | Existing legacy source, separately tested; no new Blender runtime acceptance from this consolidation |
+| Legacy Blender AI Bridge 0.4.82 | `addon/blender_ai_bridge/`; existing HTTP server and stdio proxy described below | `python package_extension.py` from this root | Existing legacy source, separately tested; no new Blender runtime acceptance from this consolidation |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -55,7 +55,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.81.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.82.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -354,7 +354,7 @@ R2 surface mapping (0.4.11): `pick_surface` now returns a depsgraph `instance_id
 
 ## Current limits
 
-The authoritative status board is [docs/KNOWN_GAPS.md](docs/KNOWN_GAPS.md). At 0.4.81:
+The authoritative status board is [docs/KNOWN_GAPS.md](docs/KNOWN_GAPS.md). At 0.4.82:
 translation-only display crop/pick, R2 instance/triangle/barycentric/UV pick, mesh-seam/UV-map/UV-overlap
 inspection, material/paint-channel inspection, local scene tabs, local asset-library search/append,
 recovery checkpoint copies, durable child-process render/export jobs with a FIFO queue, local operation
@@ -396,42 +396,42 @@ Approval before a mutation stays in the MCP client; the bridge does not hide sce
 
 ```bash
 python -m compileall -q addon
-blender --background --factory-startup --python tests/docs_search_blender.py  # bundled docs search
-blender --background --factory-startup --python tests/smoke_blender.py
-blender --background --factory-startup --python tests/features_blender.py
-blender --background --factory-startup --python tests/contract_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/docs_search_blender.py  # bundled docs search
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/smoke_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/features_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/contract_blender.py
 python tests/mcp_e2e.py             # legacy handshake + MCP 2026-07-28 discovery
 python tests/contract_conformance.py  # strict schemas, registry pointers, negative codes
-blender --background --factory-startup --python tests/r1_blender.py  # revision, frozen snapshot pick, restore
-blender --background --factory-startup --python tests/display_transform_blender.py  # resize/pad/rotate pick
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/r1_blender.py  # revision, frozen snapshot pick, restore
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/display_transform_blender.py  # resize/pad/rotate pick
 python tests/r2_blender.py  # instance/triangle/barycentric/UV/all-intersections
-blender --background --factory-startup --python tests/viewport_headless.py  # GUI-only errors
-blender --background --factory-startup --python tests/mesh_inspect_blender.py  # seams, UV maps, evaluated mesh
-blender --background --factory-startup --python tests/scenes_blender.py       # scene list/create/headless switch
-blender --background --factory-startup --python tests/assets_blender.py       # local library search/append
-blender --background --factory-startup --python tests/checkpoints_blender.py  # recovery copies
-blender --background --factory-startup --python tests/uv_overlap_blender.py   # approximate UV overlap
-blender --background --factory-startup --python tests/uv_metrics_blender.py    # exact UV overlap/texel density
-blender --background --factory-startup --python tests/render_jobs_blender.py  # PNG/MP4 jobs, BUSY, FIFO queue, cancel
-blender --background --factory-startup --python tests/materials_blender.py    # material/paint inspection
-blender --background --factory-startup --python tests/material_layers_blender.py  # node-layer create/edit/remove
-blender --background --factory-startup --python tests/paint_masks_blender.py  # noise/checker masks
-blender --background --factory-startup --python tests/paint_channels_blender.py  # arbitrary Principled channels
-blender --background --factory-startup --python tests/paint_projects_blender.py  # layer project presets
-blender --background --factory-startup --python tests/procedural_materials_blender.py  # procedural presets
-blender --background --factory-startup --python tests/deformation_blender.py   # rest-vs-pose deformation
-blender --background --factory-startup --python tests/asset_catalogs_blender.py  # catalog parsing
-blender --background --factory-startup --python tests/asset_inspect_blender.py  # asset metadata + preview PNG
-blender --background --factory-startup --python tests/terrain_blender.py  # heightmap terrain import
-blender --background --factory-startup --python tests/animation_blender.py  # actions/NLA/drivers/shape keys
-blender --background --factory-startup --python tests/node_tree_blender.py  # material/group node trees
-blender --background --factory-startup --python tests/assembly_blender.py     # assembly tree/bounds
-blender --background --factory-startup --python tests/spatial_blender.py      # AABB/constraints/groups
-blender --background --factory-startup --python tests/scene_graph_blender.py  # typed graph queries
-blender --background --factory-startup --python tests/projects_blender.py     # recent projects listing
-blender --background --factory-startup --python tests/operations_blender.py   # operation history
-blender --background --factory-startup --python tests/rules_blender.py        # local rules store
-blender --background --factory-startup --python tests/moodboard_blender.py    # local moodboard
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/viewport_headless.py  # GUI-only errors
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/mesh_inspect_blender.py  # seams, UV maps, evaluated mesh
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/scenes_blender.py       # scene list/create/headless switch
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/assets_blender.py       # local library search/append
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/checkpoints_blender.py  # recovery copies
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/uv_overlap_blender.py   # approximate UV overlap
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/uv_metrics_blender.py    # exact UV overlap/texel density
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/render_jobs_blender.py  # PNG/MP4 jobs, BUSY, FIFO queue, cancel
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/materials_blender.py    # material/paint inspection
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/material_layers_blender.py  # node-layer create/edit/remove
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/paint_masks_blender.py  # noise/checker masks
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/paint_channels_blender.py  # arbitrary Principled channels
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/paint_projects_blender.py  # layer project presets
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/procedural_materials_blender.py  # procedural presets
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/deformation_blender.py   # rest-vs-pose deformation
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_catalogs_blender.py  # catalog parsing
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_inspect_blender.py  # asset metadata + preview PNG
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/terrain_blender.py  # heightmap terrain import
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/animation_blender.py  # actions/NLA/drivers/shape keys
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/node_tree_blender.py  # material/group node trees
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/assembly_blender.py     # assembly tree/bounds
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/spatial_blender.py      # AABB/constraints/groups
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/scene_graph_blender.py  # typed graph queries
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/projects_blender.py     # recent projects listing
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/operations_blender.py   # operation history
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/rules_blender.py        # local rules store
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/moodboard_blender.py    # local moodboard
 python tests/restore_e2e.py          # deferred checkpoint open and same-instance bridge survival
 python tests/project_open_e2e.py     # deferred recent-project open and same-instance bridge survival
 python tests/mcp_tasks_e2e.py        # MCP tasks: render task create/poll/output/missing id
@@ -441,9 +441,9 @@ python tests/ui_live.py              # live GUI ui_context/ui_observe/ui_act wit
 python tests/skill_check.py          # agent skill structure and links
 python tests/docs_check.py            # documentation links and wiki plan
 python tests/comfy_blender.py        # requires local ComfyUI with MoGe v2 and SAM3
-blender --background --factory-startup --python tests/comfy_queue_blender.py  # Comfy queue status (fake server)
-blender --background --factory-startup --python tests/comfy_jobs_blender.py   # Comfy workflow jobs (fake server)
-blender --background --factory-startup --python tests/comfy_templates_blender.py  # checkpoint templates (fake server)
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_queue_blender.py  # Comfy queue status (fake server)
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_jobs_blender.py   # Comfy workflow jobs (fake server)
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_templates_blender.py  # checkpoint templates (fake server)
 ```
 
 The contract test covers all 12 Agent Eyes tools, canonical cores, registry, evidence and stale
@@ -464,7 +464,7 @@ built-in chat panel is not part of the current bridge.
 GPL-3.0-or-later. The implementation is original; it borrows architectural ideas
 from Mixar's published MCP bridge (also GPL) but no Mixar code is copied.
 
-## Typed candidate translation (0.4.81)
+## Typed candidate translation (0.4.82)
 
 `candidate_inspect`, `candidate_translate`, `candidate_status` and `candidate_accept`
 translate one eligible native mesh in a child copy, independently verify its saved

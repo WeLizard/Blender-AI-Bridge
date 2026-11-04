@@ -37,7 +37,7 @@ install_skill.py             skill installer
 ```bash
 python -m compileall -q addon tests
 python package_extension.py
-blender --command extension validate dist/blender_ai_bridge-<version>.zip
+blender --background --factory-startup --disable-autoexec --command extension validate dist/blender_ai_bridge-<version>.zip
 python install.py --blender-version 5.2
 ```
 
@@ -71,49 +71,49 @@ start a new client session after a schema change.
 python -m compileall -q addon tests
 python tests/skill_check.py
 python tests/docs_check.py
-blender --background --factory-startup --python tests/docs_search_blender.py
-blender --background --factory-startup --python tests/smoke_blender.py
-blender --background --factory-startup --python tests/features_blender.py
-blender --background --factory-startup --python tests/contract_blender.py
-blender --background --factory-startup --python tests/r1_blender.py
-blender --background --factory-startup --python tests/display_transform_blender.py
-blender --background --factory-startup --python tests/r2_blender.py
-blender --background --factory-startup --python tests/mesh_inspect_blender.py
-blender --background --factory-startup --python tests/scenes_blender.py
-blender --background --factory-startup --python tests/assets_blender.py
-blender --background --factory-startup --python tests/asset_catalogs_blender.py
-blender --background --factory-startup --python tests/asset_inspect_blender.py
-blender --background --factory-startup --python tests/terrain_blender.py
-blender --background --factory-startup --python tests/animation_blender.py
-blender --background --factory-startup --python tests/node_tree_blender.py
-blender --background --factory-startup --python tests/checkpoints_blender.py
-blender --background --factory-startup --python tests/uv_overlap_blender.py
-blender --background --factory-startup --python tests/uv_metrics_blender.py
-blender --background --factory-startup --python tests/render_jobs_blender.py
-blender --background --factory-startup --python tests/materials_blender.py
-blender --background --factory-startup --python tests/material_layers_blender.py
-blender --background --factory-startup --python tests/paint_masks_blender.py
-blender --background --factory-startup --python tests/paint_channels_blender.py
-blender --background --factory-startup --python tests/paint_projects_blender.py
-blender --background --factory-startup --python tests/procedural_materials_blender.py
-blender --background --factory-startup --python tests/deformation_blender.py
-blender --background --factory-startup --python tests/assembly_blender.py
-blender --background --factory-startup --python tests/spatial_blender.py
-blender --background --factory-startup --python tests/scene_graph_blender.py
-blender --background --factory-startup --python tests/projects_blender.py
-blender --background --factory-startup --python tests/operations_blender.py
-blender --background --factory-startup --python tests/script_policy_blender.py
-blender --background --factory-startup --python tests/character_acceptance_blender.py
-blender --background --factory-startup --python tests/glb_character_blender.py
-blender --background --factory-startup --python tests/revision_evidence_blender.py
-blender --background --factory-startup --python tests/rig_studio_bridge_blender.py
-blender --background --factory-startup --python tests/execution_server_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/docs_search_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/smoke_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/features_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/contract_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/r1_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/display_transform_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/r2_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/mesh_inspect_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/scenes_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/assets_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_catalogs_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_inspect_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/terrain_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/animation_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/node_tree_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/checkpoints_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/uv_overlap_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/uv_metrics_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/render_jobs_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/materials_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/material_layers_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/paint_masks_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/paint_channels_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/paint_projects_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/procedural_materials_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/deformation_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/assembly_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/spatial_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/scene_graph_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/projects_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/operations_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/script_policy_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/character_acceptance_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/glb_character_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/revision_evidence_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/rig_studio_bridge_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/execution_server_blender.py
 python tests/test_execution.py
 python tests/test_rig_studio_bridge.py
 python tests/glb_character_test.py
-blender --background --factory-startup --python tests/rules_blender.py
-blender --background --factory-startup --python tests/moodboard_blender.py
-blender --background --factory-startup --python tests/viewport_headless.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/rules_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/moodboard_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/viewport_headless.py
 python tests/mcp_e2e.py
 python tests/restore_e2e.py
 python tests/project_open_e2e.py
@@ -122,10 +122,10 @@ python tests/mcp_task_notifications_e2e.py
 python tests/proxy_instances.py
 python tests/scene_pin_e2e.py
 python tests/contract_conformance.py
-blender --background --factory-startup --python tests/comfy_blender.py
-blender --background --factory-startup --python tests/comfy_queue_blender.py
-blender --background --factory-startup --python tests/comfy_jobs_blender.py
-blender --background --factory-startup --python tests/comfy_templates_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_queue_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_jobs_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_templates_blender.py
 ```
 
 | Test | What must stay true |

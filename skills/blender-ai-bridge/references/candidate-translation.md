@@ -5,8 +5,14 @@ does not grant new execution authority to Observer or require a new MCP server.
 
 1. `candidate_inspect` returns eligibility, exact supported-state hash and an opaque
    source token. Respect `UNSUPPORTED`; do not repair the author's scene to bypass
-   the domain check. Storage configuration is explicit host environment variable
-   `BLENDER_AI_BRIDGE_CANDIDATE_ROOT`, a dedicated persistent F: directory.
+   the domain check. Choose a dedicated persistent absolute directory in the addon's
+   Candidate storage directory preference (saved separately from userpref.blend).
+   There is no preset path or drive requirement. Host environment variable
+   `BLENDER_AI_BRIDGE_CANDIDATE_ROOT` explicitly overrides it, including invalid
+   empty/relative values which refuse. A stdio-process variable does not configure
+   an already-running Blender. Finish jobs before changing storage, then restart;
+   `CONFIG_CHANGED_RESTART_REQUIRED` means the session retains the previous journal.
+   Never switch roots to evade unresolved work; there is no automatic migration.
 2. `candidate_translate` takes that token, one eligible target name, finite
    `delta_xyz`, and a stable `operation_key`. It changes only a child snapshot.
    Never submit raw Python, shell text, worker paths or a new key to evade refusal.

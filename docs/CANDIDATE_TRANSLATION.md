@@ -1,4 +1,4 @@
-# Typed candidate translation — legacy Bridge 0.4.81
+# Typed candidate translation — legacy Bridge 0.4.82
 
 Four extension tools run one bounded operation in a separate copy. They belong to
 the legacy addon, independently of Observer. No new server, remote backend, user
@@ -6,13 +6,36 @@ Python argument, live merge or source-file overwrite is introduced.
 
 ## Configure persistent storage
 
-The Blender host process must have `BLENDER_AI_BRIDGE_CANDIDATE_ROOT` set to a
-dedicated persistent absolute directory on F:, for example
-`F:\Blender-AI-Bridge-Data\candidates`. This is explicit configuration: without it
-translation/status/accept return `CONFIG_REQUIRED`. The addon does not change global
-environment variables, install software, or put default `.blend` files on C:.
-Tests use a separate ignored directory. Do not use the temporary system directory
-as production storage or put unrelated directories inside the candidate root.
+Choose **Candidate storage directory** in the addon's preferences. It must be a
+persistent absolute directory on the current OS; there is no preset path, drive
+restriction or inferred filesystem default. For this owner's Windows installation
+an example is `F:\Blender-AI-Bridge-Data\candidates`; other users choose their own.
+
+The setting saves immediately in the addon-owned `blender_ai_bridge_candidates.json`
+inside Blender's `bpy.utils.user_resource("CONFIG")` directory. This small versioned
+JSON is independent of `userpref.blend`: no read/save of Blender user preferences
+or activation of unrelated addons is needed. Corrupt/unknown JSON is reported as
+`CONFIG_INVALID` and never silently overwritten; preserve and repair the named file.
+
+For automation, `BLENDER_AI_BRIDGE_CANDIDATE_ROOT` in the **Blender host** environment
+overrides the saved setting. An explicitly empty/relative override refuses with
+`CONFIG_REQUIRED` instead of falling back. A variable in the stdio MCP process does
+not propagate into an already-running Blender. Without either configuration,
+translation/status/accept return `CONFIG_REQUIRED`.
+
+The first successful store opening pins its directory for the Blender session.
+Finish all jobs before changing folders, then restart Blender. New calls refuse
+`CONFIG_CHANGED_RESTART_REQUIRED` after a change while timers, shutdown and admission
+continue servicing the original journal. The preference setter refuses changes
+while workers or unresolved records exist in the pinned or previous configured
+folder, including before any store opens in the session. No jobs, history or keys
+are migrated. Explicit environment overrides are trusted automation configuration,
+not a global registry of every historical root; do not use them to hide old work.
+
+Use a dedicated directory with no unrelated subdirectories. Snapshots, logs and
+child `TEMP`/`TMP`/`TMPDIR` live under each job (including its `tmp` subdirectory).
+The addon changes no global environment variables. Tests use separate ignored roots.
+Do not use temporary system storage for production candidate records.
 
 Records, operation reservations, snapshots, bounded logs and result files survive
 addon reload. Local `.journal-key` and per-job signing keys detect record/report

@@ -2,9 +2,19 @@
 """Addon preferences and safe accessors used outside the addon context."""
 
 import bpy
-from bpy.props import BoolProperty, IntProperty
+from bpy.props import BoolProperty, IntProperty, StringProperty
 
 PACKAGE = __package__ or "blender_ai_bridge"
+
+
+def _candidate_storage_get(_self):
+    from .tools import candidate_config
+    return candidate_config.get_root()
+
+
+def _candidate_storage_set(_self, value):
+    from .tools import candidate_config
+    candidate_config.set_root(value)
 
 
 class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
@@ -37,12 +47,29 @@ class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
         max=256,
     )
 
+    candidate_storage_root: StringProperty(
+        name="Candidate storage directory",
+        description="Persistent candidate files; finish all jobs before changing, then restart Blender",
+        subtype="DIR_PATH",
+        default="",
+        get=_candidate_storage_get,
+        set=_candidate_storage_set,
+    )
+
     def draw(self, context):
         layout = self.layout
         layout.prop(self, "auto_start")
         layout.prop(self, "preferred_port")
         layout.prop(self, "request_timeout")
         layout.prop(self, "max_script_kb")
+        from .tools import candidate_config
+        try:
+            candidate_config.get_root()
+        except (ValueError, OSError) as exc:
+            layout.label(text=str(exc), icon="ERROR")
+        else:
+            layout.prop(self, "candidate_storage_root")
+        layout.label(text="Candidate folder saves separately; restart after a change.")
 
 
 def _prefs():

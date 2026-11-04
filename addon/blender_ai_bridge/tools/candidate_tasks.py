@@ -16,7 +16,7 @@ import uuid
 
 import bpy
 
-from . import candidate_state as state, candidate_store as journal, worker_admission
+from . import candidate_state as state, candidate_store as journal, worker_admission, candidate_config
 from .contract import _error, _request, _result
 from .vision_contract import envelope
 
@@ -24,6 +24,7 @@ ROOT_ENV = "BLENDER_AI_BRIDGE_CANDIDATE_ROOT"
 EPOCH = uuid.uuid4().hex
 TOKENS = {}
 ACTIVE = {}
+_STORE = None
 TIMEOUT = 120
 LOG_LIMIT = 1024 * 1024
 MAX_TOKENS = 32
@@ -37,14 +38,52 @@ class Refusal(ValueError):
         super().__init__(message)
 
 
+def _storage_root():
+    try:
+        raw = os.environ[ROOT_ENV] if ROOT_ENV in os.environ else candidate_config.get_root()
+    except (ValueError, OSError) as exc:
+        raise Refusal("CONFIG_INVALID", str(exc)) from exc
+    try:
+        return candidate_config.absolute_root(raw)
+    except (ValueError, OSError) as exc:
+        raise Refusal("CONFIG_REQUIRED", "Choose an absolute persistent candidate storage directory in addon preferences or " + ROOT_ENV) from exc
+
+
 def store():
-    raw = os.environ.get(ROOT_ENV, "")
-    if not raw or not Path(raw).is_absolute():
-        raise Refusal("CONFIG_REQUIRED", ROOT_ENV + " must name a persistent absolute storage directory on F:")
-    root = Path(raw).resolve()
-    if os.name == "nt" and root.drive.upper() != "F:":
-        raise Refusal("CONFIG_REQUIRED", "Candidate storage must be on F:")
-    return journal.Store(root)
+    global _STORE
+    root = _storage_root()
+    if _STORE is not None and root != _STORE.root:
+        raise Refusal("CONFIG_CHANGED_RESTART_REQUIRED", "Candidate storage changed; finish existing work and restart Blender. No storage migration is performed")
+    if _STORE is None:
+        _STORE = journal.Store(root)
+    return _STORE
+
+
+def _unresolved(db):
+    for record in db.records():
+        if record["kind"] == "translate" and record["state"] in {"preparing", "running", "publishing", "interrupted"}:
+            return "Candidate task " + record["job_id"] + " is " + record["state"]
+    return None
+
+
+def validate_storage_change(previous):
+    """Changing UI configuration may never hide an unresolved prior journal."""
+    if ACTIVE:
+        raise Refusal("BUSY", "Candidate worker is active; storage cannot be changed")
+    roots = {_STORE.root} if _STORE is not None else set()
+    if ROOT_ENV in os.environ:
+        roots.add(_storage_root())
+    if previous:
+        if not Path(previous).is_absolute():
+            raise Refusal("CONFIG_INVALID", "Previous candidate storage is not absolute; repair its configuration explicitly")
+        roots.add(Path(previous).resolve())
+    for root in roots:
+        if not root.exists():
+            continue
+        db = _STORE if _STORE is not None and _STORE.root == root else journal.Store(root)
+        reason = _unresolved(db)
+        if reason:
+            raise Refusal("BUSY", reason + "; resolve the old journal before changing storage")
 
 
 def _success(data):
@@ -97,12 +136,19 @@ def candidate_inspect():
 
 
 def _blocker():
-    if not os.environ.get(ROOT_ENV):
-        return None
     try:
-        for record in store().records():
-            if record["kind"] == "translate" and (record["state"] in {"preparing", "running", "publishing", "interrupted"}):
-                return "Candidate task " + record["job_id"] + " is " + record["state"]
+        # Admission and lifecycle service always retain the pinned old journal,
+        # even when a preference/environment edit makes new calls refuse.
+        if _STORE is not None:
+            return _unresolved(_STORE)
+        try:
+            root = _storage_root()
+        except Refusal as exc:
+            if exc.code == "CONFIG_REQUIRED":
+                return None
+            raise
+        if root.exists():
+            return _unresolved(journal.Store(root))
     except (ValueError, OSError) as exc:
         return "Unresolved candidate journal: " + str(exc)
     return None
@@ -152,7 +198,9 @@ def _launch(db, record):
     command = [bpy.app.binary_path, "--background", "--factory-startup", "--disable-autoexec",
                "--python-exit-code", "1", "--python", str(Path(__file__).with_name("candidate_worker.py")),
                "--", str(directory / "config.json")]
-    env = dict(os.environ, TEMP=r"F:\Temp", TMP=r"F:\Temp", TMPDIR=r"F:\Temp")
+    temporary = directory / "tmp"
+    temporary.mkdir(exist_ok=True)
+    env = dict(os.environ, TEMP=str(temporary), TMP=str(temporary), TMPDIR=str(temporary))
     process = subprocess.Popen(command, cwd=str(directory), shell=False, stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
         creationflags=0x08000000 if os.name == "nt" else 0)
@@ -377,7 +425,7 @@ def invalidate(*_args):
 
 def tick():
     if ACTIVE:
-        db = store()
+        db = _STORE if _STORE is not None else store()
         for job_id in list(ACTIVE):
             try:
                 _refresh(db, db.read(job_id))
@@ -393,7 +441,7 @@ def tick():
 def shutdown():
     invalidate()
     if ACTIVE:
-        db = store()
+        db = _STORE if _STORE is not None else store()
         for job_id, owned in list(ACTIVE.items()):
             try:
                 _reap(owned, stop=True)

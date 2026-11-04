@@ -74,26 +74,30 @@ dist/                          built extension ZIPs
 
 ## Commands
 
+Every agent-owned headless Blender command, including extension validation, must use
+`--background --factory-startup --disable-autoexec`; scripts also require
+`--python-exit-code 1`. Never load the owner's addon preferences for these checks.
+
 ```bash
 python -m compileall -q addon tests
 python tests/skill_check.py
 python tests/docs_check.py
-blender --background --factory-startup --python tests/smoke_blender.py
-blender --background --factory-startup --python tests/r1_blender.py
-blender --background --factory-startup --python tests/viewport_headless.py
-blender --background --factory-startup --python tests/features_blender.py
-blender --background --factory-startup --python tests/contract_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/smoke_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/r1_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/viewport_headless.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/features_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/contract_blender.py
 python tests/mcp_e2e.py
 python tests/proxy_instances.py
 python tests/contract_conformance.py
-blender --background --factory-startup --python tests/comfy_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_blender.py
 ```
 
 Build and install:
 
 ```bash
 python package_extension.py
-blender --command extension validate dist/blender_ai_bridge-<version>.zip
+blender --background --factory-startup --disable-autoexec --command extension validate dist/blender_ai_bridge-<version>.zip
 python install.py --blender-version 5.2
 python install_skill.py --target qoder
 ```
