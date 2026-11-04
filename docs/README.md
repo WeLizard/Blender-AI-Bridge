@@ -90,3 +90,8 @@ behavior or status changes. Bump the version and release with
 - [Agent skill](../skills/blender-ai-bridge/SKILL.md) — what an agent loads.
 - [Skills README](../skills/README.md) — installing the skill in Qoder/Claude/custom.
 - [Repo Wiki plan](../.qoder/repowiki/wiki_plan.yaml) — page whitelist for Knowledge Center.
+
+## Consolidated implementations
+
+[Migration and provenance](MIGRATION_2026-11-04.md) maps the independent legacy addon,
+Observer, inactive historical snapshots, test commands and qualification limits.

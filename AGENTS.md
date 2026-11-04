@@ -1,5 +1,23 @@
 # Blender AI Bridge — agent notes
 
+## Consolidated repository boundaries (2026-11-04)
+
+This is the canonical independent `WeLizard/Blender-AI-Bridge` project.
+The legacy rules below apply to `addon/blender_ai_bridge/`. The independent read-only
+Observer lives under `observer/`: run its tests and builder with that directory as cwd.
+Do not wire either runtime into the other implicitly. Rig Studio remains independent
+at `../RigStudio`; its typed optional legacy adapter is unchanged.
+
+Read [migration contracts](docs/MIGRATION_2026-11-04.md) before moving code. `research/`
+contains immutable full historical PR2/PR3 trees: never add them to runtime imports,
+builds or automatic root test discovery. `experiments/bridge_skill_lab/` is an isolated
+prototype, not an enabled or certified production capability. Run its portable tests
+with `python -m unittest discover -s experiments/tests -v` from this root.
+
+Canonical `.qoder/repowiki/wiki_plan.yaml` is versioned project documentation; other
+`.qoder` state and `.codex` machine preferences stay ignored. Keep transferred cloud
+source byte-identical unless an explicit follow-up change is separately reviewed.
+
 ## What this project is
 
 A free GPL-3.0-or-later Blender 5.2 add-on that exposes a local, authenticated MCP

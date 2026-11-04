@@ -1,0 +1,7 @@
+__pycache__/
+.studio-cache/
+*.py[cod]
+*.blend
+*.blend1
+*.zip
+.env

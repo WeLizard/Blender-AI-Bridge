@@ -1,5 +1,23 @@
 # Blender AI Bridge
 
+## Canonical repository and two independent runtimes
+
+Canonical project: [WeLizard/Blender-AI-Bridge](https://github.com/WeLizard/Blender-AI-Bridge).
+This repository preserves two independent implementations. Choose one explicitly:
+
+| Implementation | Source and entry point | Build | Qualification |
+|---|---|---|---|
+| Legacy Blender AI Bridge 0.4.80 | `addon/blender_ai_bridge/`; existing HTTP server and stdio proxy described below | `python package_extension.py` from this root | Existing legacy source, separately tested; no new Blender runtime acceptance from this consolidation |
+| Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
+
+The legacy addon build includes only its explicit addon source and root documentation;
+it does not import/package Observer, experiments or research. Observer's host builder is
+separate. Neither implementation automatically starts, replaces or installs the other.
+[Migration and provenance](docs/MIGRATION_2026-11-04.md) explains source locations,
+historical snapshots, test commands and limitations. `observer/README_RU.md` is the
+preserved upstream README; its old `Rig-Studio/bridge/` paths are historical. Use
+`F:\Projects\BlenderWork\blender-ai-bridge\observer` for this checkout.
+
 A small, free (GPL-3.0-or-later) Blender addon that exposes the scene to external
 AI agents over MCP. No hosted backend, no account, no Mixar dependency.
 

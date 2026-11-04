@@ -1,0 +1,13 @@
+{
+  "schema": "baib.result.v1",
+  "request_id": "0e6d84a5-e06e-41d3-b89c-cb5b424db4c8",
+  "status": "ok",
+  "host_epoch": "ba79be9c-c43d-4a47-b28a-50740e7b801d",
+  "scene_revision": 42,
+  "result": {
+    "objects_total": 31
+  },
+  "evidence": [],
+  "verified": false,
+  "side_effects": []
+}

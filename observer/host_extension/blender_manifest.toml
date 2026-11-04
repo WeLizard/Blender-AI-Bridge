@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "blender_ai_bridge_observer"
+version = "0.2.0"
+name = "Blender AI Bridge Observer"
+tagline = "Authenticated read-only scene access for local AI clients"
+maintainer = "WeLizard"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+network = "Accept authenticated observer requests on IPv4 loopback only"
+files = "Write and remove the local connection credential in Blender config"

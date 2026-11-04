@@ -1,0 +1,30 @@
+{
+  "schema": "baib.handoff.v1",
+  "handoff_id": "4ca8ba2c-0b90-4c26-b949-029c0bb3df1c",
+  "task_id": "17d0bf9f-2bd8-49f4-8138-61ea0e99ec0f",
+  "from_agent": "claude-client",
+  "to_agent": "deepseek-client",
+  "scene_ref": {
+    "host_id": "67e2a7ac-cbc6-4f99-9c08-7a07ded96b31",
+    "scene_id": "a1ce72d4-7f70-4cb2-925e-e652ab14ac0d",
+    "document_epoch": "ba79be9c-c43d-4a47-b28a-50740e7b801d",
+    "revision": 42
+  },
+  "summary": "Inspected lashes; no source edits. Need to reduce polycount on candidate.",
+  "next_action": "Request fresh scene revision, acquire scoped candidate lease, prepare simplification.",
+  "state": "paused",
+  "evidence": [],
+  "dependencies": [
+    "blender.native.mesh.inspect"
+  ],
+  "unresolved_risks": [
+    "Silhouette check needs all three orthographic views"
+  ],
+  "suggested_capabilities": [
+    "scene.inspect",
+    "camera.capture",
+    "mesh.decimate.preview"
+  ],
+  "lease_transferred": false,
+  "created_at": "2026-11-04T00:00:00+01:00"
+}

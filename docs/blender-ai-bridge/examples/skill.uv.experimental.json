@@ -1,0 +1,41 @@
+{
+  "schema": "baib.skill.v1",
+  "skill_id": "uv.unwrap.basic",
+  "version": "0.1.0",
+  "title": "Basic UV preview",
+  "description": "Generate a temporary UV preview for one simple mesh",
+  "status": "draft",
+  "author_agent": "deepseek-client",
+  "capabilities": [
+    "uv.unwrap.preview"
+  ],
+  "blender_min": "5.2.3",
+  "addon_versions": {},
+  "preconditions": [
+    "MESH with valid topology",
+    "No input authoring mesh mutation"
+  ],
+  "steps": [
+    {
+      "tool": "uv.unwrap.preview",
+      "args": {
+        "method": "ANGLE_BASED"
+      },
+      "on_failure": "stop"
+    }
+  ],
+  "verification": [
+    "Original mesh vertex positions unchanged",
+    "UV coordinates finite",
+    "UV saved and reloaded"
+  ],
+  "source_licenses": [
+    "user-authored"
+  ],
+  "allowed_uses": [
+    "local_execute"
+  ],
+  "limitations": [
+    "Requires review and holdout scenes"
+  ]
+}

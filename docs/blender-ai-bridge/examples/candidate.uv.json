@@ -1,0 +1,23 @@
+{
+  "schema": "baib.command.v1",
+  "request_id": "0e6d84a5-e06e-41d3-b89c-cb5b424db4c8",
+  "idempotency_key": "aabb15c7-99e1-4ee0-8826-c0c63d173759",
+  "principal_id": "lizard-local",
+  "agent_id": "deepseek-client",
+  "tool": "uv.unwrap.preview",
+  "mode": "candidate",
+  "host_id": "67e2a7ac-cbc6-4f99-9c08-7a07ded96b31",
+  "scene_ref": {
+    "host_id": "67e2a7ac-cbc6-4f99-9c08-7a07ded96b31",
+    "scene_id": "a1ce72d4-7f70-4cb2-925e-e652ab14ac0d",
+    "document_epoch": "ba79be9c-c43d-4a47-b28a-50740e7b801d",
+    "revision": 42
+  },
+  "expected_revision": 42,
+  "lease_id": "8cbe6673-47f5-4aaa-bb7d-0684eb42530e",
+  "args": {
+    "object_ref": "baib://object/neyri-lashes",
+    "method": "ANGLE_BASED"
+  },
+  "deadline_ms": 30000
+}
