@@ -18,6 +18,7 @@ COMMANDS = (
     "profile.import", "profile.export", "profile.validate", "profile.restore",
     "rig.build_probe", "model.inspect", "model.register", "model.refresh", "model.set_height",
     "model.setup", "workspace.open",
+    "scene.inspect", "scene.object.inspect",
     "window.inspect", "window.restore", "view.inspect", "view.capture",
     "view.navigate", "view.observe", "view.locate",
     "landmark.inspect", "landmark.propose", "landmark.suggest_geometry", "landmark.accept_geometry",
