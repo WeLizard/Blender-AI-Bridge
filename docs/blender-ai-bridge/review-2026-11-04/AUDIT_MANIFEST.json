@@ -1,0 +1,37 @@
+{
+  "schema": "baib.audit.snapshot.v1",
+  "date": "2026-11-04",
+  "scope": "architecture-v2-and-pinned-bridge-prototypes",
+  "documentation_commit": "d4a580b44bd4052d9d439701b20fa495c6de1636",
+  "camera_commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
+  "inspector_commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
+  "skill_store_commit": "b425df018522c477d9413e528cbc1453fa5d5d87",
+  "probe_script_git_blob_sha1": "2cbd30fea641019a194fe4f237743c873c1bda90",
+  "baseline_schema_tests": {"run": true, "count": 5, "passed": 5, "scope": "JSON Schema validation only"},
+  "characterization_probes": {
+    "run": true,
+    "count": 12,
+    "observed_gaps": 12,
+    "schema_cases": ["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08"],
+    "mock_geometry_cases": ["G01", "G02", "G03"],
+    "pixel_arithmetic_cases": ["G04"],
+    "security_certification": false
+  },
+  "new_native_blender_tests_run": false,
+  "new_model_client_e2e_run": false,
+  "independent_agents_launched": 0,
+  "independent_review_completed": false,
+  "runtime_changed": false,
+  "source_scene_changed": false,
+  "github_actions_enabled": false,
+  "addon_evidence": "inventory snapshot and selected primary documentation; no full installed-source audit",
+  "external_host_evidence": {
+    "url": "https://github.com/WeLizard/Rig-Studio/pull/2#issuecomment-6618757403",
+    "author_account": "WeLizard",
+    "user_attribution": "GLM",
+    "reported_host": "Blender 5.2.3 LTS Windows",
+    "reproduced_in_this_audit": false,
+    "scope": "camera happy-path smoke; not adversarial freshness or recovery testing"
+  },
+  "open_environment_gates": ["standalone HTTP Bridge source", "current installed addon code fingerprints", "native Blender negative tests", "actual independent reviewer"]
+}
