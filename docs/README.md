@@ -103,3 +103,5 @@ Observer, inactive historical snapshots, test commands and qualification limits.
 [Candidate translation](CANDIDATE_TRANSLATION.md) documents the four legacy extension
 tools, exact supported state, persistent storage, result verification and exclusive
 publication. It is independent of the twelve Agent Eyes contract schemas.
+
+- [Managed agent slots (S2)](AGENT_SLOTS.md): copy bundles, typed tools, FIFO renders, ownership and recovery.

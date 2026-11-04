@@ -4,6 +4,7 @@ RealProcessTests additionally starts an owned Python child, not Blender. Nothing
 loads user preferences, opens an authoring project or contacts another service.
 """
 import ast
+from contextlib import nullcontext
 import importlib
 import json
 import os
@@ -471,7 +472,8 @@ class RegistryTests(Fixture):
         self.ns = {"json": json, "time": time, "traceback": traceback, "schema": schema,
                    "TOOLS": self.tasks.TOOLS, "ToolError": type("ToolError", (ValueError,), {}),
                    "contract": types.SimpleNamespace(_error=lambda code, msg, details=None: {"error": code, "details": details}),
-                   "operations": types.SimpleNamespace(record_operation=lambda *_: None)}
+                   "operations": types.SimpleNamespace(record_operation=lambda *_: None),
+                   "slots": types.SimpleNamespace(initialize=lambda: None, admission=lambda name: nullcontext())}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "__init__.py"), "exec"), self.ns)
 
     def test_new_tools_are_registered_with_closed_schemas(self):

@@ -32,7 +32,7 @@ def receive(process, timeout=60):
 
 def main():
     blender = subprocess.Popen(
-        [str(BLENDER), "--background", "--factory-startup", "--python", str(HOLD)],
+        [str(BLENDER), "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", str(HOLD)],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

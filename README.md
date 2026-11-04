@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.83 | `addon/blender_ai_bridge/`; existing HTTP server and stdio proxy described below | `python package_extension.py` from this root | Existing legacy source, separately tested; no new Blender runtime acceptance from this consolidation |
+| Legacy Blender AI Bridge 0.4.84 | `addon/blender_ai_bridge/`; existing HTTP server and stdio proxy described below | `python package_extension.py` from this root | Existing legacy source, separately tested; no new Blender runtime acceptance from this consolidation |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -55,7 +55,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.83.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.84.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -354,7 +354,7 @@ R2 surface mapping (0.4.11): `pick_surface` now returns a depsgraph `instance_id
 
 ## Current limits
 
-The authoritative status board is [docs/KNOWN_GAPS.md](docs/KNOWN_GAPS.md). At 0.4.83:
+The authoritative status board is [docs/KNOWN_GAPS.md](docs/KNOWN_GAPS.md). At 0.4.84:
 translation-only display crop/pick, R2 instance/triangle/barycentric/UV pick, mesh-seam/UV-map/UV-overlap
 inspection, material/paint-channel inspection, local scene tabs, local asset-library search/append,
 recovery checkpoint copies, durable child-process render/export jobs with a FIFO queue, local operation
@@ -477,3 +477,7 @@ explicit; this does not merge into the live scene or expand Observer authority.
 [S1 client context](docs/CLIENT_CONTEXT.md) gives each proxy its own scene pin and audit lease namespace, with stable `--client-key` / `BLENDER_AI_BRIDGE_CLIENT_KEY` recovery and read-only `bridge_clients`. [PR #1 job control](docs/CANDIDATE_JOB_CONTROL.md) adds candidate listing/cancellation. These changes do not add parallel slots or writer-lock enforcement.
 
 Additional checks: `python -m unittest discover -s tests -p test_client_context.py`, `python -m unittest discover -s tests -p test_candidate_control.py`, `python -m unittest discover -s tests -p test_execution.py`. Native acceptance remains an isolated factory-startup Blender check; upgrading the owner's loaded add-on requires a session boundary.
+
+## Managed agent slots (0.4.84)
+
+Independent background Blender copies support typed pose/shape/visibility edits, evaluated measures, 18+ view renders through one family FIFO GPU queue, contact sheets, fast status/cancel, TTL/watchdog cleanup and exclusive new `.blend` selection publication. Ordinary image dependencies are frozen and packed only in copies. This is an explicit managed tool subset; raw Python, nested jobs and live merges remain unavailable. Read [the S2 handbook](docs/AGENT_SLOTS.md).

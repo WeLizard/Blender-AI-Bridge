@@ -94,8 +94,16 @@ def _update_meta():
         STATE["last_error"] = f"meta: {exc}"
 
 
+def _slot_metadata():
+    from .tools import slots
+    if not slots.CHILD:
+        return {}
+    return {key: slots.CHILD.get(key) for key in ("slot_of", "slot_owner_client_key", "expires_at")}
+
+
 def _record():
     return {
+        **_slot_metadata(),
         "version": 1,
         "api": "blender-ai-bridge/0.1",
         "instance_id": STATE["instance_id"],
@@ -116,7 +124,10 @@ def _write_record():
 
 
 def health():
+    from .tools import slots
     return {
+        **_slot_metadata(),
+        **slots.capabilities(),
         "ok": True,
         "instance_id": STATE["instance_id"],
         "session_id": STATE["session_id"],
@@ -163,7 +174,7 @@ def _dispatch_scoped(request):
             "result": {
                 "protocolVersion": params.get("protocolVersion") or "2025-03-26",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.83"},
+                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.84"},
             },
         }
     if method == "tools/list":
@@ -171,6 +182,10 @@ def _dispatch_scoped(request):
     if method == "tools/call":
         name = params.get("name")
         arguments = params.get("arguments") or {}
+        if name in {"slot_job_status", "slot_job_cancel", "slot_job_cleanup"}:
+            from .tools import slot_jobs
+            result = slot_jobs.fast_call(name, arguments)
+            return {"jsonrpc": "2.0", "id": request_id, "result": result}
         started = time.perf_counter()
         meta = params.get("_meta")
         pinned_scene = meta.get("blender_ai_bridge/pinned_scene") if isinstance(meta, dict) else None

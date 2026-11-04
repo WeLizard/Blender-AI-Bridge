@@ -302,3 +302,7 @@ call cache is treated as an exact source gate or durable operation authority.
 ## Client context (S1)
 
 The proxy injects reserved descriptive identity in every backend request; the server validates bounded fields before enqueueing. `execution.Call` copies ContextVars, runs them on the main thread and releases context/closures after cancellation or completion. A tool-start lease snapshot supplies audit and creator receipts. Candidate durable keys include the client namespace. Registry size and activity age are bounded; no authorization or extra process slots are inferred. See [client context](CLIENT_CONTEXT.md).
+
+## Managed slot family (S2)
+
+`slot_store` authenticates durable receipts; `slot_snapshot` freezes scene/image bundles; `slots` owns Popen handles, resource reservations and TTL; `heavy_admission` owns the authenticated thread-only FIFO; `slot_jobs` keeps parent-authoritative job lifecycle and HTTP fast status/cancel. Child bootstrap pumps execution and its synchronous renderer. Unknown tools deny by default during managed mode; no nested process launch is admitted. See [the ownership and failure contract](AGENT_SLOTS.md).

@@ -27,7 +27,7 @@ DEFAULT_TIMEOUT = 610
 PROTOCOL_VERSION = "2025-03-26"
 MODERN_PROTOCOL_VERSION = "2026-07-28"
 SUPPORTED_VERSIONS = (PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION)
-SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.83"}
+SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.84"}
 TOOLS_TTL_MS = 60000
 TASK_TTL_MS = 3600000
 TASK_POLL_MS = 1000
@@ -325,6 +325,7 @@ class Stdio:
             "blend_file": record.get("blend_file"),
             "blender_version": record.get("blender_version"),
             "tools": record.get("tools"),
+            **{key: record.get(key) for key in ("slot_of", "slot_owner_client_key", "expires_at") if key in record},
             "selected": bool(self.record and self.record.get("instance_id") == record.get("instance_id")),
         }
 

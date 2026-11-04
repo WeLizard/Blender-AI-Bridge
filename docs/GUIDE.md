@@ -615,3 +615,7 @@ Stale source, unknown ownership and output collisions are refusals, not retry hi
 ## Client identity and leases
 
 Configure a stable `--client-key` (or `BLENDER_AI_BRIDGE_CLIENT_KEY`) only when the same client should restore its namespace. Random defaults never inherit another client pin. Use `bridge_clients({})` for observed activity and `list_operations(client_key=...)` for filtered history. Read [client context](CLIENT_CONTEXT.md) for persistence, legacy compatibility and honest lease limits.
+
+## Managed agent slots
+
+S2 uses independent background copies, typed edits/measures, a shared FIFO GPU queue, and exclusive new-file publication. Read [Managed agent slots](AGENT_SLOTS.md) and the canonical [agent workflow](../skills/blender-ai-bridge/references/agent-slots.md). Raw scripts and asynchronous descendants are unavailable during family mode.

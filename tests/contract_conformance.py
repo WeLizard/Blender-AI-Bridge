@@ -177,7 +177,7 @@ def image_id_for(core):
 
 def start_bridge():
     process = subprocess.Popen(
-        [str(BLENDER), "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(HOLD)],
+        [str(BLENDER), "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", str(HOLD)],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

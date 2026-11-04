@@ -8,10 +8,13 @@ import time
 import traceback
 
 from .errors import ToolError
-from . import candidate_tasks
+from . import slots, slot_jobs, slot_operations, candidate_tasks
 from . import addons, animation, api, assembly, asset_catalogs, assets, character_acceptance, checkpoints, comfy_jobs, comfy_queue, comfy_templates, contract, contract_extra, deformation, documentation, export_scene, geometry, glb_character, inspection, material_layers, materials, mesh_inspect, moodboard, node_trees, observation_transform, operations, paint_projects, projects, render, render_jobs, rig_studio, rules, scene, scene_graph, scenes, schema, script, spatial, terrain, ui, uv_metrics, uv_overlap, viewport, vision
 
 _GROUPS = (
+    slots.TOOLS,
+    slot_jobs.TOOLS,
+    slot_operations.TOOLS,
     candidate_tasks.TOOLS,
     addons.TOOLS,
     rig_studio.TOOLS,
@@ -62,6 +65,9 @@ for _group in _GROUPS:
     TOOLS.update(_group)
 
 CONTRACT_TOOLS = {
+    "save_scene_copy", "cleanup_scene_copy", "slot_open", "slot_list", "slot_heartbeat", "slot_close", "slot_transform", "slot_publish",
+    "render_views", "slot_job_status", "slot_job_cancel", "slot_job_cleanup",
+    "slot_set_pose", "slot_set_shape_keys", "slot_set_visibility", "slot_measure",
     "candidate_inspect", "candidate_translate", "candidate_status", "candidate_accept",
     "candidate_list", "candidate_cancel",
     "get_capabilities", "observe_scene", "inspect_object", "inspect_rig",
@@ -122,12 +128,18 @@ def call_tool(name, arguments):
         return _text({"error": "Arguments do not match inputSchema", "violations": violations[:20]}, is_error=True)
     started = time.monotonic()
     try:
-        result = spec["fn"](**arguments)
+        slots.initialize()
+        with slots.admission(name):
+            result = spec["fn"](**arguments)
     except ToolError as exc:
         if name in CONTRACT_TOOLS:
             response = contract._error("INVALID_INPUT", str(exc), {"error_type": "invalid_request"})
         else:
             response = _text({"error": str(exc), "error_type": "invalid_request"}, is_error=True)
+        _log_operation(name, arguments, response, started)
+        return response
+    except ValueError as exc:
+        response = contract._error(str(exc).split(":", 1)[0], str(exc))
         _log_operation(name, arguments, response, started)
         return response
     except Exception as exc:

@@ -237,3 +237,19 @@ TOOLS = {
         "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False},
     },
 }
+
+
+def assert_slot_entry():
+    known=comfy_bridge._prompt_journal()
+    unresolved=[key for key,state in known.items() if state in {"pending","unknown"}]
+    if unresolved: raise ValueError("SLOT_ADMISSION_REFUSED: known own Comfy outcome unresolved")
+    try:
+        queue=_queue()
+    except ConnectionRefusedError:
+        return {"external_state":"unavailable/not_managed"}
+    except Exception as exc:
+        raise ValueError("SLOT_ADMISSION_REFUSED: Comfy queue uncertain: "+type(exc).__name__) from exc
+    if not isinstance(queue,dict) or not isinstance(queue.get("queue_running"),list) or not isinstance(queue.get("queue_pending"),list):
+        raise ValueError("SLOT_ADMISSION_REFUSED: malformed Comfy queue")
+    if queue["queue_running"] or queue["queue_pending"]: raise ValueError("SLOT_ADMISSION_REFUSED: external Comfy queue busy")
+    return {"external_state":"observed_queue_empty/not_managed"}

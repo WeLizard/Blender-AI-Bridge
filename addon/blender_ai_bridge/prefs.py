@@ -17,6 +17,14 @@ def _candidate_storage_set(_self, value):
     candidate_config.set_root(value)
 
 
+
+def _slot_storage_get(_self):
+    from .tools import slot_config
+    return slot_config.read()["slot_storage_root"]
+def _slot_storage_set(_self, value):
+    from .tools import slot_config
+    slot_config.set_root(value)
+
 class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
     bl_idname = PACKAGE
 
@@ -56,9 +64,12 @@ class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
         set=_candidate_storage_set,
     )
 
+    slot_storage_root: StringProperty(name="Slot storage directory", subtype="DIR_PATH", default="", get=_slot_storage_get, set=_slot_storage_set)
+
     def draw(self, context):
         layout = self.layout
         layout.prop(self, "auto_start")
+        layout.prop(self, "slot_storage_root")
         layout.prop(self, "preferred_port")
         layout.prop(self, "request_timeout")
         layout.prop(self, "max_script_kb")

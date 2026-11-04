@@ -319,3 +319,7 @@ does not claim a universal exactly-once filesystem transaction.
 Implemented client identity, independent stable scene pins, per-client audit labels, durable candidate idempotency namespaces and strict read-only `bridge_clients`; see [client context](CLIENT_CONTEXT.md). PR #1 adds durable candidate listing and owned-child cancellation. Separate process slots and writer-lock enforcement remain future work. Live owner sessions retain their loaded version until an explicit session-boundary upgrade.
 
 The 0.4.83 revision encoder now covers large finite float32 mesh coordinates without int32/int64 overflow; obtain fresh observations after upgrading because the opaque revision encoding changed.
+
+## S2 managed slots, 0.4.84
+
+Implemented: persistent factory-only scene-copy slots, typed pose/shape/visibility edits and world-space measures, frozen ordinary image bundles, shared FIFO view-render tasks with contact sheets and cancellation, owned TTL/watchdog cleanup, and exclusive appendable selection publication. See [S2 scope and evidence](AGENT_SLOTS.md). Remaining: arbitrary bpy/full tool parity, OS sandboxing, custom provider portability, live merge, S3 write leases, and automatic recovery of lost process ownership. Managed family admission does not control foreign applications or manual UI.

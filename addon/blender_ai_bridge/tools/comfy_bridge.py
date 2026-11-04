@@ -31,16 +31,44 @@ def _connection(timeout):
     return http.client.HTTPConnection(parts.hostname, parts.port or 80, timeout=timeout)
 
 
+def _owned_prompt_state():
+    return OUTPUT_DIR / "owned-prompts.json"
+
+def _prompt_journal():
+    path=_owned_prompt_state()
+    if not path.exists(): return {}
+    value=json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value,dict): raise ComfyError("COMFY_OWNERSHIP_UNKNOWN")
+    return value
+
+def _track_prompt(identifier,state):
+    from .candidate_store import atomic
+    OUTPUT_DIR.mkdir(parents=True,exist_ok=True)
+    value=_prompt_journal(); value[identifier]=state; atomic(_owned_prompt_state(),value)
+
 def _json_request(method, path, payload=None, timeout=30):
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
     connection = _connection(timeout)
+    attempt=uuid.uuid4().hex if method=="POST" and path=="/prompt" else None
+    if attempt: _track_prompt(attempt,"unknown")
     try:
         connection.request(method, path, body=body, headers={"Content-Type": "application/json"})
         response = connection.getresponse()
         data = response.read()
         if response.status >= 400:
             raise ComfyError(f"ComfyUI HTTP {response.status}: {data[:500]!r}")
-        return json.loads(data) if data else {}
+        result=json.loads(data) if data else {}
+        if attempt:
+            identifier=result.get("prompt_id")
+            if identifier:
+                _track_prompt(str(identifier),"pending"); _track_prompt(attempt,"resolved")
+            elif result.get("node_errors"):
+                _track_prompt(attempt,"rejected")
+        if method=="GET" and path.startswith("/history/") and isinstance(result,dict):
+            for identifier,item in result.items():
+                if isinstance(item,dict) and isinstance(item.get("status"),dict) and (item["status"].get("completed") or item["status"].get("status_str")=="error"):
+                    _track_prompt(identifier,"terminal")
+        return result
     finally:
         connection.close()
 

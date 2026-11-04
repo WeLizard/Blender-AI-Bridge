@@ -3,7 +3,7 @@
 bl_info = {
     "name": "Blender AI Bridge",
     "author": "Lizard",
-    "version": (0, 4, 83),
+    "version": (0, 4, 84),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > AI",
     "description": "Local MCP bridge exposing Blender scene, scripting, render and export tools to external AI agents",
@@ -13,7 +13,7 @@ bl_info = {
 import bpy
 
 from . import prefs, server, ui
-from .tools import candidate_tasks
+from .tools import candidate_tasks, slots
 from bpy.app.handlers import persistent
 
 CLASSES = (prefs.BlenderAIBridgePreferences, *ui.CLASSES)
@@ -25,6 +25,7 @@ def _candidate_load_pre(*_args):
 
 
 def register():
+    slots.initialize()
     candidate_tasks.invalidate()
     for cls in CLASSES:
         bpy.utils.register_class(cls)
@@ -39,6 +40,7 @@ def register():
 
 
 def unregister():
+    slots.shutdown()
     candidate_tasks.shutdown()
     if _candidate_load_pre in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(_candidate_load_pre)
