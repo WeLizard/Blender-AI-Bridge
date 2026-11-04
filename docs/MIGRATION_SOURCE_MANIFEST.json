@@ -12,1758 +12,2009 @@
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/.gitignore",
       "destination": "observer/.gitignore",
-      "sha256": "72b0aebe02d6315e7f797c0431203897718f3b23392114ee21fbbc5f6e31bdb6"
+      "original_blob_sha256": "1a4b06762e51bffc1cc50a9858feb456c50b6884e774574d91aaf482c45f5241",
+      "final_sha256": "1a4b06762e51bffc1cc50a9858feb456c50b6884e774574d91aaf482c45f5241"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/CAMERA_SCOPE_RU.md",
       "destination": "observer/CAMERA_SCOPE_RU.md",
-      "sha256": "fa6b88306f7f960dbf7348474df4d31daf0bc0d059f5a2866fbef483fd826ad2"
+      "original_blob_sha256": "4d6abeac687560f5e02bb3f9e00a6e13932f1e7fe38392218d0b9103b63cd146",
+      "final_sha256": "4d6abeac687560f5e02bb3f9e00a6e13932f1e7fe38392218d0b9103b63cd146"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/LICENSE",
       "destination": "observer/LICENSE",
-      "sha256": "230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809"
+      "original_blob_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "final_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/README_RU.md",
       "destination": "observer/README_RU.md",
-      "sha256": "628daeef343cf2187ac3293805650b022c5e8d7479fe884a39d97e6db830b0ac"
+      "original_blob_sha256": "62ec6fc29c32f9659deec0ba3a6df112398c96da573f00ba9d637579b28e2d8d",
+      "final_sha256": "62ec6fc29c32f9659deec0ba3a6df112398c96da573f00ba9d637579b28e2d8d"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/TEST_RESULTS.md",
       "destination": "observer/TEST_RESULTS.md",
-      "sha256": "7b2e5f3c01e27f146d4d59befd83a0810a98dcf3eb767b1073818258591056af"
+      "original_blob_sha256": "b118eb8a46564363f540c4f36b9123fce4bb5206a377e9736a3939d9aeea4f30",
+      "final_sha256": "b118eb8a46564363f540c4f36b9123fce4bb5206a377e9736a3939d9aeea4f30"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/baib/__init__.py",
       "destination": "observer/baib/__init__.py",
-      "sha256": "e680ccc4b32f41f928933631cc7184a00bf5949a304e60381c69fac74322d58b"
+      "original_blob_sha256": "3857aae23220ebf0c7cb61c79529c4cc8f683ce171c9de5f062390901bde8847",
+      "final_sha256": "3857aae23220ebf0c7cb61c79529c4cc8f683ce171c9de5f062390901bde8847"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/baib/__main__.py",
       "destination": "observer/baib/__main__.py",
-      "sha256": "410212c3e73122b5d4dc1d9bce0c4c0b7307a052025b424ec94afbe0e64f1997"
+      "original_blob_sha256": "49c54c2d17527a921b9f8c5c327c732afb133b87a7bb55877ba3c7a6e75d5a88",
+      "final_sha256": "49c54c2d17527a921b9f8c5c327c732afb133b87a7bb55877ba3c7a6e75d5a88"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/baib/camera.py",
       "destination": "observer/baib/camera.py",
-      "sha256": "85c8fa652ef982bd7a6b9d03e699c50f58e46e6997a9c4ae754b0e05274974e9"
+      "original_blob_sha256": "41c34c32a0dbd04d3b92be39bb692f53773f5eb1d9b494a5cc100305b4c3c739",
+      "final_sha256": "41c34c32a0dbd04d3b92be39bb692f53773f5eb1d9b494a5cc100305b4c3c739"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/baib/camera_blender.py",
       "destination": "observer/baib/camera_blender.py",
-      "sha256": "13edf153fc9cc92111057abdae5024967ab8d8e1463449b94216d81f6c31f2a2"
+      "original_blob_sha256": "2cfc8df5fe8597ec3586916f5584fc1ff85664f5637856d9ff99ef8ca058d33f",
+      "final_sha256": "2cfc8df5fe8597ec3586916f5584fc1ff85664f5637856d9ff99ef8ca058d33f"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/baib/camera_math.py",
       "destination": "observer/baib/camera_math.py",
-      "sha256": "f7c9b8175f0cd28ba4a38e6d02359dbf1ca9598bb4a1b58e505fcd8dec77fa4f"
+      "original_blob_sha256": "97fe09b5fd258674c1e7f9116657aa7801f36f09f7fb8053d402c7086001144d",
+      "final_sha256": "97fe09b5fd258674c1e7f9116657aa7801f36f09f7fb8053d402c7086001144d"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/baib/core.py",
       "destination": "observer/baib/core.py",
-      "sha256": "30dc2e06567ce13c86caceff2a250e07c9a2a2d227da1766e21071a4eb061573"
+      "original_blob_sha256": "6d57eb46328137ad3a7ee8070efe4d6e137a5dd3ba73531f7e63f103d3bcdea8",
+      "final_sha256": "6d57eb46328137ad3a7ee8070efe4d6e137a5dd3ba73531f7e63f103d3bcdea8"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/baib/gateway.py",
       "destination": "observer/baib/gateway.py",
-      "sha256": "a0af98b4cea02370bfa7f1301c19eb93c7504a93fddeefd54054c767db9f4107"
+      "original_blob_sha256": "8509362d75e1eadbe55f0aca5d1a74ba5b0c1286bf5f5b28ec52d8e3c1c2c83b",
+      "final_sha256": "8509362d75e1eadbe55f0aca5d1a74ba5b0c1286bf5f5b28ec52d8e3c1c2c83b"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/baib/host.py",
       "destination": "observer/baib/host.py",
-      "sha256": "6afc90c8216ad259e6b0115b4da44fb0765d1351fb609ddbb41aa27966ef0f6b"
+      "original_blob_sha256": "811ddf63353a7981bc4b27b29925fc36900f454e8af52974afc9d7385c0aa4f1",
+      "final_sha256": "811ddf63353a7981bc4b27b29925fc36900f454e8af52974afc9d7385c0aa4f1"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/baib/transport.py",
       "destination": "observer/baib/transport.py",
-      "sha256": "ec3403ab75098748d5f108fa826a7d6e52a52632fdb22be86d6d6cb7ff2373a0"
+      "original_blob_sha256": "6241e2971fe9e959eeddba857a609ef33cabad137aaba4590dd33e1f3205b8c3",
+      "final_sha256": "6241e2971fe9e959eeddba857a609ef33cabad137aaba4590dd33e1f3205b8c3"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/host_extension/__init__.py",
       "destination": "observer/host_extension/__init__.py",
-      "sha256": "0b9e8e310ae311f2a4f91783ac1362d23de1405df626c5e44bf27a3d403d1115"
+      "original_blob_sha256": "c4b58cb77b07ab38f4994d31db68a9d320c02a05b7976dfc66bd189428f86d56",
+      "final_sha256": "c4b58cb77b07ab38f4994d31db68a9d320c02a05b7976dfc66bd189428f86d56"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/host_extension/blender_manifest.toml",
       "destination": "observer/host_extension/blender_manifest.toml",
-      "sha256": "9971b2c468b216eebc7693ea8422cf5d4aec3586796c6b1fab2fbc4ed566f45a"
+      "original_blob_sha256": "d2f2d3a9bbd116a148f5ba8759d724532bf2ba50dfbbd568a36f9cf5f7e92076",
+      "final_sha256": "d2f2d3a9bbd116a148f5ba8759d724532bf2ba50dfbbd568a36f9cf5f7e92076"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/pyproject.toml",
       "destination": "observer/pyproject.toml",
-      "sha256": "2f1ccaf022a6aea105c130309456c5adb03602e8f9edc8abd20d768b506423d7"
+      "original_blob_sha256": "11a1c3f1764874997a77ee6766551b093537bf6d053a9256c3497b04de66c40e",
+      "final_sha256": "11a1c3f1764874997a77ee6766551b093537bf6d053a9256c3497b04de66c40e"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/scripts/build_host.py",
       "destination": "observer/scripts/build_host.py",
-      "sha256": "8dd1c25d9eae2bc57d35287afad3efd0767e71f66a23a981a7edaffcaa6aca1e"
+      "original_blob_sha256": "d84194743059bfbf893bfbb13ed5fd98622dcd7dace4fafe0065fc45b5f65687",
+      "final_sha256": "d84194743059bfbf893bfbb13ed5fd98622dcd7dace4fafe0065fc45b5f65687"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/scripts/smoke_blender.py",
       "destination": "observer/scripts/smoke_blender.py",
-      "sha256": "520e6a486cae3aef88c576e7e00f0f43a9d3b14d6eaa3fb6c8899dafc469ca35"
+      "original_blob_sha256": "95e4083b14e1fa9a144a210757d72689519ed65ea531525ace5cee2900c04a57",
+      "final_sha256": "95e4083b14e1fa9a144a210757d72689519ed65ea531525ace5cee2900c04a57"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/scripts/smoke_camera_blender.py",
       "destination": "observer/scripts/smoke_camera_blender.py",
-      "sha256": "78c974901efa3c5e6588685955e7d26f2f6c158bed90365a78d5ad050c48feb4"
+      "original_blob_sha256": "df8e45c784a424294dc54b0b0e066b30376511dd01c16bff402dd23a8096ce95",
+      "final_sha256": "df8e45c784a424294dc54b0b0e066b30376511dd01c16bff402dd23a8096ce95"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/tests/test_bridge.py",
       "destination": "observer/tests/test_bridge.py",
-      "sha256": "fb56f2e2d986d764e85e94cd3da2cd51967ec06f1cd72f85391ebd5ff109af62"
+      "original_blob_sha256": "6a962eebf1598f4a72b3907a55d7f9330997a38d1186f8718fb2a03ba2868e57",
+      "final_sha256": "6a962eebf1598f4a72b3907a55d7f9330997a38d1186f8718fb2a03ba2868e57"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/tests/test_camera.py",
       "destination": "observer/tests/test_camera.py",
-      "sha256": "6c8eebd55b70f334ae4142fdbfcdfaf7a06ae420076450a2d025afaabf168e06"
+      "original_blob_sha256": "f6a7717b9203c23ae3c3e33b7b2934f6e6bc2a5b2f322ea04205be94544502e6",
+      "final_sha256": "f6a7717b9203c23ae3c3e33b7b2934f6e6bc2a5b2f322ea04205be94544502e6"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/tests/test_camera_blender.py",
       "destination": "observer/tests/test_camera_blender.py",
-      "sha256": "ec82566f8f5f03e19bbef32590737c4e1e74a17b0b27c1360b69a167fe9d3f71"
+      "original_blob_sha256": "593fb69cbd3943a54db7457f07c3ebf2364de749b7a8b76c0f8568ac28552d58",
+      "final_sha256": "593fb69cbd3943a54db7457f07c3ebf2364de749b7a8b76c0f8568ac28552d58"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/tests/test_camera_transport.py",
       "destination": "observer/tests/test_camera_transport.py",
-      "sha256": "362f69f3904028c91f912bf82185964be9cb79ae2d77276709bfd63452b422ae"
+      "original_blob_sha256": "dbb6ae61722e4b329e42818b59cd15832e3729dd533eba85014167ab7bf28c2a",
+      "final_sha256": "dbb6ae61722e4b329e42818b59cd15832e3729dd533eba85014167ab7bf28c2a"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/tests/test_host.py",
       "destination": "observer/tests/test_host.py",
-      "sha256": "7d5eb6227262b398037b931513d4842b79e89ab46a4a25110079d8a0defe47fe"
+      "original_blob_sha256": "212dcfb7874c727061d204034244be034c92961ae6ca57bf5893905bb7d92406",
+      "final_sha256": "212dcfb7874c727061d204034244be034c92961ae6ca57bf5893905bb7d92406"
     },
     {
       "pr": 14,
       "commit": "a353de514d725351f1d4f49177b5ce54ea771c92",
       "source": "bridge/tests/test_package.py",
       "destination": "observer/tests/test_package.py",
-      "sha256": "2bd5bed99bd8311929047127f85a4a79206d093a2a250515ef35b2f8b48cdea7"
+      "original_blob_sha256": "699a7d801788c20b3c51c3128f6812ddc01b36f906091fbe4b905fb21d3f6272",
+      "final_sha256": "699a7d801788c20b3c51c3128f6812ddc01b36f906091fbe4b905fb21d3f6272"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/ASTRA_HANDOFF.md",
       "destination": "docs/blender-ai-bridge/ASTRA_HANDOFF.md",
-      "sha256": "9338cf0ec32f4b7fb8e70d6581948fff1136ae92831eaa16de3c8658a3bfb443"
+      "original_blob_sha256": "b6c9006e9d7410f9155331a2e8b1421070e1ad6f45080ac2dde9745731f8e067",
+      "final_sha256": "b6c9006e9d7410f9155331a2e8b1421070e1ad6f45080ac2dde9745731f8e067"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/DECISIONS_AND_GATES.md",
       "destination": "docs/blender-ai-bridge/DECISIONS_AND_GATES.md",
-      "sha256": "335325d426af13e4f77a820e71bccd9ab269cddc72dc00e39c4cc982dd786f99"
+      "original_blob_sha256": "de8e62f22b09d4c35c4200e08b0d29acc37b9752dca2a972a12c596d23d7798e",
+      "final_sha256": "de8e62f22b09d4c35c4200e08b0d29acc37b9752dca2a972a12c596d23d7798e"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/DOCS_MANIFEST_SHA256.json",
       "destination": "docs/blender-ai-bridge/DOCS_MANIFEST_SHA256.json",
-      "sha256": "e7bb79cc4cd9ac8ea6efddfad4f606d63e9cda7b2f8bb0430f441e0da404a097"
+      "original_blob_sha256": "6ad72f62019e57bfcf9a2a5e73b4a44599c3bd4dd67727de06771c4d647ba665",
+      "final_sha256": "6ad72f62019e57bfcf9a2a5e73b4a44599c3bd4dd67727de06771c4d647ba665"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/EXTERNAL_SOURCES_AND_RIGHTS.md",
       "destination": "docs/blender-ai-bridge/EXTERNAL_SOURCES_AND_RIGHTS.md",
-      "sha256": "fa1eb2ac6c44f0bb77c75e6930b539610a45078868915edbed2aade4d11af993"
+      "original_blob_sha256": "28622a5b9978ae1d848907efa79209ea67c1084bb8474734fde5b2592e8c96f0",
+      "final_sha256": "28622a5b9978ae1d848907efa79209ea67c1084bb8474734fde5b2592e8c96f0"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/LIVE_STATUS_AND_GLM_REVIEW.md",
       "destination": "docs/blender-ai-bridge/LIVE_STATUS_AND_GLM_REVIEW.md",
-      "sha256": "01114d1123a5770eb96c29d65d9a0a65a213155f922a954e0f9f1dbdb8e707ab"
+      "original_blob_sha256": "35c5a89a7f4a4e97fd42de3a16523519269f56d3b913f988b163c848edb9728d",
+      "final_sha256": "35c5a89a7f4a4e97fd42de3a16523519269f56d3b913f988b163c848edb9728d"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/MASTER_ARCHITECTURE_RU.md",
       "destination": "docs/blender-ai-bridge/MASTER_ARCHITECTURE_RU.md",
-      "sha256": "3b054bb36b185070e1c9d6cda9b150a26e563e45772ab0f317a9767d347e3bd0"
+      "original_blob_sha256": "4be1bac161005291babddbe982cfde2091aeead524f1208354e492428e8d0ca6",
+      "final_sha256": "4be1bac161005291babddbe982cfde2091aeead524f1208354e492428e8d0ca6"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/ORIGINAL_REPO_LINKS.md",
       "destination": "docs/blender-ai-bridge/ORIGINAL_REPO_LINKS.md",
-      "sha256": "647dd6b592e4a6852970cdd21292abc08eaaf4373d20b4c3d076708161693f0a"
+      "original_blob_sha256": "c196790770ceccd36eeeb34dc3d61e46273f1328b7bd5d15d4c2f026e55af3bb",
+      "final_sha256": "c196790770ceccd36eeeb34dc3d61e46273f1328b7bd5d15d4c2f026e55af3bb"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/README.md",
       "destination": "docs/blender-ai-bridge/README.md",
-      "sha256": "ea24271f7cd9980aecc6dff99a97b7b9a40718581256dc29a8d2892e9b266cf5"
+      "original_blob_sha256": "63ce791204fbefce1bc8b1bfee0e834ba06dec9a3a8782707b4669ca915d7905",
+      "final_sha256": "63ce791204fbefce1bc8b1bfee0e834ba06dec9a3a8782707b4669ca915d7905"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/TEST_RUNBOOK.md",
       "destination": "docs/blender-ai-bridge/TEST_RUNBOOK.md",
-      "sha256": "f8c741f4e914f0cc32d195afd611174fee0c814d0479816b3d7827ac64c91aef"
+      "original_blob_sha256": "364bafb363894405332c07834bf5e6815c2e66ac6172a1d43d45fba82a86ad66",
+      "final_sha256": "364bafb363894405332c07834bf5e6815c2e66ac6172a1d43d45fba82a86ad66"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/architecture/01_EXECUTIVE_DESIGN_RU.md",
       "destination": "docs/blender-ai-bridge/architecture/01_EXECUTIVE_DESIGN_RU.md",
-      "sha256": "f0acb218626df920733f73fafc789ca99eb02dd968161415991457334c701175"
+      "original_blob_sha256": "159bb8b813e58e247e2387a93c6c7b38a4bc87f774c48f8b7de6e449332c6b7d",
+      "final_sha256": "159bb8b813e58e247e2387a93c6c7b38a4bc87f774c48f8b7de6e449332c6b7d"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/architecture/02_HOST_AND_TRANSACTIONS_RU.md",
       "destination": "docs/blender-ai-bridge/architecture/02_HOST_AND_TRANSACTIONS_RU.md",
-      "sha256": "8dee589b3958e63b88f5a830fbb630df46340d6b69f740abc0cb8739c3a3475e"
+      "original_blob_sha256": "9c37e213c7287ea1ab0349d7dbb1a805b6f17ee115675551c98caa3fe69919d7",
+      "final_sha256": "9c37e213c7287ea1ab0349d7dbb1a805b6f17ee115675551c98caa3fe69919d7"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/architecture/03_ADDONS_AND_SKILL_LAB_RU.md",
       "destination": "docs/blender-ai-bridge/architecture/03_ADDONS_AND_SKILL_LAB_RU.md",
-      "sha256": "5b707f344d93b8c1983210f9278bf7ab5def6e7bdd99f720f0b4ebd03fb76572"
+      "original_blob_sha256": "a3e135a3dcc4a7043f691a0b9c697ad19bff104489351cd3a60eb52bddaed616",
+      "final_sha256": "a3e135a3dcc4a7043f691a0b9c697ad19bff104489351cd3a60eb52bddaed616"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/architecture/04_MULTI_AGENT_SECURITY_RU.md",
       "destination": "docs/blender-ai-bridge/architecture/04_MULTI_AGENT_SECURITY_RU.md",
-      "sha256": "606b221cfb50f018032a490fe2a52545bc5dda9d9ec10f5fb3bb088c24bd5396"
+      "original_blob_sha256": "68e93b0b6365370a3d052ffab9de00735b819c8e028bf22b65f495ba02e262b2",
+      "final_sha256": "68e93b0b6365370a3d052ffab9de00735b819c8e028bf22b65f495ba02e262b2"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/architecture/05_ROADMAP_AND_ACCEPTANCE_RU.md",
       "destination": "docs/blender-ai-bridge/architecture/05_ROADMAP_AND_ACCEPTANCE_RU.md",
-      "sha256": "50e19792d592e09cd186719b85627dfb8fd928357d5ae8f22dc99cc32ebcddc3"
+      "original_blob_sha256": "4956b8c6e6ecb3bb2e5ae13d07cdf57d62557924604a4164e4610862f2eaeda0",
+      "final_sha256": "4956b8c6e6ecb3bb2e5ae13d07cdf57d62557924604a4164e4610862f2eaeda0"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/architecture/06_VERTICAL_SLICES_AND_QA_RU.md",
       "destination": "docs/blender-ai-bridge/architecture/06_VERTICAL_SLICES_AND_QA_RU.md",
-      "sha256": "374c59ef6a7cafddccc31c764256ef5d33710ed6fab14e99ebc4912a6eb1beeb"
+      "original_blob_sha256": "be10878bc7930b5829ad39e0371dfcdc9fe80fb5431cf7108ed61c2b749aff67",
+      "final_sha256": "be10878bc7930b5829ad39e0371dfcdc9fe80fb5431cf7108ed61c2b749aff67"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/architecture/07_REUSE_AUDIT_AND_ADRS_RU.md",
       "destination": "docs/blender-ai-bridge/architecture/07_REUSE_AUDIT_AND_ADRS_RU.md",
-      "sha256": "6b3d0d5f91ad7eebbfa99e7ad9787e20b16d28e408aaf11dbbfb4e525707d7fb"
+      "original_blob_sha256": "c9c11567f4ade6b6285f0c8858bb42abbde24e7d228e04bd7330b14258a4dc75",
+      "final_sha256": "c9c11567f4ade6b6285f0c8858bb42abbde24e7d228e04bd7330b14258a4dc75"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/contracts/capability.v1.schema.json",
       "destination": "docs/blender-ai-bridge/contracts/capability.v1.schema.json",
-      "sha256": "ad18e5e31a2ac88d3a1a4cd2dcc207c30ee4fa19ef7c5daa0a8a1cec5eab4ba9"
+      "original_blob_sha256": "0cefe2c3579b9a82cdbeadbf73e7fbb0d6ed6ff0d1726c8d8842de3511fb0336",
+      "final_sha256": "0cefe2c3579b9a82cdbeadbf73e7fbb0d6ed6ff0d1726c8d8842de3511fb0336"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/contracts/command.v1.schema.json",
       "destination": "docs/blender-ai-bridge/contracts/command.v1.schema.json",
-      "sha256": "46814464483481658a0c7ea70834985aafbec19dba06a3f7497c3e7c079210d2"
+      "original_blob_sha256": "5f45f418c7d9310f1378bcccdf14058cd382c67eb4ee1b5296382b678cd3619f",
+      "final_sha256": "5f45f418c7d9310f1378bcccdf14058cd382c67eb4ee1b5296382b678cd3619f"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/contracts/handoff.v1.schema.json",
       "destination": "docs/blender-ai-bridge/contracts/handoff.v1.schema.json",
-      "sha256": "b340e8b7f5fdabc69b344ef54f0b5212b4393edf32fadd4def8cbd4ea82836a0"
+      "original_blob_sha256": "6f8fc90be1ee98d2e293528f4c3094f070743e7d95675d228b240d3372f905e9",
+      "final_sha256": "6f8fc90be1ee98d2e293528f4c3094f070743e7d95675d228b240d3372f905e9"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/contracts/result.v1.schema.json",
       "destination": "docs/blender-ai-bridge/contracts/result.v1.schema.json",
-      "sha256": "d246d1a57de040b080bda8d5aaef2b5c1819c04bebaa99f85a447e71a5db7fb9"
+      "original_blob_sha256": "aec8c8ca523e3f112cdddfd5592a8a5a0c327e0c62eec2b93ab38047d53f5446",
+      "final_sha256": "aec8c8ca523e3f112cdddfd5592a8a5a0c327e0c62eec2b93ab38047d53f5446"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/contracts/skill.v1.schema.json",
       "destination": "docs/blender-ai-bridge/contracts/skill.v1.schema.json",
-      "sha256": "68ccda343f3a45dfac0014f620c84c649c753f87b0f6c274dbeea2624e0141e6"
+      "original_blob_sha256": "67f15a8f9e6a80d5db84a342e70e95e73ff35dd217cac6b67ce852960bb168a8",
+      "final_sha256": "67f15a8f9e6a80d5db84a342e70e95e73ff35dd217cac6b67ce852960bb168a8"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/examples/candidate.uv.json",
       "destination": "docs/blender-ai-bridge/examples/candidate.uv.json",
-      "sha256": "f9a42cafd2fe498c459a0a13bacfc1ec6e65f97176f2cb7f53798b4e67666c8a"
+      "original_blob_sha256": "029dfb1320d6ec000b709d3a0b65b8443bde45af5515e52b41398db4be813723",
+      "final_sha256": "029dfb1320d6ec000b709d3a0b65b8443bde45af5515e52b41398db4be813723"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/examples/capability.uv.json",
       "destination": "docs/blender-ai-bridge/examples/capability.uv.json",
-      "sha256": "8b408fd9e607a5cbb902b8f19153077f4fc76558cce02dbaf6ecc4da4d0e5d46"
+      "original_blob_sha256": "1691f580247f69845bac52176007aa3602f324be420f09fdcc858c704b222cde",
+      "final_sha256": "1691f580247f69845bac52176007aa3602f324be420f09fdcc858c704b222cde"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/examples/handoff.claude.deepseek.json",
       "destination": "docs/blender-ai-bridge/examples/handoff.claude.deepseek.json",
-      "sha256": "51afd991a59e5ed196d450ea99f5bb4fa6ab7e75be3598107fcbfc671efa8e60"
+      "original_blob_sha256": "53ab8961d68370a8b3c3a4d5fe0b8b96b35b0fd24d4501f0cad0c26bc241882b",
+      "final_sha256": "53ab8961d68370a8b3c3a4d5fe0b8b96b35b0fd24d4501f0cad0c26bc241882b"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/examples/read.inspect.json",
       "destination": "docs/blender-ai-bridge/examples/read.inspect.json",
-      "sha256": "0762d99f4841e83f5dfe37f22a36aa87901a40e110758d99161353d18de36e86"
+      "original_blob_sha256": "47e6ebbd3cb9f03120aadc9e65faf97aa3d15bf9f85a4d5478e2613724fd6f63",
+      "final_sha256": "47e6ebbd3cb9f03120aadc9e65faf97aa3d15bf9f85a4d5478e2613724fd6f63"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/examples/result.inspect.json",
       "destination": "docs/blender-ai-bridge/examples/result.inspect.json",
-      "sha256": "73e9ff65fc59494779d9807ea47814a919a13b94db582501ad6e6875c6b86d6d"
+      "original_blob_sha256": "aa8818592dca541f48daba50579ad52455330c89f6e573ca999712924e7d11f6",
+      "final_sha256": "aa8818592dca541f48daba50579ad52455330c89f6e573ca999712924e7d11f6"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/examples/skill.uv.experimental.json",
       "destination": "docs/blender-ai-bridge/examples/skill.uv.experimental.json",
-      "sha256": "a09720b3e4d6192db99840d1b88e389f975b6543d9845fad3dd433d99603755e"
+      "original_blob_sha256": "d6fa87056454743faacb3ebc731e94af3109f0095e9a495e717be0f5bf7576c3",
+      "final_sha256": "d6fa87056454743faacb3ebc731e94af3109f0095e9a495e717be0f5bf7576c3"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/knowledge/AGENT_GUIDE_RU.md",
       "destination": "docs/blender-ai-bridge/knowledge/AGENT_GUIDE_RU.md",
-      "sha256": "0263f7b2bbee37b16c9ec6eed21afb8391b191f93c440fa5b2668b04d297bd7b"
+      "original_blob_sha256": "c97c7b8ee857d807358573f13c1f0718430dd0f8645cfef28a7346935ebfb3d9",
+      "final_sha256": "c97c7b8ee857d807358573f13c1f0718430dd0f8645cfef28a7346935ebfb3d9"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/knowledge/LICENSES_AND_SCOPE_RU.md",
       "destination": "docs/blender-ai-bridge/knowledge/LICENSES_AND_SCOPE_RU.md",
-      "sha256": "452d25c1588dd36daf05cf2871cf205c440883d79c68bd445e8b812ba665e180"
+      "original_blob_sha256": "7aabac2495b44551bdf738c1610399ddce1fb02a3b1dfc814e246d01ef153c36",
+      "final_sha256": "7aabac2495b44551bdf738c1610399ddce1fb02a3b1dfc814e246d01ef153c36"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/knowledge/README_RU.md",
       "destination": "docs/blender-ai-bridge/knowledge/README_RU.md",
-      "sha256": "232f59d17fbdfd706245210f9e02ee11d0f485270174ddda2319822730b41388"
+      "original_blob_sha256": "c212407fae7852c3b44673c472d9d0988ebc5f13affdc05facd037a9275a1195",
+      "final_sha256": "c212407fae7852c3b44673c472d9d0988ebc5f13affdc05facd037a9275a1195"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/knowledge/SKILL_MATRIX_RU.md",
       "destination": "docs/blender-ai-bridge/knowledge/SKILL_MATRIX_RU.md",
-      "sha256": "3200c420a4dff37809dd6ee72f90b4f3e06c3c819138e91a2f7797b290ee5f07"
+      "original_blob_sha256": "6b3762b23e1c5dcf789093b7c284cfa9aafedc3f6efce45ad56a5b0ad57470df",
+      "final_sha256": "6b3762b23e1c5dcf789093b7c284cfa9aafedc3f6efce45ad56a5b0ad57470df"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/knowledge/SOURCES_RU.md",
       "destination": "docs/blender-ai-bridge/knowledge/SOURCES_RU.md",
-      "sha256": "7c050f070452595f8e33be59e4a3a3f3b11a212fd3fd81b4cc195a563d2bd404"
+      "original_blob_sha256": "d252981621d2f05615069c21e460beab861a7a357a679b24c9ece65865e9ef42",
+      "final_sha256": "d252981621d2f05615069c21e460beab861a7a357a679b24c9ece65865e9ef42"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/legacy/ARCHITECTURE_V1_RU.md",
       "destination": "docs/blender-ai-bridge/legacy/ARCHITECTURE_V1_RU.md",
-      "sha256": "8d23080b400fbd12fc6733dce8991d1ce951450ccd864efc8edf003184abf76a"
+      "original_blob_sha256": "0a9ffb387957c692e4f4695155d915942b443285fc86b70aeb463386b9a31f79",
+      "final_sha256": "0a9ffb387957c692e4f4695155d915942b443285fc86b70aeb463386b9a31f79"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/legacy/DEEP_RESEARCH_2026-11-04_RU.md",
       "destination": "docs/blender-ai-bridge/legacy/DEEP_RESEARCH_2026-11-04_RU.md",
-      "sha256": "3e74db6e2301165261887816a6df32fe976b593e650fc4600d21303c36d6996b"
+      "original_blob_sha256": "59acad929c23231339a1803677bc0cefe6deb61cc016bd5c7a6f4ac0a169f605",
+      "final_sha256": "59acad929c23231339a1803677bc0cefe6deb61cc016bd5c7a6f4ac0a169f605"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/review-2026-11-04/01_FINDINGS.md",
       "destination": "docs/blender-ai-bridge/review-2026-11-04/01_FINDINGS.md",
-      "sha256": "507805e6641e4393cf33e5dc1669f51ba7764fc8042fd31427208c366b7b44dc"
+      "original_blob_sha256": "645c09a9467c7f6b8f88f5c0d92e43e7ae88311b42f7705df365ff106b1fc143",
+      "final_sha256": "645c09a9467c7f6b8f88f5c0d92e43e7ae88311b42f7705df365ff106b1fc143"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/review-2026-11-04/02_ARCHITECTURE_DELTA.md",
       "destination": "docs/blender-ai-bridge/review-2026-11-04/02_ARCHITECTURE_DELTA.md",
-      "sha256": "ce3c24c0f0776d057626b3b6ff530254e0f2f3e2ac6b864c0e07483766248732"
+      "original_blob_sha256": "fcd060372ac7b2139b9798016f506080a5f60143aa5b83eccd79a8022698f131",
+      "final_sha256": "fcd060372ac7b2139b9798016f506080a5f60143aa5b83eccd79a8022698f131"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/review-2026-11-04/03_ADDON_REGISTER.md",
       "destination": "docs/blender-ai-bridge/review-2026-11-04/03_ADDON_REGISTER.md",
-      "sha256": "0317c3137b4a14446b10ba79db17bc972508b9b01f8d4b7bb3f9f1b0b6082473"
+      "original_blob_sha256": "bf64244f4cf10fd87526e9ccd15e66a6136f36303e53010e778fbfc389f5357f",
+      "final_sha256": "bf64244f4cf10fd87526e9ccd15e66a6136f36303e53010e778fbfc389f5357f"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/review-2026-11-04/04_WORK_PACKAGES.md",
       "destination": "docs/blender-ai-bridge/review-2026-11-04/04_WORK_PACKAGES.md",
-      "sha256": "3ba2c970dec037a1340d1fd8646eafb30c7eb6686021c74c21a20b1c6e170781"
+      "original_blob_sha256": "bb9923043260bf841ae19ef92d5ce3450b2a92a1caa95d7d143585b8e746a3b9",
+      "final_sha256": "bb9923043260bf841ae19ef92d5ce3450b2a92a1caa95d7d143585b8e746a3b9"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/review-2026-11-04/AUDIT_MANIFEST.json",
       "destination": "docs/blender-ai-bridge/review-2026-11-04/AUDIT_MANIFEST.json",
-      "sha256": "c96c654f2c30ae22f76df03df11b88b76886c246562eabc3f787b3e7494955d1"
+      "original_blob_sha256": "963f9622715433786c433ecc262315686aa0eafae5f7fff373d5a3fddd97ee55",
+      "final_sha256": "963f9622715433786c433ecc262315686aa0eafae5f7fff373d5a3fddd97ee55"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/review-2026-11-04/PROBE_RESULTS.md",
       "destination": "docs/blender-ai-bridge/review-2026-11-04/PROBE_RESULTS.md",
-      "sha256": "25738355507f9e3222f552863fd6638c024f3f801111536ecd501aa4d11d8f99"
+      "original_blob_sha256": "d01cd1b22896599787637f379ceaea4fd9730d4254c039bfd3f1f3ef62ca9899",
+      "final_sha256": "d01cd1b22896599787637f379ceaea4fd9730d4254c039bfd3f1f3ef62ca9899"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/review-2026-11-04/README.md",
       "destination": "docs/blender-ai-bridge/review-2026-11-04/README.md",
-      "sha256": "df080458f904d0bb808988cdfdd3fa10786588dfcd446dc208eb06fe823bfa37"
+      "original_blob_sha256": "2ac759508b55c6a9a76b742e66c8a5c36e99d93aa2053f1ee5ed7900228752f7",
+      "final_sha256": "2ac759508b55c6a9a76b742e66c8a5c36e99d93aa2053f1ee5ed7900228752f7"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/review-2026-11-04/audit_probes.py",
       "destination": "docs/blender-ai-bridge/review-2026-11-04/audit_probes.py",
-      "sha256": "434a36e164a818d7faadde289b81625bc947c697c7d30223623bfd2de1d15c8b"
+      "original_blob_sha256": "c37ed931fcff01fa3827c0e7a9ea33c35035e4f0401f713a23f2f865ea3825f4",
+      "final_sha256": "c37ed931fcff01fa3827c0e7a9ea33c35035e4f0401f713a23f2f865ea3825f4"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/tests/test_schemas.py",
       "destination": "docs/blender-ai-bridge/tests/test_schemas.py",
-      "sha256": "7df491c33e794cd8a3ca32f3878f63f4af89de2b8010276269e814be9d0323cc"
+      "original_blob_sha256": "886c649f404f55f62cc460979f71f2ad36746a1f0193ea1e84767be89b728bf6",
+      "final_sha256": "886c649f404f55f62cc460979f71f2ad36746a1f0193ea1e84767be89b728bf6"
     },
     {
       "pr": 6,
       "commit": "cd31a5e4d2693fd74794f52b2b8577e7f7e5fe0a",
       "source": "docs/blender-ai-bridge/tools/create_contracts.py",
       "destination": "docs/blender-ai-bridge/tools/create_contracts.py",
-      "sha256": "4e0a1d2be76af1094386fe861483ce1b01219a57459ebdd945b420d2482040d6"
+      "original_blob_sha256": "a19643576660c44d8845993b69c4b864c6517e14c40efc65978a4ba8aa1561e5",
+      "final_sha256": "a19643576660c44d8845993b69c4b864c6517e14c40efc65978a4ba8aa1561e5"
     },
     {
       "pr": 4,
       "commit": "b425df018522c477d9413e528cbc1453fa5d5d87",
       "source": "experiments/bridge_skill_lab/__init__.py",
       "destination": "experiments/bridge_skill_lab/__init__.py",
-      "sha256": "b4b6f535ddf4ce0a471ec4ded345d76f668136c35caeefe3cd85c68f670b8080"
+      "original_blob_sha256": "5a68afe5a1551e77adfd8741c8aedf27a26552d9e87b04a131ae8f50d2b94e23",
+      "final_sha256": "5a68afe5a1551e77adfd8741c8aedf27a26552d9e87b04a131ae8f50d2b94e23"
     },
     {
       "pr": 4,
       "commit": "b425df018522c477d9413e528cbc1453fa5d5d87",
       "source": "experiments/bridge_skill_lab/store.py",
       "destination": "experiments/bridge_skill_lab/store.py",
-      "sha256": "7edd7d725453bb4eb17ddbc6557091e6868215efc6903beba2c77ba5d1eb29c9"
+      "original_blob_sha256": "6e3d65a150ddd4bdbee96ff5d619beb90f805d67fe8b96f6760a0944727c29c7",
+      "final_sha256": "6e3d65a150ddd4bdbee96ff5d619beb90f805d67fe8b96f6760a0944727c29c7"
     },
     {
       "pr": 4,
       "commit": "b425df018522c477d9413e528cbc1453fa5d5d87",
       "source": "tests/test_bridge_skill_lab.py",
       "destination": "experiments/tests/test_bridge_skill_lab.py",
-      "sha256": "99b1ae2e264d3e8628f616c8311035900c86c653b08f53c249b8629d1a89b7cf"
+      "original_blob_sha256": "ad79ef5674935352e67edf05ff8e85a8ebfb8bf3433bbda0687990aa1bccd10b",
+      "final_sha256": "c4d2c855851d934f75519ccbd12ebf083d4f224133e2bc6594c24cd4047824dd"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": ".gitignore",
       "destination": "research/rig-studio-pr02/.gitignore",
-      "sha256": "f7ca57a6f532d9390e833fc21923ad8df5f2273094491466463316daa1c7f382"
+      "original_blob_sha256": "dfe4775c9451240976fd417a8c0d4a7c8610f909acc7d71466d165a82e37b441",
+      "final_sha256": "dfe4775c9451240976fd417a8c0d4a7c8610f909acc7d71466d165a82e37b441"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "AGENTS.md",
       "destination": "research/rig-studio-pr02/AGENTS.md",
-      "sha256": "42d93a6c31c0522f8fd51073a9e2fc7fcabccd10699a96d7a64f71d13d2bb615"
+      "original_blob_sha256": "f25981b16b97b197790560fb5768f041fb97665452cbb285c4f457572c9a2662",
+      "final_sha256": "f25981b16b97b197790560fb5768f041fb97665452cbb285c4f457572c9a2662"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "LICENSE",
       "destination": "research/rig-studio-pr02/LICENSE",
-      "sha256": "230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809"
+      "original_blob_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "final_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "README.md",
       "destination": "research/rig-studio-pr02/README.md",
-      "sha256": "d5e2ca96dc5d7b32bbb54b486e967517386cdbda91a0f1901352dae89b1e78d2"
+      "original_blob_sha256": "6eef02caafe6bceea06b89d850e4a7d633c69fcf0818b215477b45be2a2901c3",
+      "final_sha256": "6eef02caafe6bceea06b89d850e4a7d633c69fcf0818b215477b45be2a2901c3"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "TASKS.md",
       "destination": "research/rig-studio-pr02/TASKS.md",
-      "sha256": "b765b95b7ec0a3f893eac2c8075303f912d8d8da86a228c5be39122a0578b440"
+      "original_blob_sha256": "90090927914c98d014664d46b91273357ee7ed203fc674cd72de67cc1d4e5dc4",
+      "final_sha256": "90090927914c98d014664d46b91273357ee7ed203fc674cd72de67cc1d4e5dc4"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "__init__.py",
       "destination": "research/rig-studio-pr02/__init__.py",
-      "sha256": "6d355356470c8e9f35d0ef9999df7c1a3dae245926ad9eafd9fee5f7808ff0ad"
+      "original_blob_sha256": "2b63760b74b4e2ff347a7ef192317b6f971ebf98d03adb3c4d9d31eb5148a09c",
+      "final_sha256": "2b63760b74b4e2ff347a7ef192317b6f971ebf98d03adb3c4d9d31eb5148a09c"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "blender_manifest.toml",
       "destination": "research/rig-studio-pr02/blender_manifest.toml",
-      "sha256": "144e2267fb19e9363eda12354f5f5ca37027b02af85943e6f227ec2b2c1ec8a6"
+      "original_blob_sha256": "936efbdbcbe59ff0db98ab078706babff74b33a320c259bcd2c836808bfd549d",
+      "final_sha256": "936efbdbcbe59ff0db98ab078706babff74b33a320c259bcd2c836808bfd549d"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "docs/AI_AGENT_CAMERA_SPEC.md",
       "destination": "research/rig-studio-pr02/docs/AI_AGENT_CAMERA_SPEC.md",
-      "sha256": "bd982141bd928b92ba44522866e2237c443e14612949d76fe64bfd0188393c18"
+      "original_blob_sha256": "31bc68775491cb22020489a1e7f1c9e26a3fa044920a7ffb7bf3bc53e669abe2",
+      "final_sha256": "31bc68775491cb22020489a1e7f1c9e26a3fa044920a7ffb7bf3bc53e669abe2"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "docs/AI_AGENT_CAMERA_USAGE.md",
       "destination": "research/rig-studio-pr02/docs/AI_AGENT_CAMERA_USAGE.md",
-      "sha256": "8be3063d6e075a18e213b86c4ca7ecab048acde7897040ce1f44a468800df815"
+      "original_blob_sha256": "2d1573fe34f4f41513a6b46a54210eeadad4fd161cd1e85495c7fdde37e028e3",
+      "final_sha256": "2d1573fe34f4f41513a6b46a54210eeadad4fd161cd1e85495c7fdde37e028e3"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "docs/INSTALLED_ADDONS_MANIFEST.md",
       "destination": "research/rig-studio-pr02/docs/INSTALLED_ADDONS_MANIFEST.md",
-      "sha256": "8377dd61cf3f1352806c3297517c96d730319137730c965c5af396604cad134f"
+      "original_blob_sha256": "63c031d9c8bf5033e2ddc5678a6443b01afd2c4e6e144413c87138f7d2d95c6d",
+      "final_sha256": "63c031d9c8bf5033e2ddc5678a6443b01afd2c4e6e144413c87138f7d2d95c6d"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "docs/PROPOSAL_BLENDER_AI_BRIDGE_CHARACTER_STUDIO.md",
       "destination": "research/rig-studio-pr02/docs/PROPOSAL_BLENDER_AI_BRIDGE_CHARACTER_STUDIO.md",
-      "sha256": "0840c2ac295dc4d8f4260e6f05b92905523d9fe89f26746a15e196e1796a36a2"
+      "original_blob_sha256": "047fda34c78329f5419f37a52227c420e42e194796f64b1b799fd3978315753e",
+      "final_sha256": "047fda34c78329f5419f37a52227c420e42e194796f64b1b799fd3978315753e"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "docs/PROVENANCE.md",
       "destination": "research/rig-studio-pr02/docs/PROVENANCE.md",
-      "sha256": "67897b6effe060ac17c86108dae950c331dc172ffdd03c7ca27417315b810fe7"
+      "original_blob_sha256": "fcdbf24189deac34ba36e70b44d576e0be9c0da1d7dbe54091ae77d8776ea336",
+      "final_sha256": "fcdbf24189deac34ba36e70b44d576e0be9c0da1d7dbe54091ae77d8776ea336"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "docs/RING_GUIDE_RESEARCH.md",
       "destination": "research/rig-studio-pr02/docs/RING_GUIDE_RESEARCH.md",
-      "sha256": "f22f6db7c47ebf6af40eea0637375b18a6ac5f77c388db01f907c5cd18e8a1c0"
+      "original_blob_sha256": "6a0011c6aee337e901280d9fc5518b11f62d8a716396f8d7ff2750f9ac1bb6c1",
+      "final_sha256": "6a0011c6aee337e901280d9fc5518b11f62d8a716396f8d7ff2750f9ac1bb6c1"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "docs/SPECIFICATION.md",
       "destination": "research/rig-studio-pr02/docs/SPECIFICATION.md",
-      "sha256": "81e67445e315c71ef2d46ad1b6c1df12521a76be18a18cf643e8b6c02b1d56cf"
+      "original_blob_sha256": "89db7b59626871b3314f3bc20e15ab113439862257c6a6a9e82b0b3e74a0f91b",
+      "final_sha256": "89db7b59626871b3314f3bc20e15ab113439862257c6a6a9e82b0b3e74a0f91b"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "docs/installed_addons_full.json",
       "destination": "research/rig-studio-pr02/docs/installed_addons_full.json",
-      "sha256": "5a598459961e6dd2cb7e073439a6edf594303b5e5d83aae42e2ba09c1ec3674f"
+      "original_blob_sha256": "4e75420dc6d497145b95450bcce170329b0840dc5f6c4b7a8e39fc3da2364d7b",
+      "final_sha256": "4e75420dc6d497145b95450bcce170329b0840dc5f6c4b7a8e39fc3da2364d7b"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/__init__.py",
       "destination": "research/rig-studio-pr02/rig_studio/__init__.py",
-      "sha256": "95255052ba82c582703393cd6f29b2220bd1f6d798343ea266fe8f3551408498"
+      "original_blob_sha256": "900e1b0f1446aa35724457bfad8f2c97d5059d1aeaa5620d962860824a6fb6ab",
+      "final_sha256": "900e1b0f1446aa35724457bfad8f2c97d5059d1aeaa5620d962860824a6fb6ab"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/adapter.py",
       "destination": "research/rig-studio-pr02/rig_studio/adapter.py",
-      "sha256": "e8d5f9e0faf2a3f80e3197555fc6d2724c5ad89ca164a5050476886cbe65a248"
+      "original_blob_sha256": "5792b0b8f9a51f1c5a3ce3e332a5738e7a54825686ca38cfbde07685a1ffe4d9",
+      "final_sha256": "5792b0b8f9a51f1c5a3ce3e332a5738e7a54825686ca38cfbde07685a1ffe4d9"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/agent_camera.py",
       "destination": "research/rig-studio-pr02/rig_studio/agent_camera.py",
-      "sha256": "d04bb0e9b87c66155ef4d17422cf2e8e6150aa82cdcae25ac1f4917d3aa82e62"
+      "original_blob_sha256": "2ebe7ec5328b35a6158ad372cd929ed9239a9559ec0eda8392c8ede2144ab808",
+      "final_sha256": "2ebe7ec5328b35a6158ad372cd929ed9239a9559ec0eda8392c8ede2144ab808"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/agent_view.py",
       "destination": "research/rig-studio-pr02/rig_studio/agent_view.py",
-      "sha256": "e07a6ddf4e7239a649a020a142de35ab071e82be3958a6d8c04b300665805005"
+      "original_blob_sha256": "9fed097c6c234657504b99d7efc5db9a377d8fb5c096799dc489d1818e5e64a3",
+      "final_sha256": "9fed097c6c234657504b99d7efc5db9a377d8fb5c096799dc489d1818e5e64a3"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ai_bridge/__init__.py",
       "destination": "research/rig-studio-pr02/rig_studio/ai_bridge/__init__.py",
-      "sha256": "ba2f57daeca7c3fb2ad50aad75992dfb85c928345918da8bbda7bd08a038e061"
+      "original_blob_sha256": "42c618aa4cab373529524fd58c6f26b8c84d56ffef17b2db1edc2df3be914c8d",
+      "final_sha256": "42c618aa4cab373529524fd58c6f26b8c84d56ffef17b2db1edc2df3be914c8d"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ai_bridge/blender_manifest.toml",
       "destination": "research/rig-studio-pr02/rig_studio/ai_bridge/blender_manifest.toml",
-      "sha256": "f2ef432716259ab35636498db956857fb9cd7d4e3340b64b9944a681fcadefcc"
+      "original_blob_sha256": "a900ebe32edef023b7906737f0a3b4f98e962c1968d2273ec5b7a2cbe0490b40",
+      "final_sha256": "a900ebe32edef023b7906737f0a3b4f98e962c1968d2273ec5b7a2cbe0490b40"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ai_bridge/capture_output.py",
       "destination": "research/rig-studio-pr02/rig_studio/ai_bridge/capture_output.py",
-      "sha256": "72912f37a5caf87edb77a1c5764a3ebe4bc0c645937d24e5158526036671e9f6"
+      "original_blob_sha256": "437c783fc8647e35653435d624f983252b4e5463293b47399652306723377105",
+      "final_sha256": "437c783fc8647e35653435d624f983252b4e5463293b47399652306723377105"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ai_bridge/cli.py",
       "destination": "research/rig-studio-pr02/rig_studio/ai_bridge/cli.py",
-      "sha256": "ec5fdec00abf68cc9436dee9caf40d30a9f9b3494050521c8a990a5dabf9635b"
+      "original_blob_sha256": "a3d2e3cd2d1e13662b05e0084b2b59ad37d38113fc697597d1962086056f0dfc",
+      "final_sha256": "a3d2e3cd2d1e13662b05e0084b2b59ad37d38113fc697597d1962086056f0dfc"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ai_bridge/deferred_tool.py",
       "destination": "research/rig-studio-pr02/rig_studio/ai_bridge/deferred_tool.py",
-      "sha256": "5e476e7251f227477b6fe2b9eb132adfbabdccd2bf0200a8c6f331e27c23d106"
+      "original_blob_sha256": "6b5800821fff590466f70632d9faa8c76c263678de8baed28c1f41dc120489b5",
+      "final_sha256": "6b5800821fff590466f70632d9faa8c76c263678de8baed28c1f41dc120489b5"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ai_bridge/execute_blocking.py",
       "destination": "research/rig-studio-pr02/rig_studio/ai_bridge/execute_blocking.py",
-      "sha256": "2b40ac24dfe910b015b33ff80b1e3cb768bd5dc1efa0569665b63ea9376bae2c"
+      "original_blob_sha256": "3cd5d65cbb8dae1d61a13a7ba32c21c8f7f0f13375ac714b41e51e90c0a4c875",
+      "final_sha256": "3cd5d65cbb8dae1d61a13a7ba32c21c8f7f0f13375ac714b41e51e90c0a4c875"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ai_bridge/execute_interactive.py",
       "destination": "research/rig-studio-pr02/rig_studio/ai_bridge/execute_interactive.py",
-      "sha256": "02d3823596fc60a5afe6ac345a7588d075ebd1c11d40b3908f4954dc749d5dc6"
+      "original_blob_sha256": "015bd8342fba3dcbb1fca7fd534021cfe5dbd18e6da392648c42b038eb1aa266",
+      "final_sha256": "015bd8342fba3dcbb1fca7fd534021cfe5dbd18e6da392648c42b038eb1aa266"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ai_bridge/mcp_to_blender_server.py",
       "destination": "research/rig-studio-pr02/rig_studio/ai_bridge/mcp_to_blender_server.py",
-      "sha256": "0251a5256548c0a4d114affae02b396dd70cca910f16ec56ac605407e20581e6"
+      "original_blob_sha256": "eafb5d6ebe8817cd9f06539c2bdd03ff3fd588e023d9be801cb5e126aecb000e",
+      "final_sha256": "eafb5d6ebe8817cd9f06539c2bdd03ff3fd588e023d9be801cb5e126aecb000e"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ai_bridge/weak_sandbox.py",
       "destination": "research/rig-studio-pr02/rig_studio/ai_bridge/weak_sandbox.py",
-      "sha256": "f2663aafd777656eae12a32263d2c7637269acd5f2c3e98ab45b01e25366873b"
+      "original_blob_sha256": "0bf7a6b4bf0be7ab16a758d38c386e930b9d7de44c3f12550feff235e0ecc47b",
+      "final_sha256": "0bf7a6b4bf0be7ab16a758d38c386e930b9d7de44c3f12550feff235e0ecc47b"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/core.py",
       "destination": "research/rig-studio-pr02/rig_studio/core.py",
-      "sha256": "f02fda789af000da2c2075343a0900dbfa404816dc6b78c68b29bc80870135bb"
+      "original_blob_sha256": "6a83d7f4faf82ac0c7219db9532f0c32b1947ddcc6305738df6786098e58fc36",
+      "final_sha256": "6a83d7f4faf82ac0c7219db9532f0c32b1947ddcc6305738df6786098e58fc36"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/export_plan.py",
       "destination": "research/rig-studio-pr02/rig_studio/export_plan.py",
-      "sha256": "ac27f7cdfaa46afcb95d52d9a7150b1610d19057f7309a7d72095df62ad52d41"
+      "original_blob_sha256": "08036fa0a6e4d95e76a4d4d70cdf56d94fa0f1747f19798467b8a3756f1b85c3",
+      "final_sha256": "08036fa0a6e4d95e76a4d4d70cdf56d94fa0f1747f19798467b8a3756f1b85c3"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/extensions.py",
       "destination": "research/rig-studio-pr02/rig_studio/extensions.py",
-      "sha256": "45a853fbf3dff1940d0cd5ce50f11f3f4496c89cd1a2baa6af08562f56b12b6e"
+      "original_blob_sha256": "93c18d2febe77755731ff16a379839a2c6edce103209d303d7d59b9db06ff9a8",
+      "final_sha256": "93c18d2febe77755731ff16a379839a2c6edce103209d303d7d59b9db06ff9a8"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/face_inventory.py",
       "destination": "research/rig-studio-pr02/rig_studio/face_inventory.py",
-      "sha256": "a3c6caa6e0cab8001211c3c7366599660e8843a9dbbcd744142c9d70952241db"
+      "original_blob_sha256": "b728402dbb002f6c25797632ae624396a29dfb4123951ab5309d80740d197965",
+      "final_sha256": "b728402dbb002f6c25797632ae624396a29dfb4123951ab5309d80740d197965"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/face_mapping.py",
       "destination": "research/rig-studio-pr02/rig_studio/face_mapping.py",
-      "sha256": "88c1d48e9b79ee0eb978330cad2dcb4b9c850822dd64d5a2d6e6246a4ce8773a"
+      "original_blob_sha256": "6050fda251ee169a7d7dfd4242ab037f634e8dfb1cd978c1d1d69b30f26308fd",
+      "final_sha256": "6050fda251ee169a7d7dfd4242ab037f634e8dfb1cd978c1d1d69b30f26308fd"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/fit_plan.py",
       "destination": "research/rig-studio-pr02/rig_studio/fit_plan.py",
-      "sha256": "89743364e5ab853c99554aeecd426b823261b29b3d10c56b63e6c1a83ec713ab"
+      "original_blob_sha256": "13a4c05d5cb3a8976befd94134fc73de42a5b2087cf702e5dbc0fb39f1413a06",
+      "final_sha256": "13a4c05d5cb3a8976befd94134fc73de42a5b2087cf702e5dbc0fb39f1413a06"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/geometry_suggestion.py",
       "destination": "research/rig-studio-pr02/rig_studio/geometry_suggestion.py",
-      "sha256": "030a0a53f54ca477bae06a82f473afb96838f7c38121693e9ab13de282e07ca3"
+      "original_blob_sha256": "4645b57328bebd59db15ff8e5069301040fb9d55643cd6104b858280c74bb35f",
+      "final_sha256": "4645b57328bebd59db15ff8e5069301040fb9d55643cd6104b858280c74bb35f"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/geometry_suggestion_host.py",
       "destination": "research/rig-studio-pr02/rig_studio/geometry_suggestion_host.py",
-      "sha256": "028d8732c31087ea317354b293e549ff00d70cf515a069fd8e22eb6601a7ea5c"
+      "original_blob_sha256": "835efc4cd422e2ab4c94fcfae5a096fa74bd43bd8076ec93f3e86b4ffb7d663c",
+      "final_sha256": "835efc4cd422e2ab4c94fcfae5a096fa74bd43bd8076ec93f3e86b4ffb7d663c"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/landmark_ui.py",
       "destination": "research/rig-studio-pr02/rig_studio/landmark_ui.py",
-      "sha256": "ea881a8540e28822fac232ceee5f2c4278a2d9dd62029e1bfa3c37028b852d72"
+      "original_blob_sha256": "0a755c39c72a10f9007989b001d514231349e8a2d345ec1d58a654b29ccbd3fb",
+      "final_sha256": "0a755c39c72a10f9007989b001d514231349e8a2d345ec1d58a654b29ccbd3fb"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/landmarks.py",
       "destination": "research/rig-studio-pr02/rig_studio/landmarks.py",
-      "sha256": "8fed53f9df2e04af2478aa51e9c057484af0a065ff55fdc2dc0709b91a909b47"
+      "original_blob_sha256": "5195499dc552d9c9299519cd880528b41e0781b9ec4ffebe2f6a6298def2e6fe",
+      "final_sha256": "5195499dc552d9c9299519cd880528b41e0781b9ec4ffebe2f6a6298def2e6fe"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/live_view.py",
       "destination": "research/rig-studio-pr02/rig_studio/live_view.py",
-      "sha256": "3dbffc387b73317a7a575c2c7076ffddf6c9c5275b1347e264ad773e7c0d62ed"
+      "original_blob_sha256": "85e61a96fb1bdc8c7678c337ce619e6c7fd2d6284361a99ae9d1e6a2d38a6d87",
+      "final_sha256": "85e61a96fb1bdc8c7678c337ce619e6c7fd2d6284361a99ae9d1e6a2d38a6d87"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/model.py",
       "destination": "research/rig-studio-pr02/rig_studio/model.py",
-      "sha256": "6146aaeed5cf74a80a270611b8d76b9437cbe88b229f0033b07ecdfabecddb66"
+      "original_blob_sha256": "dcb61da90e3984eb6d50b623d5840155305e957373fe06e83ed98ac37aee3920",
+      "final_sha256": "dcb61da90e3984eb6d50b623d5840155305e957373fe06e83ed98ac37aee3920"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/modules.py",
       "destination": "research/rig-studio-pr02/rig_studio/modules.py",
-      "sha256": "5aa0b7cfdf308dd8a3358d32aeb600707aaaa6aaceb08f39847a15d78da1724f"
+      "original_blob_sha256": "d549a76ce93d7684a017e7046935649d3e263d47af5c52b6e78da42e5fffbaed",
+      "final_sha256": "d549a76ce93d7684a017e7046935649d3e263d47af5c52b6e78da42e5fffbaed"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/region_semantics.py",
       "destination": "research/rig-studio-pr02/rig_studio/region_semantics.py",
-      "sha256": "f4801615422bf43ad81eaedf556aab1b00bdb55a6ab78079c0bacb13dd495776"
+      "original_blob_sha256": "0cea535cba6b360e8ec0e617bb42774042668e408a44e4f9da70b2547477ab8e",
+      "final_sha256": "0cea535cba6b360e8ec0e617bb42774042668e408a44e4f9da70b2547477ab8e"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/rigify_candidate.py",
       "destination": "research/rig-studio-pr02/rig_studio/rigify_candidate.py",
-      "sha256": "56999f1c551ceb911c9097921021a6db355ae47932f88858bdfee8ead1a7f346"
+      "original_blob_sha256": "b0daee30b0a419ef3ec14b85a90011d9cf69530bee882ff7c0040a7b7199013c",
+      "final_sha256": "b0daee30b0a419ef3ec14b85a90011d9cf69530bee882ff7c0040a7b7199013c"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/ui.py",
       "destination": "research/rig-studio-pr02/rig_studio/ui.py",
-      "sha256": "118d2e741aa38bceb2eb1a1e890b73fe4fe28f62205f7546058033cb4a7ad8fd"
+      "original_blob_sha256": "0d6d70868e3a7baa66498f75964aba01c29b1296340029ec561385b0ffbca12c",
+      "final_sha256": "0d6d70868e3a7baa66498f75964aba01c29b1296340029ec561385b0ffbca12c"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/view.py",
       "destination": "research/rig-studio-pr02/rig_studio/view.py",
-      "sha256": "3e02d3d1bd97a4cecef593d2c2cc8f5521b45291f9752e8bdf7fe45980c4bb43"
+      "original_blob_sha256": "6f8b5fc2c94cddac45c7f3d4c992265420298f7ab961305d86cf5bf2db7e33cc",
+      "final_sha256": "6f8b5fc2c94cddac45c7f3d4c992265420298f7ab961305d86cf5bf2db7e33cc"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/weights_candidate.py",
       "destination": "research/rig-studio-pr02/rig_studio/weights_candidate.py",
-      "sha256": "03c8c55eeef4d0a580430a3358930165aafe9d3921d54e3ca59a80f01d7677cc"
+      "original_blob_sha256": "0188381f39f31dc428532d4fd0d94b72f641a7a5de413f93e69e402b9856ddae",
+      "final_sha256": "0188381f39f31dc428532d4fd0d94b72f641a7a5de413f93e69e402b9856ddae"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/window.py",
       "destination": "research/rig-studio-pr02/rig_studio/window.py",
-      "sha256": "f84440e2ce9858118ffd800fa7096366389769f33d000090e67a4b923e6bf876"
+      "original_blob_sha256": "d7e4d0bce123814b4369bf70432e921ee5c6cb942485a6edf2dc802dd548f563",
+      "final_sha256": "d7e4d0bce123814b4369bf70432e921ee5c6cb942485a6edf2dc802dd548f563"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "rig_studio/workspace.py",
       "destination": "research/rig-studio-pr02/rig_studio/workspace.py",
-      "sha256": "7b4e94d19008c1ec95f0d1e11d806f21de509539ff1ed2d7c132ca497ab65ac1"
+      "original_blob_sha256": "536aa14e0ab54408f7b598523d48a7eafeefca19f33d696e9ef553f6aec3a64b",
+      "final_sha256": "536aa14e0ab54408f7b598523d48a7eafeefca19f33d696e9ef553f6aec3a64b"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/build_extension.py",
       "destination": "research/rig-studio-pr02/scripts/build_extension.py",
-      "sha256": "86b3c79e42ead1c13ce493816f51f6fa4052c6a95703cd616095d04aa124ccd8"
+      "original_blob_sha256": "35cbe74b119ebf3b518378b729507f79cd55e3e8e90bff42331ba194cab09b32",
+      "final_sha256": "35cbe74b119ebf3b518378b729507f79cd55e3e8e90bff42331ba194cab09b32"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/install_smoke_blender.py",
       "destination": "research/rig-studio-pr02/scripts/install_smoke_blender.py",
-      "sha256": "ce49cf8547f2e8af0fd84dc0dad343397607c2bf31d980f732c62e01807c4d06"
+      "original_blob_sha256": "2cffbbb234e68eb4e854021fd9697dafaa42be3a96c2750e5f0223071e2280a2",
+      "final_sha256": "2cffbbb234e68eb4e854021fd9697dafaa42be3a96c2750e5f0223071e2280a2"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_ai_agent_camera.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_ai_agent_camera.py",
-      "sha256": "8bb3a7a71d3cbe028b70fdbe37a027b7e9b0d6bc2713bb31b829e5a0b2010e00"
+      "original_blob_sha256": "e8cf24d1f26a421458cbb0e073d5beb36bb13d2b1e590615450fd4d5a2ce2ac2",
+      "final_sha256": "e8cf24d1f26a421458cbb0e073d5beb36bb13d2b1e590615450fd4d5a2ce2ac2"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_blender.py",
-      "sha256": "dcec48d8bfcb2bcbf6de7281908e364cd359abfaccb3563a47c6121757eae7c1"
+      "original_blob_sha256": "269ee4711c5c68fb08d518baf28a5c1aa73b25a434eb2903ff454f56eed71c9e",
+      "final_sha256": "269ee4711c5c68fb08d518baf28a5c1aa73b25a434eb2903ff454f56eed71c9e"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_face_inventory_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_face_inventory_blender.py",
-      "sha256": "836fb975e163a34c2526f6b86c9d7e872b38399225cc283e833932ba02463d90"
+      "original_blob_sha256": "40cfbd4e6daea2356e4f17011ed0a5e067036779468ec1364c1e42e481f3534a",
+      "final_sha256": "40cfbd4e6daea2356e4f17011ed0a5e067036779468ec1364c1e42e481f3534a"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_face_mapping_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_face_mapping_blender.py",
-      "sha256": "4286ab61c2dea59e1887c63faf54e31d8001d036413e3a48bb0c607618da9347"
+      "original_blob_sha256": "6886db2fb4266b24e9dbbd5fd6938beaaf2bdcfcc2cbcd77711576dc40a5249f",
+      "final_sha256": "6886db2fb4266b24e9dbbd5fd6938beaaf2bdcfcc2cbcd77711576dc40a5249f"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_fit_preview_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_fit_preview_blender.py",
-      "sha256": "1fed5aee3e952f4a7d4a41dd0d2772a7559547a5ae76be8b6c7a1ce43fced2a1"
+      "original_blob_sha256": "1ab84a7501bfb6e7b413c35f7bed21b053fac61cd2d7bf49c241464959016ad0",
+      "final_sha256": "1ab84a7501bfb6e7b413c35f7bed21b053fac61cd2d7bf49c241464959016ad0"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_geometry_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_geometry_blender.py",
-      "sha256": "ea693708a83ee8588e21a8a9730f37f870e1521ad24bb0185952ee084fe2973f"
+      "original_blob_sha256": "661aacd60eafd887d244980ac7e20491c2578b7807494504f8235cc1d37174e8",
+      "final_sha256": "661aacd60eafd887d244980ac7e20491c2578b7807494504f8235cc1d37174e8"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_landmarks_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_landmarks_blender.py",
-      "sha256": "fb2df517a1a124743140316f658460858569917215695f35355eb97fc1cbc50c"
+      "original_blob_sha256": "3baffd3cd8e42b25b76daf65d5f53347ca31862e446a227457ce573af8559836",
+      "final_sha256": "3baffd3cd8e42b25b76daf65d5f53347ca31862e446a227457ce573af8559836"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_live_view_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_live_view_blender.py",
-      "sha256": "37259c928a00b926c300d0281964c66e4c4cf6af4ae879e7278af42e55fdc1ca"
+      "original_blob_sha256": "75446ea1e7ca5262a0ba979cd1d0f973230d946d6e8d783b26f7cb3272e3a46b",
+      "final_sha256": "75446ea1e7ca5262a0ba979cd1d0f973230d946d6e8d783b26f7cb3272e3a46b"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_model_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_model_blender.py",
-      "sha256": "fbf1b62636b540250201126bc34cc7dc550bab1951f47b0bf6d7507cdb55b830"
+      "original_blob_sha256": "8809c4e7efdfc2a0644f73a8a3908aba13820c37037f77d69bc9f8ec3e1f0dde",
+      "final_sha256": "8809c4e7efdfc2a0644f73a8a3908aba13820c37037f77d69bc9f8ec3e1f0dde"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_module_bind_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_module_bind_blender.py",
-      "sha256": "4febc2e0d3088d065defa9b36f9c83af35461d655c4a18c8703358e90a8b7e80"
+      "original_blob_sha256": "bdf5a925ba72a59659c057d6a252001c1c86878cb2810cc1d17cd368e95d375b",
+      "final_sha256": "bdf5a925ba72a59659c057d6a252001c1c86878cb2810cc1d17cd368e95d375b"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_regions_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_regions_blender.py",
-      "sha256": "f527fcf0f235e25ab29d9afc44a5293b452e0cdb893cd65753229424a92acfb7"
+      "original_blob_sha256": "4239bb14c574a5c2b2118648571d90e1f175999f2f114328b5e8b1015f7e26e4",
+      "final_sha256": "4239bb14c574a5c2b2118648571d90e1f175999f2f114328b5e8b1015f7e26e4"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_rigify_candidate_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_rigify_candidate_blender.py",
-      "sha256": "c04f2b09f83b8afca76c5e55eb5f55884c389c5040bcaa166db8cfdde73fbf8b"
+      "original_blob_sha256": "2d0c0942103690449ba1a284d48fed8a23d43b116d864038224049b3a2b337a5",
+      "final_sha256": "2d0c0942103690449ba1a284d48fed8a23d43b116d864038224049b3a2b337a5"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_weights_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_weights_blender.py",
-      "sha256": "4e1c24d9654fbde8818ca807fbc9d883ef7b61ab7722a7743be2eb23be615353"
+      "original_blob_sha256": "2e77d9ae39b139d5f8ae5d43300075aaea29afa47c06cc1b087880c66b8e63fb",
+      "final_sha256": "2e77d9ae39b139d5f8ae5d43300075aaea29afa47c06cc1b087880c66b8e63fb"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "scripts/smoke_window_blender.py",
       "destination": "research/rig-studio-pr02/scripts/smoke_window_blender.py",
-      "sha256": "3c1cca82bdab3e2d4d02953c22075716acdf4b6e014c3d39660eb6d4aeb37d49"
+      "original_blob_sha256": "d39cd3e1e172c2ff1f809dd905ec3a87fc570869f32221d2312e3ababb36fda5",
+      "final_sha256": "d39cd3e1e172c2ff1f809dd905ec3a87fc570869f32221d2312e3ababb36fda5"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_adapter_model_transaction.py",
       "destination": "research/rig-studio-pr02/tests/test_adapter_model_transaction.py",
-      "sha256": "510170745f0339feac0c8de2c74b51f557fcd20b95269f790ad2ae26607be685"
+      "original_blob_sha256": "1c4c2e0fd8503d3fd6be3b9d37dd5294d412bcd146454107e5079cb1024a4a0e",
+      "final_sha256": "1c4c2e0fd8503d3fd6be3b9d37dd5294d412bcd146454107e5079cb1024a4a0e"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_agent_camera.py",
       "destination": "research/rig-studio-pr02/tests/test_agent_camera.py",
-      "sha256": "9e0c0ffb95926a1d60e5ee62577d2480f8fbbcb7840857454fc944eb09acca95"
+      "original_blob_sha256": "3eebbac2f2a14c7bc7894a7c25f7e853dfff3b79f91c08f7bd6259716195e8f0",
+      "final_sha256": "3eebbac2f2a14c7bc7894a7c25f7e853dfff3b79f91c08f7bd6259716195e8f0"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_agent_view.py",
       "destination": "research/rig-studio-pr02/tests/test_agent_view.py",
-      "sha256": "a6cb96197052ecc7b851a60d813a4b016db3ef34100790969e8e55922521873a"
+      "original_blob_sha256": "9c106f68eb4a81b1803101d86c7e6da8fa878506924536ee6d3cce209d67e9be",
+      "final_sha256": "9c106f68eb4a81b1803101d86c7e6da8fa878506924536ee6d3cce209d67e9be"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_core.py",
       "destination": "research/rig-studio-pr02/tests/test_core.py",
-      "sha256": "4f5cdfe6a0a25658b45a691151cc07e5ebd0ba569c2eb4ac0f918be27fad1920"
+      "original_blob_sha256": "cc930e146744cc037cac703e9b7ea7279afdccb8ad02c84ba057118863b03105",
+      "final_sha256": "cc930e146744cc037cac703e9b7ea7279afdccb8ad02c84ba057118863b03105"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_export_plan.py",
       "destination": "research/rig-studio-pr02/tests/test_export_plan.py",
-      "sha256": "f1caf68b1348dd2fce6f0f14e30a130ed630f44e3c09376dd0281e5896f3b68c"
+      "original_blob_sha256": "cb19fb26b25461960b9870ffd03e45c9082edf2cb5de6105658138fe9ed9a261",
+      "final_sha256": "cb19fb26b25461960b9870ffd03e45c9082edf2cb5de6105658138fe9ed9a261"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_extensions.py",
       "destination": "research/rig-studio-pr02/tests/test_extensions.py",
-      "sha256": "5d3e07aab4592c6abe5a171adafefe725c500b9b06132f3b726727e7b7097b75"
+      "original_blob_sha256": "088e64fa844a914d5ee9082f51c762da11a0c31d9e08bc1ec03f53156f4b3177",
+      "final_sha256": "088e64fa844a914d5ee9082f51c762da11a0c31d9e08bc1ec03f53156f4b3177"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_face_commands.py",
       "destination": "research/rig-studio-pr02/tests/test_face_commands.py",
-      "sha256": "a41ffb74b03fb65396559d414202387c2be4f48aa675cc5995e2db38d3637c24"
+      "original_blob_sha256": "c9faabec61f0a18da336806b107da3de9836b61bd9f4aa6f59e5b39752c84983",
+      "final_sha256": "c9faabec61f0a18da336806b107da3de9836b61bd9f4aa6f59e5b39752c84983"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_face_inventory.py",
       "destination": "research/rig-studio-pr02/tests/test_face_inventory.py",
-      "sha256": "69c8bcdc60d138d278de018c1b70d2a4a6647f399953f970a271ffac0e93db94"
+      "original_blob_sha256": "bfd06940371482e0e5a173f65db62e8f017287afcfbb2c6f501d779a59ddc2bb",
+      "final_sha256": "bfd06940371482e0e5a173f65db62e8f017287afcfbb2c6f501d779a59ddc2bb"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_face_mapping.py",
       "destination": "research/rig-studio-pr02/tests/test_face_mapping.py",
-      "sha256": "fdc1a5a38877c1f61839fd484ca44559952170a7940ab826a73dbd199c4b74ae"
+      "original_blob_sha256": "c29b8a3973f5d0c5fb79e0d253c667ea30f7820c903be782eb93f19b4b5f56e8",
+      "final_sha256": "c29b8a3973f5d0c5fb79e0d253c667ea30f7820c903be782eb93f19b4b5f56e8"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_fit_plan.py",
       "destination": "research/rig-studio-pr02/tests/test_fit_plan.py",
-      "sha256": "52d388ed440d7ffd88923188eff2d2eacf14585bd5a9d77e1bebefc01a43659d"
+      "original_blob_sha256": "9de2950a71b59cbeed1a067f2739a5a1c46321121c85b3098132075edaf7393b",
+      "final_sha256": "9de2950a71b59cbeed1a067f2739a5a1c46321121c85b3098132075edaf7393b"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_geometry_suggestion.py",
       "destination": "research/rig-studio-pr02/tests/test_geometry_suggestion.py",
-      "sha256": "9f46c914103ce26ea1b69c7c139dc6f1209b6ed12d84c5dce22b159d06f35ac6"
+      "original_blob_sha256": "62186372296e4475f946d85f3f82fb12047a8af060c7c060b591f6dbc2d142d8",
+      "final_sha256": "62186372296e4475f946d85f3f82fb12047a8af060c7c060b591f6dbc2d142d8"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_geometry_suggestion_host.py",
       "destination": "research/rig-studio-pr02/tests/test_geometry_suggestion_host.py",
-      "sha256": "10f4ac9e2c1d52b4c05d4ff79cc8dc1272624bd2be2c24bcc9ab18ba26efffd0"
+      "original_blob_sha256": "096b312d44d8a940d5141d334af85f69cafd28b1ee235afb97dfcebf3a38ab54",
+      "final_sha256": "096b312d44d8a940d5141d334af85f69cafd28b1ee235afb97dfcebf3a38ab54"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_landmark_ui.py",
       "destination": "research/rig-studio-pr02/tests/test_landmark_ui.py",
-      "sha256": "14ccbade1c8ad623f863c9ec5494b2da3b11645bf3e2cf148a3f20332bcaba64"
+      "original_blob_sha256": "fa9b7e10ee2d2015066b2dbbc9b6827892fa530251aaa4f3936849c6797e4df6",
+      "final_sha256": "fa9b7e10ee2d2015066b2dbbc9b6827892fa530251aaa4f3936849c6797e4df6"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_landmarks.py",
       "destination": "research/rig-studio-pr02/tests/test_landmarks.py",
-      "sha256": "60dbb2ae513f2e8db2533e9c709d408d2ef167dfecda7e8f6c38262c808bae50"
+      "original_blob_sha256": "c7e824b251f2ce7c9d1707f35176947b7ed32e1e2e4830f72bf986921266eb94",
+      "final_sha256": "c7e824b251f2ce7c9d1707f35176947b7ed32e1e2e4830f72bf986921266eb94"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_live_view.py",
       "destination": "research/rig-studio-pr02/tests/test_live_view.py",
-      "sha256": "e08f345fc6f584c7371d25d4e1ee01cf0b4e3d5363eef68fe364ad24bed53a50"
+      "original_blob_sha256": "f26fd804b900d8c5bf9b02b2d85ebbf6a208a2310f1a4138bf4f7c38344a83ee",
+      "final_sha256": "f26fd804b900d8c5bf9b02b2d85ebbf6a208a2310f1a4138bf4f7c38344a83ee"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_model_integrity.py",
       "destination": "research/rig-studio-pr02/tests/test_model_integrity.py",
-      "sha256": "c98318ceb305fd0880f4d2a93464b87f6e4941dbebfd0f261951e75d573f5fdb"
+      "original_blob_sha256": "34709cb7b8056842d7cf189437a908ff1a5ca8828f5a470d32f3c70634333abf",
+      "final_sha256": "34709cb7b8056842d7cf189437a908ff1a5ca8828f5a470d32f3c70634333abf"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_model_working.py",
       "destination": "research/rig-studio-pr02/tests/test_model_working.py",
-      "sha256": "6a43866b4652514e0c2b872197f49699568baa61b0dac962ab93e194cbbd246f"
+      "original_blob_sha256": "460aa1b8d4ed4e7260ef1509e6d34c115424c5cbc1128d098a1d17dccf59b8bd",
+      "final_sha256": "460aa1b8d4ed4e7260ef1509e6d34c115424c5cbc1128d098a1d17dccf59b8bd"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_module_ui.py",
       "destination": "research/rig-studio-pr02/tests/test_module_ui.py",
-      "sha256": "491d78efbe74d83591298f01266d93ad90e8b894246c18baa71059908f9fb8be"
+      "original_blob_sha256": "99f867a3a7085df3c49b73744d6597274b1d583177e271c77adc6e75d6569188",
+      "final_sha256": "99f867a3a7085df3c49b73744d6597274b1d583177e271c77adc6e75d6569188"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_modules.py",
       "destination": "research/rig-studio-pr02/tests/test_modules.py",
-      "sha256": "d8693aabe0c83686b228cd38a09d017635eb97bf693f73f79546cc9e0c0d6062"
+      "original_blob_sha256": "957060e148ee3610738c374cbda6884e1eae9c439427b1688d2c9c84e746f2fb",
+      "final_sha256": "957060e148ee3610738c374cbda6884e1eae9c439427b1688d2c9c84e746f2fb"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_proposals.py",
       "destination": "research/rig-studio-pr02/tests/test_proposals.py",
-      "sha256": "d876dd382ca6b6474bdcce6a447a54a2b8b5177538fcf829a85404ae76cfb348"
+      "original_blob_sha256": "eb7285c4040ff31af9704a4d7c7f7ac3ebed6a3d890fa861ad33ba529c0ec4f4",
+      "final_sha256": "eb7285c4040ff31af9704a4d7c7f7ac3ebed6a3d890fa861ad33ba529c0ec4f4"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_region_semantics.py",
       "destination": "research/rig-studio-pr02/tests/test_region_semantics.py",
-      "sha256": "dfaf726fa899984c2bcdc38d021731fef654ed7892316e57bb6c07287ad98aa2"
+      "original_blob_sha256": "03da21a6762979cc0162327cf249ef53406c16fe8fc0423dd82b53f487137cd2",
+      "final_sha256": "03da21a6762979cc0162327cf249ef53406c16fe8fc0423dd82b53f487137cd2"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_rigify_candidate.py",
       "destination": "research/rig-studio-pr02/tests/test_rigify_candidate.py",
-      "sha256": "c9b75a4a3af20d2682d10eb2787e2abacc7673cab11e642c50b37eec4189860e"
+      "original_blob_sha256": "583547a4615c70958613613d2464e662c03fd21e2ce54c347352fb7f43540262",
+      "final_sha256": "583547a4615c70958613613d2464e662c03fd21e2ce54c347352fb7f43540262"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_weights_candidate.py",
       "destination": "research/rig-studio-pr02/tests/test_weights_candidate.py",
-      "sha256": "34ad8f834b39357306c9c7733220a5e8a754b92c49f4744b3a78481387f85013"
+      "original_blob_sha256": "7ac01afb4eefce1638636533fb48b1cd83c770e1adf6bb0dfa7ac51c242092b2",
+      "final_sha256": "7ac01afb4eefce1638636533fb48b1cd83c770e1adf6bb0dfa7ac51c242092b2"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_window.py",
       "destination": "research/rig-studio-pr02/tests/test_window.py",
-      "sha256": "5604b6454f42c2ce3a023d9e7d97988916bede1c7b6b95ed201ba96b84dd9fa8"
+      "original_blob_sha256": "88683e2dd41b0a90b12dc949d0235dcbffa42e2a9836a76e2f17ff17e1b3c677",
+      "final_sha256": "88683e2dd41b0a90b12dc949d0235dcbffa42e2a9836a76e2f17ff17e1b3c677"
     },
     {
       "pr": 2,
       "commit": "f26e71cb4f37fb1a9c0a3f56f5f072ae4892b4b5",
       "source": "tests/test_workspace.py",
       "destination": "research/rig-studio-pr02/tests/test_workspace.py",
-      "sha256": "03a7b2d16f4aeba9a0ce110aa43d4323f295256e964bb9d5c9fff347a1bbd730"
+      "original_blob_sha256": "82c94c8328f9a4b9654c2d20302fa836011b578350b45cf10935c1933663096b",
+      "final_sha256": "82c94c8328f9a4b9654c2d20302fa836011b578350b45cf10935c1933663096b"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": ".gitignore",
       "destination": "research/rig-studio-pr03/.gitignore",
-      "sha256": "f7ca57a6f532d9390e833fc21923ad8df5f2273094491466463316daa1c7f382"
+      "original_blob_sha256": "dfe4775c9451240976fd417a8c0d4a7c8610f909acc7d71466d165a82e37b441",
+      "final_sha256": "dfe4775c9451240976fd417a8c0d4a7c8610f909acc7d71466d165a82e37b441"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "AGENTS.md",
       "destination": "research/rig-studio-pr03/AGENTS.md",
-      "sha256": "42d93a6c31c0522f8fd51073a9e2fc7fcabccd10699a96d7a64f71d13d2bb615"
+      "original_blob_sha256": "f25981b16b97b197790560fb5768f041fb97665452cbb285c4f457572c9a2662",
+      "final_sha256": "f25981b16b97b197790560fb5768f041fb97665452cbb285c4f457572c9a2662"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "LICENSE",
       "destination": "research/rig-studio-pr03/LICENSE",
-      "sha256": "230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809"
+      "original_blob_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "final_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "README.md",
       "destination": "research/rig-studio-pr03/README.md",
-      "sha256": "d5e2ca96dc5d7b32bbb54b486e967517386cdbda91a0f1901352dae89b1e78d2"
+      "original_blob_sha256": "6eef02caafe6bceea06b89d850e4a7d633c69fcf0818b215477b45be2a2901c3",
+      "final_sha256": "6eef02caafe6bceea06b89d850e4a7d633c69fcf0818b215477b45be2a2901c3"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "TASKS.md",
       "destination": "research/rig-studio-pr03/TASKS.md",
-      "sha256": "b765b95b7ec0a3f893eac2c8075303f912d8d8da86a228c5be39122a0578b440"
+      "original_blob_sha256": "90090927914c98d014664d46b91273357ee7ed203fc674cd72de67cc1d4e5dc4",
+      "final_sha256": "90090927914c98d014664d46b91273357ee7ed203fc674cd72de67cc1d4e5dc4"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "__init__.py",
       "destination": "research/rig-studio-pr03/__init__.py",
-      "sha256": "6d355356470c8e9f35d0ef9999df7c1a3dae245926ad9eafd9fee5f7808ff0ad"
+      "original_blob_sha256": "2b63760b74b4e2ff347a7ef192317b6f971ebf98d03adb3c4d9d31eb5148a09c",
+      "final_sha256": "2b63760b74b4e2ff347a7ef192317b6f971ebf98d03adb3c4d9d31eb5148a09c"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "blender_manifest.toml",
       "destination": "research/rig-studio-pr03/blender_manifest.toml",
-      "sha256": "144e2267fb19e9363eda12354f5f5ca37027b02af85943e6f227ec2b2c1ec8a6"
+      "original_blob_sha256": "936efbdbcbe59ff0db98ab078706babff74b33a320c259bcd2c836808bfd549d",
+      "final_sha256": "936efbdbcbe59ff0db98ab078706babff74b33a320c259bcd2c836808bfd549d"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "docs/AI_AGENT_CAMERA_SPEC.md",
       "destination": "research/rig-studio-pr03/docs/AI_AGENT_CAMERA_SPEC.md",
-      "sha256": "bd982141bd928b92ba44522866e2237c443e14612949d76fe64bfd0188393c18"
+      "original_blob_sha256": "31bc68775491cb22020489a1e7f1c9e26a3fa044920a7ffb7bf3bc53e669abe2",
+      "final_sha256": "31bc68775491cb22020489a1e7f1c9e26a3fa044920a7ffb7bf3bc53e669abe2"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "docs/BRIDGE_SCENE_INSPECTOR_MVP.md",
       "destination": "research/rig-studio-pr03/docs/BRIDGE_SCENE_INSPECTOR_MVP.md",
-      "sha256": "e89fdd76d0d2b1c624e9f16fda7b784fb7d33fa8084478486c8237667b38f6a6"
+      "original_blob_sha256": "ba4862667b165ee586474fe7c68a9ee8358f8dce2b9c336fbb99f4877e88897b",
+      "final_sha256": "ba4862667b165ee586474fe7c68a9ee8358f8dce2b9c336fbb99f4877e88897b"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "docs/INSTALLED_ADDONS_MANIFEST.md",
       "destination": "research/rig-studio-pr03/docs/INSTALLED_ADDONS_MANIFEST.md",
-      "sha256": "8377dd61cf3f1352806c3297517c96d730319137730c965c5af396604cad134f"
+      "original_blob_sha256": "63c031d9c8bf5033e2ddc5678a6443b01afd2c4e6e144413c87138f7d2d95c6d",
+      "final_sha256": "63c031d9c8bf5033e2ddc5678a6443b01afd2c4e6e144413c87138f7d2d95c6d"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "docs/PROPOSAL_BLENDER_AI_BRIDGE_CHARACTER_STUDIO.md",
       "destination": "research/rig-studio-pr03/docs/PROPOSAL_BLENDER_AI_BRIDGE_CHARACTER_STUDIO.md",
-      "sha256": "0840c2ac295dc4d8f4260e6f05b92905523d9fe89f26746a15e196e1796a36a2"
+      "original_blob_sha256": "047fda34c78329f5419f37a52227c420e42e194796f64b1b799fd3978315753e",
+      "final_sha256": "047fda34c78329f5419f37a52227c420e42e194796f64b1b799fd3978315753e"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "docs/PROVENANCE.md",
       "destination": "research/rig-studio-pr03/docs/PROVENANCE.md",
-      "sha256": "67897b6effe060ac17c86108dae950c331dc172ffdd03c7ca27417315b810fe7"
+      "original_blob_sha256": "fcdbf24189deac34ba36e70b44d576e0be9c0da1d7dbe54091ae77d8776ea336",
+      "final_sha256": "fcdbf24189deac34ba36e70b44d576e0be9c0da1d7dbe54091ae77d8776ea336"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "docs/RING_GUIDE_RESEARCH.md",
       "destination": "research/rig-studio-pr03/docs/RING_GUIDE_RESEARCH.md",
-      "sha256": "f22f6db7c47ebf6af40eea0637375b18a6ac5f77c388db01f907c5cd18e8a1c0"
+      "original_blob_sha256": "6a0011c6aee337e901280d9fc5518b11f62d8a716396f8d7ff2750f9ac1bb6c1",
+      "final_sha256": "6a0011c6aee337e901280d9fc5518b11f62d8a716396f8d7ff2750f9ac1bb6c1"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "docs/SPECIFICATION.md",
       "destination": "research/rig-studio-pr03/docs/SPECIFICATION.md",
-      "sha256": "81e67445e315c71ef2d46ad1b6c1df12521a76be18a18cf643e8b6c02b1d56cf"
+      "original_blob_sha256": "89db7b59626871b3314f3bc20e15ab113439862257c6a6a9e82b0b3e74a0f91b",
+      "final_sha256": "89db7b59626871b3314f3bc20e15ab113439862257c6a6a9e82b0b3e74a0f91b"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "docs/installed_addons_full.json",
       "destination": "research/rig-studio-pr03/docs/installed_addons_full.json",
-      "sha256": "5a598459961e6dd2cb7e073439a6edf594303b5e5d83aae42e2ba09c1ec3674f"
+      "original_blob_sha256": "4e75420dc6d497145b95450bcce170329b0840dc5f6c4b7a8e39fc3da2364d7b",
+      "final_sha256": "4e75420dc6d497145b95450bcce170329b0840dc5f6c4b7a8e39fc3da2364d7b"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/__init__.py",
       "destination": "research/rig-studio-pr03/rig_studio/__init__.py",
-      "sha256": "95255052ba82c582703393cd6f29b2220bd1f6d798343ea266fe8f3551408498"
+      "original_blob_sha256": "900e1b0f1446aa35724457bfad8f2c97d5059d1aeaa5620d962860824a6fb6ab",
+      "final_sha256": "900e1b0f1446aa35724457bfad8f2c97d5059d1aeaa5620d962860824a6fb6ab"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/adapter.py",
       "destination": "research/rig-studio-pr03/rig_studio/adapter.py",
-      "sha256": "779c5d720d135e7c1b11e3134dae406c750819a0dc55ef6e93ae03a35eb9c511"
+      "original_blob_sha256": "e5b0ac89cb4fa3cc35802f08efb2bdbab2dfa473f5c740c2f603cd3894913bf9",
+      "final_sha256": "e5b0ac89cb4fa3cc35802f08efb2bdbab2dfa473f5c740c2f603cd3894913bf9"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/agent_view.py",
       "destination": "research/rig-studio-pr03/rig_studio/agent_view.py",
-      "sha256": "e07a6ddf4e7239a649a020a142de35ab071e82be3958a6d8c04b300665805005"
+      "original_blob_sha256": "9fed097c6c234657504b99d7efc5db9a377d8fb5c096799dc489d1818e5e64a3",
+      "final_sha256": "9fed097c6c234657504b99d7efc5db9a377d8fb5c096799dc489d1818e5e64a3"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ai_bridge/__init__.py",
       "destination": "research/rig-studio-pr03/rig_studio/ai_bridge/__init__.py",
-      "sha256": "ba2f57daeca7c3fb2ad50aad75992dfb85c928345918da8bbda7bd08a038e061"
+      "original_blob_sha256": "42c618aa4cab373529524fd58c6f26b8c84d56ffef17b2db1edc2df3be914c8d",
+      "final_sha256": "42c618aa4cab373529524fd58c6f26b8c84d56ffef17b2db1edc2df3be914c8d"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ai_bridge/blender_manifest.toml",
       "destination": "research/rig-studio-pr03/rig_studio/ai_bridge/blender_manifest.toml",
-      "sha256": "f2ef432716259ab35636498db956857fb9cd7d4e3340b64b9944a681fcadefcc"
+      "original_blob_sha256": "a900ebe32edef023b7906737f0a3b4f98e962c1968d2273ec5b7a2cbe0490b40",
+      "final_sha256": "a900ebe32edef023b7906737f0a3b4f98e962c1968d2273ec5b7a2cbe0490b40"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ai_bridge/capture_output.py",
       "destination": "research/rig-studio-pr03/rig_studio/ai_bridge/capture_output.py",
-      "sha256": "72912f37a5caf87edb77a1c5764a3ebe4bc0c645937d24e5158526036671e9f6"
+      "original_blob_sha256": "437c783fc8647e35653435d624f983252b4e5463293b47399652306723377105",
+      "final_sha256": "437c783fc8647e35653435d624f983252b4e5463293b47399652306723377105"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ai_bridge/cli.py",
       "destination": "research/rig-studio-pr03/rig_studio/ai_bridge/cli.py",
-      "sha256": "ec5fdec00abf68cc9436dee9caf40d30a9f9b3494050521c8a990a5dabf9635b"
+      "original_blob_sha256": "a3d2e3cd2d1e13662b05e0084b2b59ad37d38113fc697597d1962086056f0dfc",
+      "final_sha256": "a3d2e3cd2d1e13662b05e0084b2b59ad37d38113fc697597d1962086056f0dfc"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ai_bridge/deferred_tool.py",
       "destination": "research/rig-studio-pr03/rig_studio/ai_bridge/deferred_tool.py",
-      "sha256": "5e476e7251f227477b6fe2b9eb132adfbabdccd2bf0200a8c6f331e27c23d106"
+      "original_blob_sha256": "6b5800821fff590466f70632d9faa8c76c263678de8baed28c1f41dc120489b5",
+      "final_sha256": "6b5800821fff590466f70632d9faa8c76c263678de8baed28c1f41dc120489b5"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ai_bridge/execute_blocking.py",
       "destination": "research/rig-studio-pr03/rig_studio/ai_bridge/execute_blocking.py",
-      "sha256": "2b40ac24dfe910b015b33ff80b1e3cb768bd5dc1efa0569665b63ea9376bae2c"
+      "original_blob_sha256": "3cd5d65cbb8dae1d61a13a7ba32c21c8f7f0f13375ac714b41e51e90c0a4c875",
+      "final_sha256": "3cd5d65cbb8dae1d61a13a7ba32c21c8f7f0f13375ac714b41e51e90c0a4c875"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ai_bridge/execute_interactive.py",
       "destination": "research/rig-studio-pr03/rig_studio/ai_bridge/execute_interactive.py",
-      "sha256": "02d3823596fc60a5afe6ac345a7588d075ebd1c11d40b3908f4954dc749d5dc6"
+      "original_blob_sha256": "015bd8342fba3dcbb1fca7fd534021cfe5dbd18e6da392648c42b038eb1aa266",
+      "final_sha256": "015bd8342fba3dcbb1fca7fd534021cfe5dbd18e6da392648c42b038eb1aa266"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ai_bridge/mcp_to_blender_server.py",
       "destination": "research/rig-studio-pr03/rig_studio/ai_bridge/mcp_to_blender_server.py",
-      "sha256": "0251a5256548c0a4d114affae02b396dd70cca910f16ec56ac605407e20581e6"
+      "original_blob_sha256": "eafb5d6ebe8817cd9f06539c2bdd03ff3fd588e023d9be801cb5e126aecb000e",
+      "final_sha256": "eafb5d6ebe8817cd9f06539c2bdd03ff3fd588e023d9be801cb5e126aecb000e"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ai_bridge/weak_sandbox.py",
       "destination": "research/rig-studio-pr03/rig_studio/ai_bridge/weak_sandbox.py",
-      "sha256": "f2663aafd777656eae12a32263d2c7637269acd5f2c3e98ab45b01e25366873b"
+      "original_blob_sha256": "0bf7a6b4bf0be7ab16a758d38c386e930b9d7de44c3f12550feff235e0ecc47b",
+      "final_sha256": "0bf7a6b4bf0be7ab16a758d38c386e930b9d7de44c3f12550feff235e0ecc47b"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/core.py",
       "destination": "research/rig-studio-pr03/rig_studio/core.py",
-      "sha256": "abc63ab29d2f8fca24c80646f41998f05426e691c7bdf5226bd23e31eefe871f"
+      "original_blob_sha256": "c74858ae6f38d78534e1aec7f02f7eac8def240c24274f66b42e11ffa1e1e91f",
+      "final_sha256": "c74858ae6f38d78534e1aec7f02f7eac8def240c24274f66b42e11ffa1e1e91f"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/export_plan.py",
       "destination": "research/rig-studio-pr03/rig_studio/export_plan.py",
-      "sha256": "ac27f7cdfaa46afcb95d52d9a7150b1610d19057f7309a7d72095df62ad52d41"
+      "original_blob_sha256": "08036fa0a6e4d95e76a4d4d70cdf56d94fa0f1747f19798467b8a3756f1b85c3",
+      "final_sha256": "08036fa0a6e4d95e76a4d4d70cdf56d94fa0f1747f19798467b8a3756f1b85c3"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/extensions.py",
       "destination": "research/rig-studio-pr03/rig_studio/extensions.py",
-      "sha256": "45a853fbf3dff1940d0cd5ce50f11f3f4496c89cd1a2baa6af08562f56b12b6e"
+      "original_blob_sha256": "93c18d2febe77755731ff16a379839a2c6edce103209d303d7d59b9db06ff9a8",
+      "final_sha256": "93c18d2febe77755731ff16a379839a2c6edce103209d303d7d59b9db06ff9a8"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/face_inventory.py",
       "destination": "research/rig-studio-pr03/rig_studio/face_inventory.py",
-      "sha256": "a3c6caa6e0cab8001211c3c7366599660e8843a9dbbcd744142c9d70952241db"
+      "original_blob_sha256": "b728402dbb002f6c25797632ae624396a29dfb4123951ab5309d80740d197965",
+      "final_sha256": "b728402dbb002f6c25797632ae624396a29dfb4123951ab5309d80740d197965"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/face_mapping.py",
       "destination": "research/rig-studio-pr03/rig_studio/face_mapping.py",
-      "sha256": "88c1d48e9b79ee0eb978330cad2dcb4b9c850822dd64d5a2d6e6246a4ce8773a"
+      "original_blob_sha256": "6050fda251ee169a7d7dfd4242ab037f634e8dfb1cd978c1d1d69b30f26308fd",
+      "final_sha256": "6050fda251ee169a7d7dfd4242ab037f634e8dfb1cd978c1d1d69b30f26308fd"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/fit_plan.py",
       "destination": "research/rig-studio-pr03/rig_studio/fit_plan.py",
-      "sha256": "89743364e5ab853c99554aeecd426b823261b29b3d10c56b63e6c1a83ec713ab"
+      "original_blob_sha256": "13a4c05d5cb3a8976befd94134fc73de42a5b2087cf702e5dbc0fb39f1413a06",
+      "final_sha256": "13a4c05d5cb3a8976befd94134fc73de42a5b2087cf702e5dbc0fb39f1413a06"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/geometry_suggestion.py",
       "destination": "research/rig-studio-pr03/rig_studio/geometry_suggestion.py",
-      "sha256": "030a0a53f54ca477bae06a82f473afb96838f7c38121693e9ab13de282e07ca3"
+      "original_blob_sha256": "4645b57328bebd59db15ff8e5069301040fb9d55643cd6104b858280c74bb35f",
+      "final_sha256": "4645b57328bebd59db15ff8e5069301040fb9d55643cd6104b858280c74bb35f"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/geometry_suggestion_host.py",
       "destination": "research/rig-studio-pr03/rig_studio/geometry_suggestion_host.py",
-      "sha256": "028d8732c31087ea317354b293e549ff00d70cf515a069fd8e22eb6601a7ea5c"
+      "original_blob_sha256": "835efc4cd422e2ab4c94fcfae5a096fa74bd43bd8076ec93f3e86b4ffb7d663c",
+      "final_sha256": "835efc4cd422e2ab4c94fcfae5a096fa74bd43bd8076ec93f3e86b4ffb7d663c"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/landmark_ui.py",
       "destination": "research/rig-studio-pr03/rig_studio/landmark_ui.py",
-      "sha256": "ea881a8540e28822fac232ceee5f2c4278a2d9dd62029e1bfa3c37028b852d72"
+      "original_blob_sha256": "0a755c39c72a10f9007989b001d514231349e8a2d345ec1d58a654b29ccbd3fb",
+      "final_sha256": "0a755c39c72a10f9007989b001d514231349e8a2d345ec1d58a654b29ccbd3fb"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/landmarks.py",
       "destination": "research/rig-studio-pr03/rig_studio/landmarks.py",
-      "sha256": "8fed53f9df2e04af2478aa51e9c057484af0a065ff55fdc2dc0709b91a909b47"
+      "original_blob_sha256": "5195499dc552d9c9299519cd880528b41e0781b9ec4ffebe2f6a6298def2e6fe",
+      "final_sha256": "5195499dc552d9c9299519cd880528b41e0781b9ec4ffebe2f6a6298def2e6fe"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/live_view.py",
       "destination": "research/rig-studio-pr03/rig_studio/live_view.py",
-      "sha256": "3dbffc387b73317a7a575c2c7076ffddf6c9c5275b1347e264ad773e7c0d62ed"
+      "original_blob_sha256": "85e61a96fb1bdc8c7678c337ce619e6c7fd2d6284361a99ae9d1e6a2d38a6d87",
+      "final_sha256": "85e61a96fb1bdc8c7678c337ce619e6c7fd2d6284361a99ae9d1e6a2d38a6d87"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/model.py",
       "destination": "research/rig-studio-pr03/rig_studio/model.py",
-      "sha256": "6146aaeed5cf74a80a270611b8d76b9437cbe88b229f0033b07ecdfabecddb66"
+      "original_blob_sha256": "dcb61da90e3984eb6d50b623d5840155305e957373fe06e83ed98ac37aee3920",
+      "final_sha256": "dcb61da90e3984eb6d50b623d5840155305e957373fe06e83ed98ac37aee3920"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/modules.py",
       "destination": "research/rig-studio-pr03/rig_studio/modules.py",
-      "sha256": "5aa0b7cfdf308dd8a3358d32aeb600707aaaa6aaceb08f39847a15d78da1724f"
+      "original_blob_sha256": "d549a76ce93d7684a017e7046935649d3e263d47af5c52b6e78da42e5fffbaed",
+      "final_sha256": "d549a76ce93d7684a017e7046935649d3e263d47af5c52b6e78da42e5fffbaed"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/region_semantics.py",
       "destination": "research/rig-studio-pr03/rig_studio/region_semantics.py",
-      "sha256": "f4801615422bf43ad81eaedf556aab1b00bdb55a6ab78079c0bacb13dd495776"
+      "original_blob_sha256": "0cea535cba6b360e8ec0e617bb42774042668e408a44e4f9da70b2547477ab8e",
+      "final_sha256": "0cea535cba6b360e8ec0e617bb42774042668e408a44e4f9da70b2547477ab8e"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/rigify_candidate.py",
       "destination": "research/rig-studio-pr03/rig_studio/rigify_candidate.py",
-      "sha256": "56999f1c551ceb911c9097921021a6db355ae47932f88858bdfee8ead1a7f346"
+      "original_blob_sha256": "b0daee30b0a419ef3ec14b85a90011d9cf69530bee882ff7c0040a7b7199013c",
+      "final_sha256": "b0daee30b0a419ef3ec14b85a90011d9cf69530bee882ff7c0040a7b7199013c"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/scene_inspector.py",
       "destination": "research/rig-studio-pr03/rig_studio/scene_inspector.py",
-      "sha256": "428fc251c87352a2be4c49e909ddc2b43f88b053e2cb7fb5cd197329104b8c3a"
+      "original_blob_sha256": "93ccb4c1c14282f0b0551ec06200557d8281ff34aa19174827389fac47699e6a",
+      "final_sha256": "93ccb4c1c14282f0b0551ec06200557d8281ff34aa19174827389fac47699e6a"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/ui.py",
       "destination": "research/rig-studio-pr03/rig_studio/ui.py",
-      "sha256": "118d2e741aa38bceb2eb1a1e890b73fe4fe28f62205f7546058033cb4a7ad8fd"
+      "original_blob_sha256": "0d6d70868e3a7baa66498f75964aba01c29b1296340029ec561385b0ffbca12c",
+      "final_sha256": "0d6d70868e3a7baa66498f75964aba01c29b1296340029ec561385b0ffbca12c"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/view.py",
       "destination": "research/rig-studio-pr03/rig_studio/view.py",
-      "sha256": "3e02d3d1bd97a4cecef593d2c2cc8f5521b45291f9752e8bdf7fe45980c4bb43"
+      "original_blob_sha256": "6f8b5fc2c94cddac45c7f3d4c992265420298f7ab961305d86cf5bf2db7e33cc",
+      "final_sha256": "6f8b5fc2c94cddac45c7f3d4c992265420298f7ab961305d86cf5bf2db7e33cc"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/weights_candidate.py",
       "destination": "research/rig-studio-pr03/rig_studio/weights_candidate.py",
-      "sha256": "03c8c55eeef4d0a580430a3358930165aafe9d3921d54e3ca59a80f01d7677cc"
+      "original_blob_sha256": "0188381f39f31dc428532d4fd0d94b72f641a7a5de413f93e69e402b9856ddae",
+      "final_sha256": "0188381f39f31dc428532d4fd0d94b72f641a7a5de413f93e69e402b9856ddae"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/window.py",
       "destination": "research/rig-studio-pr03/rig_studio/window.py",
-      "sha256": "f84440e2ce9858118ffd800fa7096366389769f33d000090e67a4b923e6bf876"
+      "original_blob_sha256": "d7e4d0bce123814b4369bf70432e921ee5c6cb942485a6edf2dc802dd548f563",
+      "final_sha256": "d7e4d0bce123814b4369bf70432e921ee5c6cb942485a6edf2dc802dd548f563"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "rig_studio/workspace.py",
       "destination": "research/rig-studio-pr03/rig_studio/workspace.py",
-      "sha256": "7b4e94d19008c1ec95f0d1e11d806f21de509539ff1ed2d7c132ca497ab65ac1"
+      "original_blob_sha256": "536aa14e0ab54408f7b598523d48a7eafeefca19f33d696e9ef553f6aec3a64b",
+      "final_sha256": "536aa14e0ab54408f7b598523d48a7eafeefca19f33d696e9ef553f6aec3a64b"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/build_extension.py",
       "destination": "research/rig-studio-pr03/scripts/build_extension.py",
-      "sha256": "86b3c79e42ead1c13ce493816f51f6fa4052c6a95703cd616095d04aa124ccd8"
+      "original_blob_sha256": "35cbe74b119ebf3b518378b729507f79cd55e3e8e90bff42331ba194cab09b32",
+      "final_sha256": "35cbe74b119ebf3b518378b729507f79cd55e3e8e90bff42331ba194cab09b32"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/install_smoke_blender.py",
       "destination": "research/rig-studio-pr03/scripts/install_smoke_blender.py",
-      "sha256": "ce49cf8547f2e8af0fd84dc0dad343397607c2bf31d980f732c62e01807c4d06"
+      "original_blob_sha256": "2cffbbb234e68eb4e854021fd9697dafaa42be3a96c2750e5f0223071e2280a2",
+      "final_sha256": "2cffbbb234e68eb4e854021fd9697dafaa42be3a96c2750e5f0223071e2280a2"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_blender.py",
-      "sha256": "dcec48d8bfcb2bcbf6de7281908e364cd359abfaccb3563a47c6121757eae7c1"
+      "original_blob_sha256": "269ee4711c5c68fb08d518baf28a5c1aa73b25a434eb2903ff454f56eed71c9e",
+      "final_sha256": "269ee4711c5c68fb08d518baf28a5c1aa73b25a434eb2903ff454f56eed71c9e"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_face_inventory_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_face_inventory_blender.py",
-      "sha256": "836fb975e163a34c2526f6b86c9d7e872b38399225cc283e833932ba02463d90"
+      "original_blob_sha256": "40cfbd4e6daea2356e4f17011ed0a5e067036779468ec1364c1e42e481f3534a",
+      "final_sha256": "40cfbd4e6daea2356e4f17011ed0a5e067036779468ec1364c1e42e481f3534a"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_face_mapping_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_face_mapping_blender.py",
-      "sha256": "4286ab61c2dea59e1887c63faf54e31d8001d036413e3a48bb0c607618da9347"
+      "original_blob_sha256": "6886db2fb4266b24e9dbbd5fd6938beaaf2bdcfcc2cbcd77711576dc40a5249f",
+      "final_sha256": "6886db2fb4266b24e9dbbd5fd6938beaaf2bdcfcc2cbcd77711576dc40a5249f"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_fit_preview_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_fit_preview_blender.py",
-      "sha256": "1fed5aee3e952f4a7d4a41dd0d2772a7559547a5ae76be8b6c7a1ce43fced2a1"
+      "original_blob_sha256": "1ab84a7501bfb6e7b413c35f7bed21b053fac61cd2d7bf49c241464959016ad0",
+      "final_sha256": "1ab84a7501bfb6e7b413c35f7bed21b053fac61cd2d7bf49c241464959016ad0"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_geometry_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_geometry_blender.py",
-      "sha256": "ea693708a83ee8588e21a8a9730f37f870e1521ad24bb0185952ee084fe2973f"
+      "original_blob_sha256": "661aacd60eafd887d244980ac7e20491c2578b7807494504f8235cc1d37174e8",
+      "final_sha256": "661aacd60eafd887d244980ac7e20491c2578b7807494504f8235cc1d37174e8"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_landmarks_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_landmarks_blender.py",
-      "sha256": "fb2df517a1a124743140316f658460858569917215695f35355eb97fc1cbc50c"
+      "original_blob_sha256": "3baffd3cd8e42b25b76daf65d5f53347ca31862e446a227457ce573af8559836",
+      "final_sha256": "3baffd3cd8e42b25b76daf65d5f53347ca31862e446a227457ce573af8559836"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_live_view_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_live_view_blender.py",
-      "sha256": "37259c928a00b926c300d0281964c66e4c4cf6af4ae879e7278af42e55fdc1ca"
+      "original_blob_sha256": "75446ea1e7ca5262a0ba979cd1d0f973230d946d6e8d783b26f7cb3272e3a46b",
+      "final_sha256": "75446ea1e7ca5262a0ba979cd1d0f973230d946d6e8d783b26f7cb3272e3a46b"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_model_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_model_blender.py",
-      "sha256": "fbf1b62636b540250201126bc34cc7dc550bab1951f47b0bf6d7507cdb55b830"
+      "original_blob_sha256": "8809c4e7efdfc2a0644f73a8a3908aba13820c37037f77d69bc9f8ec3e1f0dde",
+      "final_sha256": "8809c4e7efdfc2a0644f73a8a3908aba13820c37037f77d69bc9f8ec3e1f0dde"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_module_bind_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_module_bind_blender.py",
-      "sha256": "4febc2e0d3088d065defa9b36f9c83af35461d655c4a18c8703358e90a8b7e80"
+      "original_blob_sha256": "bdf5a925ba72a59659c057d6a252001c1c86878cb2810cc1d17cd368e95d375b",
+      "final_sha256": "bdf5a925ba72a59659c057d6a252001c1c86878cb2810cc1d17cd368e95d375b"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_regions_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_regions_blender.py",
-      "sha256": "f527fcf0f235e25ab29d9afc44a5293b452e0cdb893cd65753229424a92acfb7"
+      "original_blob_sha256": "4239bb14c574a5c2b2118648571d90e1f175999f2f114328b5e8b1015f7e26e4",
+      "final_sha256": "4239bb14c574a5c2b2118648571d90e1f175999f2f114328b5e8b1015f7e26e4"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_rigify_candidate_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_rigify_candidate_blender.py",
-      "sha256": "c04f2b09f83b8afca76c5e55eb5f55884c389c5040bcaa166db8cfdde73fbf8b"
+      "original_blob_sha256": "2d0c0942103690449ba1a284d48fed8a23d43b116d864038224049b3a2b337a5",
+      "final_sha256": "2d0c0942103690449ba1a284d48fed8a23d43b116d864038224049b3a2b337a5"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_weights_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_weights_blender.py",
-      "sha256": "4e1c24d9654fbde8818ca807fbc9d883ef7b61ab7722a7743be2eb23be615353"
+      "original_blob_sha256": "2e77d9ae39b139d5f8ae5d43300075aaea29afa47c06cc1b087880c66b8e63fb",
+      "final_sha256": "2e77d9ae39b139d5f8ae5d43300075aaea29afa47c06cc1b087880c66b8e63fb"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "scripts/smoke_window_blender.py",
       "destination": "research/rig-studio-pr03/scripts/smoke_window_blender.py",
-      "sha256": "3c1cca82bdab3e2d4d02953c22075716acdf4b6e014c3d39660eb6d4aeb37d49"
+      "original_blob_sha256": "d39cd3e1e172c2ff1f809dd905ec3a87fc570869f32221d2312e3ababb36fda5",
+      "final_sha256": "d39cd3e1e172c2ff1f809dd905ec3a87fc570869f32221d2312e3ababb36fda5"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_adapter_model_transaction.py",
       "destination": "research/rig-studio-pr03/tests/test_adapter_model_transaction.py",
-      "sha256": "510170745f0339feac0c8de2c74b51f557fcd20b95269f790ad2ae26607be685"
+      "original_blob_sha256": "1c4c2e0fd8503d3fd6be3b9d37dd5294d412bcd146454107e5079cb1024a4a0e",
+      "final_sha256": "1c4c2e0fd8503d3fd6be3b9d37dd5294d412bcd146454107e5079cb1024a4a0e"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_agent_view.py",
       "destination": "research/rig-studio-pr03/tests/test_agent_view.py",
-      "sha256": "a6cb96197052ecc7b851a60d813a4b016db3ef34100790969e8e55922521873a"
+      "original_blob_sha256": "9c106f68eb4a81b1803101d86c7e6da8fa878506924536ee6d3cce209d67e9be",
+      "final_sha256": "9c106f68eb4a81b1803101d86c7e6da8fa878506924536ee6d3cce209d67e9be"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_core.py",
       "destination": "research/rig-studio-pr03/tests/test_core.py",
-      "sha256": "4f5cdfe6a0a25658b45a691151cc07e5ebd0ba569c2eb4ac0f918be27fad1920"
+      "original_blob_sha256": "cc930e146744cc037cac703e9b7ea7279afdccb8ad02c84ba057118863b03105",
+      "final_sha256": "cc930e146744cc037cac703e9b7ea7279afdccb8ad02c84ba057118863b03105"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_export_plan.py",
       "destination": "research/rig-studio-pr03/tests/test_export_plan.py",
-      "sha256": "f1caf68b1348dd2fce6f0f14e30a130ed630f44e3c09376dd0281e5896f3b68c"
+      "original_blob_sha256": "cb19fb26b25461960b9870ffd03e45c9082edf2cb5de6105658138fe9ed9a261",
+      "final_sha256": "cb19fb26b25461960b9870ffd03e45c9082edf2cb5de6105658138fe9ed9a261"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_extensions.py",
       "destination": "research/rig-studio-pr03/tests/test_extensions.py",
-      "sha256": "5d3e07aab4592c6abe5a171adafefe725c500b9b06132f3b726727e7b7097b75"
+      "original_blob_sha256": "088e64fa844a914d5ee9082f51c762da11a0c31d9e08bc1ec03f53156f4b3177",
+      "final_sha256": "088e64fa844a914d5ee9082f51c762da11a0c31d9e08bc1ec03f53156f4b3177"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_face_commands.py",
       "destination": "research/rig-studio-pr03/tests/test_face_commands.py",
-      "sha256": "a41ffb74b03fb65396559d414202387c2be4f48aa675cc5995e2db38d3637c24"
+      "original_blob_sha256": "c9faabec61f0a18da336806b107da3de9836b61bd9f4aa6f59e5b39752c84983",
+      "final_sha256": "c9faabec61f0a18da336806b107da3de9836b61bd9f4aa6f59e5b39752c84983"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_face_inventory.py",
       "destination": "research/rig-studio-pr03/tests/test_face_inventory.py",
-      "sha256": "69c8bcdc60d138d278de018c1b70d2a4a6647f399953f970a271ffac0e93db94"
+      "original_blob_sha256": "bfd06940371482e0e5a173f65db62e8f017287afcfbb2c6f501d779a59ddc2bb",
+      "final_sha256": "bfd06940371482e0e5a173f65db62e8f017287afcfbb2c6f501d779a59ddc2bb"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_face_mapping.py",
       "destination": "research/rig-studio-pr03/tests/test_face_mapping.py",
-      "sha256": "fdc1a5a38877c1f61839fd484ca44559952170a7940ab826a73dbd199c4b74ae"
+      "original_blob_sha256": "c29b8a3973f5d0c5fb79e0d253c667ea30f7820c903be782eb93f19b4b5f56e8",
+      "final_sha256": "c29b8a3973f5d0c5fb79e0d253c667ea30f7820c903be782eb93f19b4b5f56e8"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_fit_plan.py",
       "destination": "research/rig-studio-pr03/tests/test_fit_plan.py",
-      "sha256": "52d388ed440d7ffd88923188eff2d2eacf14585bd5a9d77e1bebefc01a43659d"
+      "original_blob_sha256": "9de2950a71b59cbeed1a067f2739a5a1c46321121c85b3098132075edaf7393b",
+      "final_sha256": "9de2950a71b59cbeed1a067f2739a5a1c46321121c85b3098132075edaf7393b"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_geometry_suggestion.py",
       "destination": "research/rig-studio-pr03/tests/test_geometry_suggestion.py",
-      "sha256": "9f46c914103ce26ea1b69c7c139dc6f1209b6ed12d84c5dce22b159d06f35ac6"
+      "original_blob_sha256": "62186372296e4475f946d85f3f82fb12047a8af060c7c060b591f6dbc2d142d8",
+      "final_sha256": "62186372296e4475f946d85f3f82fb12047a8af060c7c060b591f6dbc2d142d8"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_geometry_suggestion_host.py",
       "destination": "research/rig-studio-pr03/tests/test_geometry_suggestion_host.py",
-      "sha256": "10f4ac9e2c1d52b4c05d4ff79cc8dc1272624bd2be2c24bcc9ab18ba26efffd0"
+      "original_blob_sha256": "096b312d44d8a940d5141d334af85f69cafd28b1ee235afb97dfcebf3a38ab54",
+      "final_sha256": "096b312d44d8a940d5141d334af85f69cafd28b1ee235afb97dfcebf3a38ab54"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_landmark_ui.py",
       "destination": "research/rig-studio-pr03/tests/test_landmark_ui.py",
-      "sha256": "14ccbade1c8ad623f863c9ec5494b2da3b11645bf3e2cf148a3f20332bcaba64"
+      "original_blob_sha256": "fa9b7e10ee2d2015066b2dbbc9b6827892fa530251aaa4f3936849c6797e4df6",
+      "final_sha256": "fa9b7e10ee2d2015066b2dbbc9b6827892fa530251aaa4f3936849c6797e4df6"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_landmarks.py",
       "destination": "research/rig-studio-pr03/tests/test_landmarks.py",
-      "sha256": "60dbb2ae513f2e8db2533e9c709d408d2ef167dfecda7e8f6c38262c808bae50"
+      "original_blob_sha256": "c7e824b251f2ce7c9d1707f35176947b7ed32e1e2e4830f72bf986921266eb94",
+      "final_sha256": "c7e824b251f2ce7c9d1707f35176947b7ed32e1e2e4830f72bf986921266eb94"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_live_view.py",
       "destination": "research/rig-studio-pr03/tests/test_live_view.py",
-      "sha256": "e08f345fc6f584c7371d25d4e1ee01cf0b4e3d5363eef68fe364ad24bed53a50"
+      "original_blob_sha256": "f26fd804b900d8c5bf9b02b2d85ebbf6a208a2310f1a4138bf4f7c38344a83ee",
+      "final_sha256": "f26fd804b900d8c5bf9b02b2d85ebbf6a208a2310f1a4138bf4f7c38344a83ee"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_model_integrity.py",
       "destination": "research/rig-studio-pr03/tests/test_model_integrity.py",
-      "sha256": "c98318ceb305fd0880f4d2a93464b87f6e4941dbebfd0f261951e75d573f5fdb"
+      "original_blob_sha256": "34709cb7b8056842d7cf189437a908ff1a5ca8828f5a470d32f3c70634333abf",
+      "final_sha256": "34709cb7b8056842d7cf189437a908ff1a5ca8828f5a470d32f3c70634333abf"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_model_working.py",
       "destination": "research/rig-studio-pr03/tests/test_model_working.py",
-      "sha256": "6a43866b4652514e0c2b872197f49699568baa61b0dac962ab93e194cbbd246f"
+      "original_blob_sha256": "460aa1b8d4ed4e7260ef1509e6d34c115424c5cbc1128d098a1d17dccf59b8bd",
+      "final_sha256": "460aa1b8d4ed4e7260ef1509e6d34c115424c5cbc1128d098a1d17dccf59b8bd"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_module_ui.py",
       "destination": "research/rig-studio-pr03/tests/test_module_ui.py",
-      "sha256": "491d78efbe74d83591298f01266d93ad90e8b894246c18baa71059908f9fb8be"
+      "original_blob_sha256": "99f867a3a7085df3c49b73744d6597274b1d583177e271c77adc6e75d6569188",
+      "final_sha256": "99f867a3a7085df3c49b73744d6597274b1d583177e271c77adc6e75d6569188"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_modules.py",
       "destination": "research/rig-studio-pr03/tests/test_modules.py",
-      "sha256": "d8693aabe0c83686b228cd38a09d017635eb97bf693f73f79546cc9e0c0d6062"
+      "original_blob_sha256": "957060e148ee3610738c374cbda6884e1eae9c439427b1688d2c9c84e746f2fb",
+      "final_sha256": "957060e148ee3610738c374cbda6884e1eae9c439427b1688d2c9c84e746f2fb"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_proposals.py",
       "destination": "research/rig-studio-pr03/tests/test_proposals.py",
-      "sha256": "d876dd382ca6b6474bdcce6a447a54a2b8b5177538fcf829a85404ae76cfb348"
+      "original_blob_sha256": "eb7285c4040ff31af9704a4d7c7f7ac3ebed6a3d890fa861ad33ba529c0ec4f4",
+      "final_sha256": "eb7285c4040ff31af9704a4d7c7f7ac3ebed6a3d890fa861ad33ba529c0ec4f4"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_region_semantics.py",
       "destination": "research/rig-studio-pr03/tests/test_region_semantics.py",
-      "sha256": "dfaf726fa899984c2bcdc38d021731fef654ed7892316e57bb6c07287ad98aa2"
+      "original_blob_sha256": "03da21a6762979cc0162327cf249ef53406c16fe8fc0423dd82b53f487137cd2",
+      "final_sha256": "03da21a6762979cc0162327cf249ef53406c16fe8fc0423dd82b53f487137cd2"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_rigify_candidate.py",
       "destination": "research/rig-studio-pr03/tests/test_rigify_candidate.py",
-      "sha256": "c9b75a4a3af20d2682d10eb2787e2abacc7673cab11e642c50b37eec4189860e"
+      "original_blob_sha256": "583547a4615c70958613613d2464e662c03fd21e2ce54c347352fb7f43540262",
+      "final_sha256": "583547a4615c70958613613d2464e662c03fd21e2ce54c347352fb7f43540262"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_scene_inspector.py",
       "destination": "research/rig-studio-pr03/tests/test_scene_inspector.py",
-      "sha256": "64ecd74ce64d102cc8c6861a0881479c9d109e4e2f8b1c580b216563a95cdba6"
+      "original_blob_sha256": "92c8160aff74795be78075459a136628688c6969ee8f23384a452e408a93e586",
+      "final_sha256": "92c8160aff74795be78075459a136628688c6969ee8f23384a452e408a93e586"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_weights_candidate.py",
       "destination": "research/rig-studio-pr03/tests/test_weights_candidate.py",
-      "sha256": "34ad8f834b39357306c9c7733220a5e8a754b92c49f4744b3a78481387f85013"
+      "original_blob_sha256": "7ac01afb4eefce1638636533fb48b1cd83c770e1adf6bb0dfa7ac51c242092b2",
+      "final_sha256": "7ac01afb4eefce1638636533fb48b1cd83c770e1adf6bb0dfa7ac51c242092b2"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_window.py",
       "destination": "research/rig-studio-pr03/tests/test_window.py",
-      "sha256": "5604b6454f42c2ce3a023d9e7d97988916bede1c7b6b95ed201ba96b84dd9fa8"
+      "original_blob_sha256": "88683e2dd41b0a90b12dc949d0235dcbffa42e2a9836a76e2f17ff17e1b3c677",
+      "final_sha256": "88683e2dd41b0a90b12dc949d0235dcbffa42e2a9836a76e2f17ff17e1b3c677"
     },
     {
       "pr": 3,
       "commit": "652b1914b345d7a70d81336fcfc84f0cdedd7a57",
       "source": "tests/test_workspace.py",
       "destination": "research/rig-studio-pr03/tests/test_workspace.py",
-      "sha256": "03a7b2d16f4aeba9a0ce110aa43d4323f295256e964bb9d5c9fff347a1bbd730"
+      "original_blob_sha256": "82c94c8328f9a4b9654c2d20302fa836011b578350b45cf10935c1933663096b",
+      "final_sha256": "82c94c8328f9a4b9654c2d20302fa836011b578350b45cf10935c1933663096b"
     }
   ],
   "exceptions": [
     {
       "destination": "experiments/tests/test_bridge_skill_lab.py",
-      "original_sha256": "99b1ae2e264d3e8628f616c8311035900c86c653b08f53c249b8629d1a89b7cf",
-      "final_sha256": "ed5946d2462ef9271ac1eaf240b6540f199bce117052af2318d015d04a6b3441",
+      "original_blob_sha256": "ad79ef5674935352e67edf05ff8e85a8ebfb8bf3433bbda0687990aa1bccd10b",
+      "final_sha256": "c4d2c855851d934f75519ccbd12ebf083d4f224133e2bc6594c24cd4047824dd",
       "reason": "Windows test-fixture cleanup: resolve current self.db after test reopens store, rather than closing the old bound store twice. Runtime transaction behavior unchanged."
     }
-  ]
+  ],
+  "hash_contract": "original_blob_sha256 hashes binary git show commit:path output; final_sha256 hashes exact destination bytes. The sole difference is the documented Skill Lab fixture cleanup."
 }
