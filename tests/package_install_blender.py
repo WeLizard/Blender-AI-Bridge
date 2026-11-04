@@ -37,7 +37,7 @@ def main():
     tools = importlib.import_module(module.__name__ + ".tools")
     count = len(tools.list_tools())
     assert count == 134, count
-    assert addon_utils.module_bl_info(module)["version"] == (0, 4, 84)
+    assert addon_utils.module_bl_info(module)["version"] == (0, 4, 85)
     names = {tool["name"] for tool in tools.list_tools()}
     assert {"slot_open", "save_scene_copy", "render_views", "slot_job_status", "slot_set_pose", "slot_measure"} <= names
     assert {"candidate_inspect", "candidate_translate", "candidate_status", "candidate_accept"} <= names

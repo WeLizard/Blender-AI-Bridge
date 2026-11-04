@@ -9,6 +9,15 @@ Use this skill when Blender is running with the **Blender AI Bridge** add-on and
 `blender_bridge` MCP server is connected. It tells you how to inspect first, mutate
 safely, and prove the result instead of trusting "the script ran".
 
+## Legacy stability (0.4.85)
+
+If a legacy render is cancelled, treat the returned tool error as the terminal
+result; an older image file is not evidence that the new render succeeded. If
+automatic discovery reports no healthy bridge, retry after a short pause because
+unreachable records are briefly cached. Explicitly selected instances are checked
+with the normal health timeout, and authentication or instance-identity failures
+are never treated as cached success.
+
 ## Start every session
 
 1. Call `get_capabilities` with a stable `session_id` (for example `qoder-face-1`).
@@ -432,7 +441,7 @@ raw execution, or treat numeric evidence as artistic acceptance.
 
 ### Descriptive client context (0.4.83)
 
-Use a unique stable proxy client key only when restart recovery is needed. Equal human names do not share a namespace; equal configured keys deliberately do. `bridge_clients({})` reports observed requests, declared pins and lease labels, not connection liveness or permissions. Legacy shared pins are not inherited. `set_operation_lease` affects only future operations by the caller; history supports `client_key` filters and nested `by_client_lease` grouping. A receipt's creator remains its original actor across status/cancel/retry calls. S1 adds no writer lock, Python isolation or parallel process slots. See [client context reference](references/client-context.md).
+Use a unique stable proxy client key only when restart recovery is needed. Equal human names do not share a namespace; equal configured keys deliberately do. `bridge_clients({})` reports observed requests, declared pins and lease labels, not connection liveness or permissions. Legacy shared pins are not inherited. `set_operation_lease` affects only future operations by the caller; history supports `client_key` filters and nested `by_client_lease` grouping. A receipt's creator remains its original actor across status/cancel/retry calls. S1 describes client identity; S2 adds isolated managed slots; S3 write leases remain pending. See [client context reference](references/client-context.md).
 
 ## Managed agent slots (S2)
 

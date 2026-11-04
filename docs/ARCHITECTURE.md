@@ -181,6 +181,16 @@ forward to the selected record; stale tokens trigger rediscovery of that instanc
 If several instances exist without a selection, `tools/list` still returns the
 proxy tools plus a selection note, while bridge tool calls require a selection.
 This is per-connection process selection; it does not bind a Blender UI session.
+An explicit selection filters discovery records before health probes and keeps the
+legacy two-second probe timeout. Automatic discovery uses a shorter 350 ms timeout;
+successful health evidence lives for 100 ms and transport failures for at most three
+seconds in a 128-entry cache keyed by record path/stat, instance/session/PID/port/token
+and request identity. Authorization failures and mismatched instance ids are not
+cached; edited or replaced records trigger a new health check.
+
+Legacy final and viewport rendering checks Blender's operator result. `CANCELLED`
+returns a tool error, and a prior image at the output path cannot satisfy a new
+render request.
 
 ## Scene tabs path
 

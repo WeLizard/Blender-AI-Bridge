@@ -14,6 +14,13 @@ This is the detailed developer guide. The short rules for coding agents are in
 The add-on itself uses only Blender's Python and the standard library. Do not add
 runtime Python packages to the add-on.
 
+## Legacy stability regressions (0.4.85)
+
+Run `python -m unittest tests.test_legacy_render_cancel tests.test_discovery_latency -v`
+for fake-Bpy render cancellation and fake HTTP discovery coverage. The discovery
+benchmark reports same-fixture old/new timings for selected and automatic lookup;
+these tests do not replace factory-startup Blender runtime qualification.
+
 On this project's Windows host, set `TEMP`, `TMP`, `TMPDIR` to `F:\Temp`;
 set `BLENDER_AI_BRIDGE_DISCOVERY_DIR` and `BLENDER_AI_BRIDGE_OPERATIONS_LOG` to
 explicit ignored F: test paths before headless or proxy tests. The contract

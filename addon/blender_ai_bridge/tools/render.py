@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+from array import array
 import base64
 import hashlib
 import json
@@ -117,13 +118,51 @@ def _hash_node_tree(digest, numbers, tree, max_nodes=300, max_links=500):
             _hash_string(digest, part)
 
 
+def _bulk_coordinates(collection, attribute, width, limit):
+    """Read modest RNA arrays; larger collections retain bounded scalar sampling."""
+    count = len(collection)
+    if count > limit:
+        return None
+    values = array("f", [0.0]) * (count * width)
+    collection.foreach_get(attribute, values)
+    return values
+
+
+def _revision_shape_keys(mesh, max_points):
+    keys = mesh.shape_keys
+    if not keys:
+        return None, False
+    blocks = keys.key_blocks
+    # Bound total reads as well as allocation when there are many sampled keys.
+    if sum(len(key.data) for key in blocks) > 250_000:
+        return _shape_keys_fingerprint(mesh, max_points)
+    per_key = max(1, max_points // max(1, len(blocks)))
+    limited = False
+    rows = []
+    for key in blocks:
+        count = len(key.data)
+        step = max(1, math.ceil(count / per_key))
+        limited |= step > 1
+        coordinates = _bulk_coordinates(key.data, "co", 3, 250_000)
+        digest = hashlib.blake2b(digest_size=8)
+        for index in range(0, count, step):
+            offset = index * 3
+            digest.update(str(tuple(round(float(v), 5) for v in coordinates[offset:offset + 3])).encode())
+        rows.append((key.name, round(float(key.value), 5), bool(key.mute),
+                     key.relative_key.name if key.relative_key else None,
+                     key.vertex_group, key.interpolation, count, digest.hexdigest()))
+    return (bool(keys.use_relative), round(float(keys.eval_time), 5), tuple(rows)), limited
+
+
 def _hash_mesh(digest, numbers, mesh, max_verts=200_000, max_loops=200_000):
     vertices = mesh.vertices
     digest.update(struct.pack("<4i", len(vertices), len(mesh.edges), len(mesh.loops), len(mesh.polygons)))
     step = max(1, math.ceil(len(vertices) / max_verts)) if len(vertices) else 1
+    coordinates = _bulk_coordinates(vertices, "co", 3, 250_000)
     for index in range(0, len(vertices), step):
         vertex = vertices[index]
-        numbers(vertex.co)
+        offset = index * 3
+        numbers(coordinates[offset:offset + 3] if coordinates is not None else vertex.co)
         if vertex.groups:
             for membership in vertex.groups:
                 digest.update(struct.pack("<i", int(membership.group)))
@@ -133,9 +172,11 @@ def _hash_mesh(digest, numbers, mesh, max_verts=200_000, max_loops=200_000):
     if uv_layer is not None and uv_count:
         _hash_string(digest, uv_layer.name)
         uv_step = max(1, math.ceil(uv_count / max_loops))
+        coordinates = _bulk_coordinates(uv_layer.data, "uv", 2, 500_000)
         for index in range(0, uv_count, uv_step):
-            numbers(uv_layer.data[index].uv)
-    shape_keys, _limited = _shape_keys_fingerprint(mesh, max_verts)
+            offset = index * 2
+            numbers(coordinates[offset:offset + 2] if coordinates is not None else uv_layer.data[index].uv)
+    shape_keys, _limited = _revision_shape_keys(mesh, max_verts)
     _hash_string(digest, shape_keys)
 
 
@@ -402,7 +443,14 @@ def _render_final(path, width, height, engine, samples):
         render.filepath = str(path)
         render.image_settings.file_format = "PNG"
         render.image_settings.compression = 100
-        bpy.ops.render.render(write_still=True)
+        # Unique names are usual, but a collision does not establish ownership.
+        if Path(path).exists() or Path(path).is_symlink():
+            raise ToolError("OUTPUT_EXISTS: refusing to overwrite existing render output")
+        result = bpy.ops.render.render(write_still=True)
+        if "CANCELLED" in result:
+            raise ToolError("Render was cancelled by Blender; no new image was produced")
+        if "FINISHED" not in result:
+            raise ToolError(f"Render did not finish (operator result: {sorted(result)!r})")
         return render.engine
     finally:
         render.resolution_x = saved["resolution_x"]
@@ -436,8 +484,14 @@ def _render_opengl(path, view):
             with bpy.context.temp_override(window=window, area=area, region=region):
                 if region_3d.view_perspective != "CAMERA":
                     bpy.ops.view3d.view_camera()
+        if Path(path).exists() or Path(path).is_symlink():
+            raise ToolError("OUTPUT_EXISTS: refusing to overwrite existing viewport output")
         with bpy.context.temp_override(window=window, area=area, region=region):
-            bpy.ops.render.opengl(write_still=True, filepath=str(path), view_context=True)
+            result = bpy.ops.render.opengl(write_still=True, filepath=str(path), view_context=True)
+        if "CANCELLED" in result:
+            raise ToolError("Viewport render was cancelled by Blender; no new image was produced")
+        if "FINISHED" not in result:
+            raise ToolError(f"Viewport render did not finish (operator result: {sorted(result)!r})")
         return Path(path).is_file()
     finally:
         if region_3d and previous:

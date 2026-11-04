@@ -13,7 +13,7 @@ to them instead of duplicating every field.
 ## 1. What the system is
 
 - A free GPL-3.0-or-later Blender add-on runs a **localhost HTTP bridge**.
-- A stdlib-only **stdio MCP proxy** exposes 118 bridge tools and 6 connection/status tools to the client.
+- A stdlib-only **stdio MCP proxy** exposes 134 add-on tools and 6 connection/status tools to the client.
 - The add-on executes tools on Blender's **main thread** and returns an Agent Eyes
   envelope with a canonical observation, registry and image content.
 - Neural analysis is optional and local: **ComfyUI** on loopback for MoGe depth /
@@ -28,7 +28,7 @@ The quick start is in the [README](../README.md). In short:
 
 ```bash
 python package_extension.py
-# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.83.zip
+# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.85.zip
 # or: python install.py --blender-version 5.2
 ```
 

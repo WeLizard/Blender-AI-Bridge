@@ -27,10 +27,17 @@ DEFAULT_TIMEOUT = 610
 PROTOCOL_VERSION = "2025-03-26"
 MODERN_PROTOCOL_VERSION = "2026-07-28"
 SUPPORTED_VERSIONS = (PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION)
-SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.84"}
+SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.85"}
 TOOLS_TTL_MS = 60000
 TASK_TTL_MS = 3600000
 TASK_POLL_MS = 1000
+HEALTH_CACHE_SECONDS = 0.1
+# Short enough for quick recovery, long enough to cover a typical 1.6s tool gap.
+HEALTH_FAILURE_CACHE_SECONDS = 3.0
+HEALTH_CACHE_MAX = 128
+_HEALTH_CACHE = {}
+SELECTED_HEALTH_TIMEOUT = 2.0
+AUTO_HEALTH_TIMEOUT = 0.35
 TASK_TOOLS = {"submit_render_job": "render", "submit_export_job": "export", "submit_comfy_workflow": "comfy"}
 PROXY_TOOLS = [
     {
@@ -124,15 +131,65 @@ def local_request(record, method, path, body=None, headers=None, timeout=DEFAULT
         connection.close()
 
 
-def discover_all(headers=None):
+def discover_all(headers=None, instance_id=None):
+    selected_instance_id = instance_id
     candidates = []
     for path in sorted(DISCOVERY_DIR.glob("*.json")):
         if path.name == "pins.json":
             continue
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-            status, data = local_request(record, "GET", "/health", headers=headers, timeout=2)
-            health = json.loads(data)
+            if not isinstance(record, dict):
+                continue
+            instance_id = record.get("instance_id")
+            token = record.get("token")
+            port = record.get("port")
+            session_id = record.get("session_id")
+            pid = record.get("pid")
+            if (
+                not isinstance(instance_id, str) or not instance_id
+                or not isinstance(token, str) or not token
+                or type(port) is not int or not 1 <= port <= 65535
+                or (session_id is not None and not isinstance(session_id, str))
+                or (pid is not None and type(pid) is not int)
+            ):
+                continue
+            probe_timeout = SELECTED_HEALTH_TIMEOUT if selected_instance_id else AUTO_HEALTH_TIMEOUT
+            # Pinning is an identity filter, not a reason to health-check every
+            # other (possibly stale) record first.
+            if selected_instance_id and record.get("instance_id") != selected_instance_id:
+                continue
+            stat = path.stat()
+            cache_key = (
+                str(path.resolve()), stat.st_mtime_ns, stat.st_size,
+                instance_id, session_id, pid, port, token,
+                probe_timeout,
+                json.dumps(headers or {}, sort_keys=True, separators=(",", ":")),
+            )
+            cached = _HEALTH_CACHE.get(cache_key)
+            if cached and cached[0] > time.monotonic():
+                if cached[1] is None:
+                    continue
+                health = cached[1]
+                status = 200
+            else:
+                try:
+                    status, data = local_request(record, "GET", "/health", headers=headers, timeout=probe_timeout)
+                except (ConnectionError, TimeoutError, http.client.RemoteDisconnected):
+                    # Briefly suppress repeated dead-end probes. This is keyed
+                    # to the exact discovery record and expires quickly so a
+                    # restarted bridge or reused port is rediscovered.
+                    if len(_HEALTH_CACHE) >= HEALTH_CACHE_MAX:
+                        _HEALTH_CACHE.clear()
+                    _HEALTH_CACHE[cache_key] = (time.monotonic() + HEALTH_FAILURE_CACHE_SECONDS, None)
+                    continue
+                health = json.loads(data)
+                if not isinstance(health, dict):
+                    continue
+                if status == 200 and health.get("instance_id") == record.get("instance_id"):
+                    if len(_HEALTH_CACHE) >= HEALTH_CACHE_MAX:
+                        _HEALTH_CACHE.clear()
+                    _HEALTH_CACHE[cache_key] = (time.monotonic() + HEALTH_CACHE_SECONDS, health)
             if status == 200 and health.get("instance_id") == record.get("instance_id"):
                 candidates.append(
                     {
@@ -150,7 +207,7 @@ def discover_all(headers=None):
 
 
 def discover(instance_id=None, headers=None):
-    candidates = discover_all(headers=headers)
+    candidates = discover_all(headers=headers, instance_id=instance_id)
     if instance_id:
         candidates = [item for item in candidates if item.get("instance_id") == instance_id]
         if not candidates:

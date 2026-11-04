@@ -4,9 +4,9 @@ This is the entry point for the documentation system. It connects the quick star
 the full user/agent guide, the canonical agent skill, the architecture, development
 and release rules, and the known gaps.
 
-**Current release:** 0.4.83 · 124 MCP tools (118 bridge + 6 proxy) · Blender 5.2.x LTS.
+**Current release:** 0.4.85 · 140 visible tools (134 add-on + 6 proxy) · Blender 5.2.x LTS.
 
-See [S1 client identity, pins and history](CLIENT_CONTEXT.md) and [candidate job control](CANDIDATE_JOB_CONTROL.md) for the 0.4.83 changes.
+0.4.85 hardens legacy render cancellation and stale discovery latency. See [S1 client identity, pins and history](CLIENT_CONTEXT.md) and [candidate job control](CANDIDATE_JOB_CONTROL.md) for the 0.4.83 changes.
 
 ## Start here by role
 
