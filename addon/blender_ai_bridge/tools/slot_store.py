@@ -9,8 +9,17 @@ from .candidate_store import encoded, atomic, signed, verify, read_json, sha
 
 
 class Store:
-    def __init__(self, root):
+    def __init__(self, root, *, create=True):
         self.root = Path(root).resolve()
+        if not create:
+            key_path = self.root / ".slot-key"
+            with key_path.open("rb") as handle:
+                self.key = handle.read(33)
+            if len(self.key) != 32:
+                raise ValueError("INTEGRITY_ERROR: existing store key")
+            self.records_dir = self.root / "records"
+            self.ops = self.root / "operations"
+            return
         self.root.mkdir(parents=True, exist_ok=True)
         self.records_dir = self.root / "records"
         self.records_dir.mkdir(exist_ok=True)

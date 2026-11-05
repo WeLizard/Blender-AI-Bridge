@@ -18,6 +18,7 @@ import addon_utils
 _TESTS_DIRECTORY = Path(__file__).resolve().parent
 sys.path.insert(0, str(_TESTS_DIRECTORY))
 from shared_gpu_host_blender import create_fixture, fixture_fingerprint
+from shared_gpu_mcp_e2e import validate_native_run
 
 
 def write_json(path, value):
@@ -28,8 +29,13 @@ def write_json(path, value):
 
 def main():
     base, package = (Path(p).resolve() for p in sys.argv[sys.argv.index('--') + 1:][:2])
-    assert not bpy.app.background and not bpy.data.filepath and base.parent.parent == Path(r'F:\Temp')
-    assert base.parent.name.startswith('s3-native-')
+    arguments=sys.argv[sys.argv.index('--') + 1:]
+    assert len(arguments)==4, 'Explicit private parent anchor is required'
+    temp_root=Path(arguments[2])
+    expected_parent=json.loads(arguments[3])
+    validate_native_run(base.parent,temp_root,'s3-native-',expected_parent)
+    assert base.name=='master' and base==base.resolve(strict=True) and not base.is_symlink() and not getattr(base,'is_junction',lambda:False)()
+    assert not bpy.app.background and not bpy.data.filepath
     tempfile.tempdir = os.environ['TEMP']
     for key, relative in {'BLENDER_USER_CONFIG':'config','BLENDER_USER_SCRIPTS':'scripts',
                          'BLENDER_USER_DATAFILES':'datafiles','BLENDER_USER_EXTENSIONS':'extensions',

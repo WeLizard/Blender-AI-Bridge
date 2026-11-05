@@ -72,11 +72,19 @@ class TrustedResults(unittest.TestCase):
 class ProducerRevocation(unittest.TestCase):
     setUp=legacy.OwnershipTests.setUp
     record=legacy.OwnershipTests.record
+    def attach(self, record, process):
+        identifier=record['job_id']
+        process._bridge_legacy_writer={'job_id':identifier,'root':str(self.jobs.JOB_ROOT.resolve()),
+            'writer_host_epoch':record['writer_host_epoch'],'creator':record['creator'],'compat_identity':record['compat_identity']}
+        self.jobs.ACTIVE[identifier]=process
     def test_revoked_queued_producer_never_opens_log_or_spawns_and_fifo_continues(self):
         record=self.record(status='queued',log_path=str(self.jobs.JOB_ROOT/'revoked.log'),command=['never-run'])
-        original=self.fixture_principal;self.fixture_auth.AUTHORITY.revoke(original['principal_id'])
+        original=self.fixture_principal
         valid=self.fixture_auth.AUTHORITY.authenticate(self.fixture_auth.AUTHORITY.grant('writer')['credential'])
-        next_record={**record,'job_id':'next','command':['valid-CPU-fixture'],'creator':dict(valid),'log_path':str(self.jobs.JOB_ROOT/'next.log')}
+        with self.fixture_auth.scope(valid):
+            next_record=self.record(job_id='b'*16,status='queued',command=['valid-CPU-fixture'],
+                creator=self.jobs.client_context.snapshot(),log_path=str(self.jobs.JOB_ROOT/'next.log'))
+        self.fixture_auth.AUTHORITY.revoke(original['principal_id'])
         process=Mock(pid=1234)
         with patch.dict(self.jobs.worker_admission.GUARDS,{},clear=True),patch.object(self.jobs.subprocess,'Popen',return_value=process) as launch, \
              patch.object(self.jobs,'_queued_records',return_value=[record,next_record]),patch.object(self.jobs,'_running_job',return_value=None), \
@@ -86,31 +94,37 @@ class ProducerRevocation(unittest.TestCase):
         self.assertEqual(record['status'],'cancelled');self.assertFalse((self.jobs.JOB_ROOT/'revoked.log').exists())
         self.assertEqual(next_record['status'],'running')
     def test_revoke_does_not_block_retained_exit_or_timeout_maintenance(self):
-        self.fixture_auth.AUTHORITY.revoke(self.fixture_principal['principal_id'])
-        for exited in (False,True):
+        retained=[]
+        for index,exited in enumerate((False,True)):
             events=[]
             class Process:
                 returncode=0 if exited else None
                 def poll(self):return self.returncode
-                def terminate(self):events.append('terminate')
-                def kill(self):events.append('kill')
-                def wait(self,timeout):events.append('wait');self.returncode=0;return 0
-            record=self.record(status='running',deadline=1,timeout_seconds=1)
-            self.jobs.ACTIVE['owned']=Process();result=self.jobs._refresh(record)
+                def terminate(self):self.events.append('terminate')
+                def kill(self):self.events.append('kill')
+                def wait(self,timeout):self.events.append('wait');self.returncode=0;return 0
+            process=Process();process.events=events
+            record=self.record(job_id=format(index,'016x'),status='running',deadline=1,timeout_seconds=1)
+            self.attach(record,process);retained.append((record,events,exited))
+        self.fixture_auth.AUTHORITY.revoke(self.fixture_principal['principal_id'])
+        for record,events,exited in retained:
+            result=self.jobs._refresh(record)
             self.assertEqual(result['status'],'completed' if exited else 'timeout')
             if not exited:self.assertIn('wait',events)
     def test_unproven_owned_stop_after_revoke_remains_blocking(self):
         import subprocess
+        events=[]
         class Process:
             returncode=None
             def poll(self):return None
-            def terminate(self):pass
-            def kill(self):pass
-            def wait(self,timeout):raise subprocess.TimeoutExpired('retained fixture',timeout)
-        record=self.record(status='running',deadline=1,timeout_seconds=1);self.jobs.ACTIVE['owned']=Process()
+            def terminate(self):events.append('terminate')
+            def kill(self):events.append('kill')
+            def wait(self,timeout):events.append('wait');raise subprocess.TimeoutExpired('retained fixture',timeout)
+        record=self.record(status='running',deadline=1,timeout_seconds=1);self.attach(record,Process())
         self.fixture_auth.AUTHORITY.revoke(self.fixture_principal['principal_id'])
         result=self.jobs._refresh(record)
         self.assertEqual(result['status'],'running');self.assertIsNotNone(self.jobs._admission_blocker())
+        self.assertIn('terminate',events);self.assertIn('kill',events);self.assertIn('wait',events)
 
 class PaintReader(unittest.TestCase):
     def test_missing_and_existing_paint_roots_are_read_without_creation(self):

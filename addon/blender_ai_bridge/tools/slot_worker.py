@@ -56,7 +56,10 @@ def main():
         "host_epoch": server.principal_auth.AUTHORITY.host_epoch,
     }
     if shared:
-        metadata["gpu_identity"]=gpu_config.require()["owner"].identity
+        shared_state = gpu_config.require()
+        metadata["gpu_identity"] = shared_state["owner"].identity
+        from blender_ai_bridge.tools import recovery
+        metadata["gpu_recovery"] = recovery.slot_ready_binding(shared_state["scheduler"], shared_state["owner"].identity)
     heavy_admission.request(config["control"], "ready", metadata)
     stop = threading.Event()
 

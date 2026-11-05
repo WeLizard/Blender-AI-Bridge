@@ -56,8 +56,16 @@ def atomic(path, payload):
 
 
 class Store:
-    def __init__(self, root):
+    def __init__(self, root, *, create=True):
         self.root = Path(root).resolve()
+        self.generation = 0
+        if not create:
+            key_path = self.root / ".journal-key"
+            with key_path.open("rb") as handle:
+                self.key = handle.read(33)
+            if len(self.key) != 32:
+                raise ValueError("INTEGRITY_ERROR: existing store key")
+            return
         self.root.mkdir(parents=True, exist_ok=True)
         key_path = self.root / ".journal-key"
         try:
@@ -84,11 +92,15 @@ class Store:
         return value
 
     def write(self, record):
-        atomic(self.path(record["job_id"]), signed(record, self.key))
+        self.generation += 1
+        try:
+            atomic(self.path(record["job_id"]), signed(record, self.key))
+        finally:
+            self.generation += 1
 
     def records(self):
         for path in self.root.iterdir():
-            if path.is_dir():
+            if path.is_dir() and path.name != ".recovery":
                 yield self.read(path.name)
 
     def reserve(self, kind, operation_key, payload, client_key=""):
@@ -116,3 +128,67 @@ class Store:
             handle.flush()
             os.fsync(handle.fileno())
         return record, True
+
+
+# Prospective legacy producer storage; .87 can see only the conservative job.json view.
+LEGACY_RECORD_PROTOCOL = "bridge-legacy-producer-v2"
+LEGACY_RECORD_FILE = "job.v2.json"
+LEGACY_RECORD_LIMIT = 1024 * 1024
+
+
+def _legacy_raw(path, limit):
+    with Path(path).open("rb") as handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("LEGACY_RECORD_INVALID: byte bound")
+    return raw
+
+
+def legacy_marker_identity(value):
+    fields = ("record_protocol", "record_version", "job_id", "record_file", "writer_host_epoch", "creator", "writer_root_identity", "writer_root_path")
+    if (not isinstance(value, dict) or value.get("record_protocol") != LEGACY_RECORD_PROTOCOL
+            or value.get("record_version") != 2 or value.get("record_file") != LEGACY_RECORD_FILE):
+        raise ValueError("LEGACY_RECORD_INVALID: marker protocol")
+    identifier = value.get("job_id")
+    if not isinstance(identifier, str) or len(identifier) != 16 or any(c not in "0123456789abcdef" for c in identifier):
+        raise ValueError("LEGACY_RECORD_INVALID: producer ID")
+    creator = value.get("creator")
+    if (not isinstance(creator, dict) or not isinstance(value.get("writer_host_epoch"), str)
+            or not value["writer_host_epoch"] or creator.get("host_epoch") != value["writer_host_epoch"]
+            or not creator.get("principal_id") or not creator.get("credential_epoch")):
+        raise ValueError("LEGACY_RECORD_INVALID: creator identity")
+    return {name: value.get(name) for name in fields}
+
+
+def read_legacy_record(root, identifier, read_raw=None):
+    """Canonical existing-only reader, including bounded accounted inventory callers."""
+    root = Path(root).resolve(strict=True)
+    if not isinstance(identifier, str) or not 1 <= len(identifier) <= 128 or Path(identifier).name != identifier or identifier in {".", ".."}:
+        raise ValueError("LEGACY_RECORD_INVALID: selector")
+    directory = root / identifier
+    marker_path, sidecar = directory / "job.json", directory / LEGACY_RECORD_FILE
+    for path in (directory, marker_path, sidecar, root / ".recovery-key"):
+        if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+            raise ValueError("LEGACY_RECORD_INVALID: redirected storage")
+    if not marker_path.is_file():
+        if sidecar.exists(): raise ValueError("LEGACY_RECORD_INVALID: marker missing")
+        return None
+    read = read_raw or _legacy_raw
+    def document(path):
+        return json.loads(read(path, LEGACY_RECORD_LIMIT).decode("utf-8"), parse_constant=lambda _: (_ for _ in ()).throw(ValueError("LEGACY_RECORD_INVALID: nonfinite")))
+    marker = document(marker_path)
+    if not isinstance(marker, dict): raise ValueError("LEGACY_RECORD_INVALID: marker")
+    if marker.get("record_protocol") != LEGACY_RECORD_PROTOCOL:
+        if sidecar.exists(): raise ValueError("LEGACY_RECORD_INVALID: downgrade")
+        return marker  # Historical unarmed records remain data/blockers; never mutable authority.
+    identity = legacy_marker_identity(marker)
+    stat = root.stat()
+    if marker.get("job_id") != identifier or identity["writer_root_path"] != str(root) or identity["writer_root_identity"] != [stat.st_dev, stat.st_ino]:
+        raise ValueError("LEGACY_RECORD_INVALID: root/ID")
+    key = read(root / ".recovery-key", 33)
+    if len(key) != 32: raise ValueError("LEGACY_RECORD_INVALID: existing key")
+    record = verify(document(sidecar), key)
+    if (legacy_marker_identity(record) != identity
+            or record.get("compat_identity") != hashlib.sha256(encoded(identity)).hexdigest()):
+        raise ValueError("LEGACY_RECORD_INVALID: sidecar identity")
+    return record

@@ -452,3 +452,12 @@ Use a unique stable proxy client key only when restart recovery is needed. Equal
 ## Managed agent slots (S2)
 
 For independent scene-copy workers use [managed slot workflow](references/agent-slots.md). The whole managed family uses a strict typed subset and a shared FIFO GPU queue; raw scripts, async descendants and nested slots refuse. Poll readiness and terminal cancellation, verify publication hashes, and preserve ownership_unknown receipts.
+
+
+## Retained recovery recipe
+
+Use the current unscoped admin credential for `recovery_preview(kind, record_id)`; no scene lease is needed for these two recovery controls. Use only an exact producer ID/scheduler key from the participating configured workspace. Legacy render/export IDs are 16 lowercase hex characters; candidate/slot/job IDs are 32, scheduler keys 64. Legacy recovery requires a prospectively signed job.v2.json plus its original launch proof; never upgrade an old job.json or clear its compatibility blocker. Never infer ownership from a PID, label, missing file or a stopped coordinator.
+
+If `eligible` is false, preserve the records/artifacts and report `EVIDENCE_UNAVAILABLE`; do not invent proof or offer a force confirmation. If eligible, inspect the public snapshot, proof type, target and dependency scope, then pass its **unchanged** signed `preview` and `preview_digest` to `recovery_apply`. The token retains `{payload, hmac_sha256}`; `payload` is an opaque canonical JSON string. Copy it verbatim through JSON transport, never parse/reconstruct it from the display snapshot or rounded JavaScript numbers. On a lost response, replay that exact request; on `PREVIEW_STALE`, inspect fresh evidence explicitly instead of modifying or retrying the old token.
+
+Verify the returned signed receipt payload is `resolved_retained` and matches the target/digest. Original state may intentionally remain `ownership_unknown` or `running`: the authenticated overlay affects only the proven exclusion. A terminal task can be resolved while its worker lives; it does not retire the owner/slot or approve publication/cleanup. Never delete originals, immutable lifetime files or receipts as recovery. Old unsigned/unarmed chains and cross-runtime candidate records without writer proof remain blocked. See repository `docs/RECOVERY.md` for the exact type-specific proof and bounded-retention rules.

@@ -29,6 +29,8 @@ from . import worker_admission
 
 JOB_ROOT = Path(tempfile.gettempdir()) / "blender_ai_bridge" / "jobs"
 ACTIVE = {}
+RECOVERY_ORIGINALS = {}
+WRITE_GENERATION = 0
 MAX_LIST = 100
 DEFAULT_TIMEOUT = 3600
 TERMINAL = {"completed", "failed", "cancelled", "timeout"}
@@ -296,25 +298,134 @@ def _job_path(job_id):
 
 
 def _record_path(job_id):
-    return _job_path(job_id) / "job.json"
+    return _job_path(job_id) / "job.json"  # Compatibility view; never authoritative for future jobs.
+
+
+def _sidecar_path(job_id):
+    return _job_path(job_id) / "job.v2.json"
 
 
 def _read_record(job_id):
-    path = _record_path(job_id)
-    if not path.is_file():
-        return None
+    from . import candidate_store as journal
+    if not JOB_ROOT.exists(): return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return journal.read_legacy_record(JOB_ROOT, job_id)
     except (OSError, ValueError):
+        if _sidecar_path(job_id).exists(): raise ValueError("LEGACY_RECORD_UNAVAILABLE")
+        try:
+            marker = json.loads(journal._legacy_raw(_record_path(job_id), journal.LEGACY_RECORD_LIMIT))
+            if isinstance(marker, dict) and marker.get("record_protocol") == journal.LEGACY_RECORD_PROTOCOL:
+                raise ValueError("LEGACY_RECORD_UNAVAILABLE")
+        except (OSError, json.JSONDecodeError): pass
         return None
 
 
-def _write_record(record):
-    path = _record_path(record["job_id"])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".json.tmp")
-    temp.write_text(json.dumps(record, indent=2), encoding="utf-8")
-    temp.replace(path)
+def _legacy_key(*, create=False):
+    import secrets
+    path = JOB_ROOT / ".recovery-key"
+    if create:
+        try:
+            with path.open("xb") as handle:
+                handle.write(secrets.token_bytes(32)); handle.flush(); os.fsync(handle.fileno())
+        except FileExistsError: pass
+    with path.open("rb") as handle: key = handle.read(33)
+    if len(key) != 32: raise ValueError("LEGACY_RECORD_UNAVAILABLE: key")
+    return key
+
+
+def _is_future(record):
+    from .candidate_store import LEGACY_RECORD_PROTOCOL
+    return isinstance(record, dict) and record.get("record_protocol") == LEGACY_RECORD_PROTOCOL
+
+
+def _create_record(record):
+    """Only the prospective public producer creates metadata. Existing journals are never upgraded."""
+    global WRITE_GENERATION
+    from .. import principal_auth
+    from . import candidate_store as journal, recovery
+    principal_auth.validate_actor(record.get("creator") or {})
+    authority = principal_auth.AUTHORITY
+    root = JOB_ROOT.resolve(strict=True)
+    identifier = record["job_id"]
+    if len(identifier) != 16 or any(c not in "0123456789abcdef" for c in identifier): raise ValueError("INVALID_INPUT: legacy producer ID")
+    marker_path, sidecar = _record_path(identifier), _sidecar_path(identifier)
+    if marker_path.exists() or sidecar.exists(): raise ValueError("LEGACY_RECORD_EXISTS: no upgrade or overwrite")
+    for path in (root, _job_path(identifier), marker_path, sidecar): recovery._safe(root, path)
+    stat = root.stat()
+    record.update(record_protocol=journal.LEGACY_RECORD_PROTOCOL,record_version=2,record_file=journal.LEGACY_RECORD_FILE,
+                  writer_host_epoch=authority.host_epoch,writer_root_path=str(root),writer_root_identity=[stat.st_dev,stat.st_ino],record_generation=0)
+    identity = journal.legacy_marker_identity(record)
+    record['compat_identity'] = journal.hashlib.sha256(journal.encoded(identity)).hexdigest()
+    key = _legacy_key(create=True)
+    WRITE_GENERATION += 1
+    try:
+        journal.atomic(marker_path, dict(identity,status="running_unattached"))
+        journal.atomic(sidecar, journal.signed(record,key))
+    finally: WRITE_GENERATION += 1
+    return record
+
+
+def _owned_association(record, process):
+    origin = getattr(process, '_bridge_legacy_writer', None)
+    return (process is ACTIVE.get(record['job_id']) and isinstance(origin,dict)
+            and origin == {'job_id':record['job_id'],'root':str(JOB_ROOT.resolve()),'writer_host_epoch':record.get('writer_host_epoch'),
+                           'creator':record.get('creator'),'compat_identity':record.get('compat_identity')})
+
+
+def _writer_guard(record, owned=None, *, start=False):
+    from .. import principal_auth
+    if not _is_future(record): raise ValueError('LEGACY_UNBOUND_RECORD')
+    authority = principal_auth.AUTHORITY
+    if authority is None: raise ValueError('CREDENTIAL_REQUIRED')
+    if start:
+        if record['writer_host_epoch'] != authority.host_epoch: raise ValueError('JOB_OWNER_MISMATCH')
+        principal_auth.validate_actor(record.get('creator') or {})
+        return
+    if owned is not None:
+        if not _owned_association(record,owned): raise ValueError('LEGACY_ORIGINAL_OWNER_REQUIRED')
+        if record['writer_host_epoch'] == authority.host_epoch: return
+        retained = RECOVERY_ORIGINALS.get(record['job_id'])
+        origin = retained.get('origin') if retained else None
+        if (not retained or retained.get('process') is not owned or retained.get('root') != JOB_ROOT.resolve()
+                or not origin or origin.get('creator') != record.get('creator') or origin.get('command') != record.get('command')
+                or origin.get('snapshot') != record.get('snapshot')):
+            raise ValueError('LEGACY_WRITER_EPOCH_UNAVAILABLE')
+        return  # Trusted original wait/reap only; never retag or launch under a new host epoch.
+    if record['writer_host_epoch'] != authority.host_epoch: raise ValueError('JOB_OWNER_MISMATCH')
+    creator = record.get('creator') or {}
+    with authority.lock:
+        row = authority._rows.get(creator.get('principal_id'))
+        if (row is None or row['host_epoch'] != creator.get('host_epoch') or row['credential_epoch'] != creator.get('credential_epoch')
+                or row['owner_principal_id'] != creator.get('owner_principal_id')): raise ValueError('JOB_OWNER_MISMATCH')
+
+
+def _write_record(record, *, owned=None):
+    global WRITE_GENERATION
+    from . import candidate_store as journal
+    current = _read_record(record['job_id'])
+    if not _is_future(current): raise ValueError('LEGACY_UNBOUND_RECORD')
+    if journal.legacy_marker_identity(current) != journal.legacy_marker_identity(record): raise ValueError('LEGACY_RECORD_IDENTITY_CHANGED')
+    if current.get('record_generation') != record.get('record_generation'): raise ValueError('LEGACY_RECORD_STALE')
+    _writer_guard(current,owned)
+    if _recovery_resolved(current): raise ValueError('RECOVERY_RETAINED')
+    updated = dict(record, record_generation=current['record_generation']+1)
+    WRITE_GENERATION += 1
+    try:
+        journal.atomic(_sidecar_path(record['job_id']),journal.signed(updated,_legacy_key()))
+        record.update(updated)
+    finally: WRITE_GENERATION += 1
+
+
+def _project_compat_terminal(record, process):
+    """Non-authoritative old-client view only after original technical exit; never from D resolution."""
+    from . import candidate_store as journal
+    if record.get('status') not in TERMINAL or not _owned_association(record,process): return
+    if _recovery_resolved(record): return
+    code = process.wait(timeout=0)
+    marker = json.loads(journal._legacy_raw(_record_path(record['job_id']),journal.LEGACY_RECORD_LIMIT))
+    if journal.legacy_marker_identity(marker) != journal.legacy_marker_identity(record): raise ValueError('LEGACY_MARKER_CHANGED')
+    marker.update(status=record['status'],exit_code=code)
+    journal.atomic(_record_path(record['job_id']),marker)
 
 
 def _stop_owned(process):
@@ -327,7 +438,56 @@ def _stop_owned(process):
         return process.wait(timeout=5)
 
 
+def _recovery_resolved(record):
+    if not record:
+        return False
+    key_path = JOB_ROOT / ".recovery-key"
+    if not key_path.exists():
+        return False
+    from . import recovery
+    with key_path.open("rb") as handle:
+        key = handle.read(33)
+    if len(key) != 32:
+        raise ValueError("RECOVERY_KEY_INVALID")
+    return recovery.resolved(JOB_ROOT.resolve(), key, "legacy_render", record["job_id"], record)
+
+
+def _recovery_origin(record):
+    from . import recovery
+    import hashlib
+    snapshot = record.get("snapshot")
+    digest = None
+    if snapshot is not None:
+        path = recovery._safe(JOB_ROOT.resolve(strict=True), Path(snapshot))
+        if path.stat().st_size > recovery.MAX_HASH_BYTES:
+            raise ValueError("EVIDENCE_UNAVAILABLE: snapshot byte bound")
+        hasher = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                hasher.update(chunk)
+        digest = hasher.hexdigest()
+        snapshot = str(path)
+    return {"job_id": record.get("job_id"), "command": record.get("command"),
+            "snapshot": snapshot, "snapshot_sha256": digest, "creator": record.get("creator")}
+
+
+def _recovery_arm(record):
+    from . import recovery
+    import secrets
+    if len(RECOVERY_ORIGINALS) >= recovery.MAX_RECEIPTS:
+        return {"digest": None, "origin": None}
+    _legacy_key()
+    try:
+        origin = _recovery_origin(record)
+    except ValueError as exc:
+        if str(exc) != "EVIDENCE_UNAVAILABLE: snapshot byte bound": raise
+        return {"digest": None, "origin": None}
+    return {"digest": recovery._digest(origin), "origin": origin}
+
+
 def _refresh(record):
+    if _recovery_resolved(record):
+        return record
     if record is None or record.get("status") in TERMINAL:
         return record
     job_id = record["job_id"]
@@ -335,6 +495,19 @@ def _refresh(record):
     result_path = job_dir / "result.json"
     progress_path = job_dir / "progress.json"
     process = ACTIVE.get(job_id)
+    if not _is_future(record) or process is None or not _owned_association(record,process): return record
+    try:
+        _writer_guard(record,process)
+    except ValueError as exc:
+        if str(exc) != 'LEGACY_WRITER_EPOCH_UNAVAILABLE': raise
+        # An exact original Popen remains ours to reap, without journal writer authority.
+        if process is not ACTIVE.get(job_id) or not _owned_association(record,process): raise
+        if process.poll() is not None:
+            process.wait(timeout=0)
+        elif record.get('deadline') and time.time() > record['deadline']:
+            try: _stop_owned(process)
+            except Exception: pass  # Unconfirmed exit retains both original handle and blocker.
+        return record
     changed = False
     if progress_path.is_file():
         try:
@@ -379,7 +552,8 @@ def _refresh(record):
             record["error"] = f"Job exceeded {record.get('timeout_seconds')} seconds"
         changed = True
     if changed:
-        _write_record(record)
+        _write_record(record,owned=process)
+        if record.get('status') in TERMINAL: _project_compat_terminal(record,process)
     return record
 
 
@@ -398,7 +572,7 @@ def _queued_records():
         if not path.is_dir():
             continue
         record = _read_record(path.name)
-        if record and record.get("status") == "queued":
+        if record and record.get("status") == "queued" and not _recovery_resolved(record):
             records.append(record)
     records.sort(key=lambda item: (item.get("queued_at") or item.get("created_at") or "", item.get("job_id") or ""))
     return records
@@ -411,14 +585,14 @@ def _running_job():
             record = _read_record(job_id)
             return _refresh(record) if record else {"job_id": job_id, "status": "running"}
     for record in _active_jobs():
-        if record.get("status") in {"running", "running_unattached"}:
+        if record.get("status") in {"running", "running_unattached"} and not _recovery_resolved(record):
             return record
     # A reload loses Popen ownership, not ownership of the heavy child slot.
     if JOB_ROOT.is_dir():
         for path in JOB_ROOT.iterdir():
             if path.is_dir():
                 record = _read_record(path.name)
-                if record and record.get("status") in {"running", "running_unattached"}:
+                if record and record.get("status") in {"running", "running_unattached"} and not _recovery_resolved(record):
                     return _refresh(record)
     return None
 
@@ -440,6 +614,12 @@ worker_admission.register("legacy_render", _admission_blocker)
 
 
 def _launch(record):
+    current = _read_record(record['job_id'])
+    if not _is_future(current): raise ValueError('LEGACY_UNBOUND_RECORD')
+    if _recovery_resolved(current): return current
+    if record != current: raise ValueError('LEGACY_RECORD_STALE')
+    _writer_guard(current)
+    if record['job_id'] in ACTIVE: raise ValueError('LEGACY_ORIGINAL_OWNER_UNSETTLED')
     blocked = worker_admission.blocker("legacy_render")
     if blocked:
         # Keep queued work queued; a candidate or unresolved owner retains the slot.
@@ -455,6 +635,13 @@ def _launch(record):
     job_id = record["job_id"]
     job_dir = _job_path(job_id)
     log_path = Path(record["log_path"])
+    original_binding = _recovery_arm(record)
+    try:
+        principal_auth.validate_actor(record.get("creator") or {})
+    except ValueError as exc:
+        record.update(status="cancelled",finished_at=_now(),error=str(exc),pid=None,effects="none")
+        _write_record(record)
+        return record
     try:
         with log_path.open("wb") as log:
             process = subprocess.Popen(
@@ -471,13 +658,17 @@ def _launch(record):
         record["error"] = f"{type(exc).__name__}: {exc}"
         _write_record(record)
         return record
+    process._bridge_legacy_writer = {'job_id':job_id,'root':str(JOB_ROOT.resolve()),'writer_host_epoch':record['writer_host_epoch'],
+                                     'creator':dict(record['creator']),'compat_identity':record['compat_identity']}
     ACTIVE[job_id] = process
+    if original_binding["digest"] is not None:
+        RECOVERY_ORIGINALS[job_id] = {"process": process, "root": JOB_ROOT.resolve(), "binding": original_binding["digest"], "origin": original_binding["origin"]}
     record["status"] = "running"
     record["pid"] = process.pid
     record["started_at"] = _now()
     record["deadline"] = time.time() + int(record.get("timeout_seconds") or DEFAULT_TIMEOUT)
     record["error"] = None
-    _write_record(record)
+    _write_record(record,owned=process)
     return record
 
 
@@ -485,6 +676,8 @@ def _start_next_queued():
     if _running_job() is not None:
         return None
     for record in _queued_records():
+        try: _writer_guard(record)
+        except ValueError: return None  # Foreign/unarmed queued work remains a conservative blocker.
         started = _launch(record)
         if started.get("status") == "running":
             _schedule_queue_timer()
@@ -568,6 +761,8 @@ def submit_render_job(frame=0, frame_end=0, step=1, width=0, height=0, samples=0
         bpy.app.binary_path,
         "--background",
         "--factory-startup",
+        "--disable-autoexec",
+        "--python-exit-code", "1",
         str(snapshot),
         "--python",
         str(script),
@@ -605,8 +800,8 @@ def submit_render_job(frame=0, frame_end=0, step=1, width=0, height=0, samples=0
         "result": None,
         "error": None,
     }
+    _create_record(record)
     if queued:
-        _write_record(record)
         _schedule_queue_timer()
         data = {
             "job": _public_record(record),
@@ -690,6 +885,8 @@ def submit_export_job(format="glb", target_scope="scene", object_names=None, app
         bpy.app.binary_path,
         "--background",
         "--factory-startup",
+        "--disable-autoexec",
+        "--python-exit-code", "1",
         str(snapshot),
         "--python",
         str(script),
@@ -720,8 +917,8 @@ def submit_export_job(format="glb", target_scope="scene", object_names=None, app
         "result": None,
         "error": None,
     }
+    _create_record(record)
     if queued:
-        _write_record(record)
         _schedule_queue_timer()
         data = {
             "job": _public_record(record),
@@ -814,6 +1011,9 @@ def cancel_render_job(job_id):
         return _error("JOB_NOT_FOUND", f"Render job '{job_id}' not found", {}, request_id)
     client_context.require_record_owner(record)
     record = _refresh(record)
+    if _recovery_resolved(record):
+        return _result(envelope(request_id,"complete",{'job':_public_record(record),'cancelled':False,'resolution_state':'resolved_retained'},[]))
+    _writer_guard(record)
     if record.get("status") == "queued":
         record["status"] = "cancelled"
         record["finished_at"] = _now()
@@ -827,12 +1027,14 @@ def cancel_render_job(job_id):
     if record.get("status") == "running_unattached":
         return _error(
             "CAPABILITY_UNAVAILABLE",
-            "The bridge no longer owns this child process; cancel it from the OS using the recorded pid",
+            "Original child ownership and technical exit evidence are unavailable",
             {"job": _public_record(record)},
             request_id,
         )
     process = ACTIVE.get(record["job_id"])
-    if process is None or process.poll() is not None:
+    if process is None or not _owned_association(record,process):
+        return _error("CAPABILITY_UNAVAILABLE", "Original child ownership is unavailable", {"job":_public_record(record)}, request_id)
+    if process.poll() is not None:
         record = _refresh(record)
         return _result(envelope(request_id, "complete", {"job": _public_record(record), "cancelled": False, "note": "Job is no longer running."}, []))
     try:
@@ -843,7 +1045,8 @@ def cancel_render_job(job_id):
     record["finished_at"] = _now()
     record["exit_code"] = process.returncode
     record["error"] = "Cancelled by request"
-    _write_record(record)
+    _write_record(record,owned=process)
+    _project_compat_terminal(record,process)
     _start_next_queued()
     return _result(envelope(request_id, "complete", {"job": _public_record(record), "cancelled": True}, []))
 

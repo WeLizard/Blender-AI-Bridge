@@ -30,6 +30,35 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / ".studio-cache" / "shared-gpu-native-20261104"
 FLAGS = ["--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1"]
 
+
+def native_parent_identity(parent):
+    """Explicit native TEST path anchor; unrelated to immutable runtime lifetime locks."""
+    parent=Path(parent)
+    assert parent.is_absolute() and parent==parent.resolve(strict=True)
+    assert not parent.is_symlink() and not getattr(parent,'is_junction',lambda:False)()
+    stat=parent.stat();assert parent.is_dir() and stat.st_ino
+    return [stat.st_dev,stat.st_ino]
+
+
+def validate_native_run(run,parent,prefix,expected_parent=None):
+    parent=Path(parent);run=Path(run)
+    identity=native_parent_identity(parent)
+    if expected_parent is not None:assert identity==list(expected_parent),'Native TEST parent identity changed'
+    assert run.is_absolute() and run.parent==parent and run.name.startswith(prefix)
+    assert len(run.name)>len(prefix) and all(character.isalnum() or character in '-_' for character in run.name)
+    assert run==run.resolve(strict=True) and run.is_dir()
+    assert not run.is_symlink() and not getattr(run,'is_junction',lambda:False)()
+    return identity
+
+
+def create_native_output(path):
+    path=Path(path);assert path.is_absolute()
+    native_parent_identity(path.parent)
+    assert not path.exists() and not path.is_symlink()
+    path.mkdir(exist_ok=False)
+    assert path==path.resolve(strict=True) and not getattr(path,'is_junction',lambda:False)()
+    return path
+
 class McpProcess:
     """One real stdio proxy process, with schema and identity scoped to this session."""
 

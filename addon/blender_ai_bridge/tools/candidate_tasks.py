@@ -62,7 +62,10 @@ def store():
 
 
 def _unresolved(db):
+    from . import recovery
     for record in db.records():
+        if recovery.resolved(db.root, db.key, "candidate", record["job_id"], record):
+            continue
         if record["kind"] == "translate" and record["state"] in {"preparing", "running", "cancelling", "publishing", "interrupted"}:
             return "Candidate task " + record["job_id"] + " is " + record["state"]
     return None
@@ -101,7 +104,8 @@ def _tool(fn):
         except Refusal as exc:
             return _error(exc.code, str(exc))
         except (ValueError, KeyError, OSError) as exc:
-            return _error("CONFLICT" if "CONFLICT" in str(exc) else "INTEGRITY_ERROR", str(exc))
+            code = "JOB_OWNER_MISMATCH" if str(exc) == "JOB_OWNER_MISMATCH" else ("CONFLICT" if "CONFLICT" in str(exc) else "INTEGRITY_ERROR")
+            return _error(code, str(exc))
     return call
 
 
@@ -139,7 +143,11 @@ def candidate_inspect():
 
 def _blocker():
     if ACTIVE:
-        return "Candidate worker ownership has not been released"
+        from . import recovery
+        for identifier, owned in tuple(ACTIVE.items()):
+            if (owned["process"].poll() is None or owned["reader"].is_alive() or _STORE is None
+                    or not recovery.resolved(_STORE.root, _STORE.key, "candidate", identifier, _STORE.read(identifier))):
+                return "Candidate worker ownership has not been released"
     try:
         # Admission and lifecycle service always retain the pinned old journal,
         # even when a preference/environment edit makes new calls refuse.
@@ -200,6 +208,8 @@ def _reap(owned, stop=False):
 def _launch(db, record):
     from .. import principal_auth
     principal_auth.validate_actor(record.get("creator") or {})
+    from . import recovery
+    record["producer_epoch"] = EPOCH
     directory = db.directory(record["job_id"])
     command = [bpy.app.binary_path, "--background", "--factory-startup", "--disable-autoexec",
                "--python-exit-code", "1", "--python", str(Path(__file__).with_name("candidate_worker.py")),
@@ -213,6 +223,7 @@ def _launch(db, record):
     reader = threading.Thread(target=_drain, args=(process.stdout, directory / "worker.log"),
                               name="bridge-candidate-log", daemon=True)
     owned = {"process": process, "reader": reader, "deadline": time.monotonic() + TIMEOUT}
+    owned["recovery_origin"] = recovery._candidate_origin(EPOCH, db, record)
     ACTIVE[record["job_id"]] = owned
     try:
         reader.start()
@@ -302,7 +313,26 @@ def _validate_result(db, record):
     return result, journal.sha(result_path)
 
 
+def _retained_recovery(db, record):
+    from . import recovery
+    if not recovery.resolved(db.root, db.key, "candidate", record["job_id"], record):
+        return None
+    owned = ACTIVE.get(record["job_id"])
+    if owned is not None:
+        # A receipt never substitutes for releasing our actual process/pipe resources.
+        owned["process"].wait(timeout=0)
+        owned["reader"].join(timeout=0)
+        if owned["reader"].is_alive():
+            raise Refusal("OWNERSHIP_UNKNOWN", "Original candidate drainer is pending")
+        if ACTIVE.get(record["job_id"]) is owned:
+            ACTIVE.pop(record["job_id"])
+    return dict(record, resolution_state="resolved_retained")
+
+
 def _refresh(db, record):
+    retained = _retained_recovery(db, record)
+    if retained is not None:
+        return retained
     if record["state"] in {"cancelling", "cancelled"}:
         return candidate_control.refresh_cancel(db, record, ACTIVE, Refusal)
     if record["state"] != "running":
@@ -341,7 +371,7 @@ def _refresh(db, record):
 def _public(record):
     return {k: record[k] for k in ("job_id", "creator", "state", "verdict", "target", "delta_xyz", "error", "exit_code",
         "result_sha256", "candidate_sha256", "measurement", "output_path", "publication_reconciled",
-        "cancel_requested", "cancel_phase", "cancel_error") if k in record}
+        "cancel_requested", "cancel_phase", "cancel_error", "resolution_state") if k in record}
 
 
 def _reconcile(db, record):
@@ -363,7 +393,7 @@ def candidate_status(job_id):
     record=db.read(job_id)
     client_context.require_record_owner(record)
     record = _refresh(db,record)
-    if record["state"] == "publishing":
+    if record["state"] == "publishing" and record.get("resolution_state") != "resolved_retained":
         record = _reconcile(db, record)
     if record["state"] in {"verified", "accepted"}:
         _validate_result(db, record)
@@ -387,7 +417,8 @@ def candidate_cancel(job_id):
         raise Refusal("INVALID_INPUT", str(exc)) from exc
     record=db.read(job_id)
     client_context.require_record_owner(record)
-    record = candidate_control.cancel_job(db, record, ACTIVE, _refresh, Refusal)
+    retained = _retained_recovery(db, record)
+    record = retained if retained is not None else candidate_control.cancel_job(db, record, ACTIVE, _refresh, Refusal)
     result = _public(record)
     result["cancellation_outcome"] = ("cancelled" if record["state"] == "cancelled" else
         "pending" if record["state"] in {"running", "cancelling"} else
@@ -414,6 +445,9 @@ def candidate_accept(job_id, expected_result_sha256, output_path, operation_key)
     db = store()
     record=db.read(job_id)
     client_context.require_record_owner(record)
+    from . import recovery
+    if recovery.resolved(db.root, db.key, "candidate", job_id, record):
+        raise Refusal("RECOVERY_RETAINED", "Recovery preserves this source; publication is not authorized")
     record = _refresh(db,record)
     if record.get("cancel_requested") or record["state"] in {"cancelling", "cancelled", "interrupted"}:
         raise Refusal("NOT_VERIFIED", "Cancelled or interrupted work cannot be published")
@@ -496,6 +530,8 @@ def shutdown():
         for job_id, owned in list(ACTIVE.items()):
             _reap(owned, stop=True)
             record = db.read(job_id)
+            if _retained_recovery(db, record) is not None:
+                continue
             if record.get("cancel_requested"):
                 record.update(state="cancelled", verdict="not_verified", cancel_phase="stopped",
                               exit_code=owned["process"].returncode)

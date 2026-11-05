@@ -36,7 +36,7 @@ def list_jobs(db, active, epoch, refusal, limit=20, after_job_id="",owner_filter
             raise refusal("LIMIT_EXCEEDED", "Candidate root exceeds directory scan budget")
         if path.is_symlink():
             raise refusal("INTEGRITY_ERROR", "Symlinks in candidate storage are unsupported")
-        if path.is_dir():
+        if path.is_dir() and path.name != ".recovery":
             db.directory(path.name)
             if path.name > after_job_id:
                 names.append(path.name)

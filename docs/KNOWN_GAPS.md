@@ -3,13 +3,13 @@
 This file is the truthful status board. If a feature is not listed as implemented,
 do not describe it as working in the guide, skill or chat.
 
-**Current release:** 0.4.87. **Status:** S2 managed slots and S3 principal/write-lease admission implemented; R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. The Phase C portable suite passed 271 tests with 2 existing skips; native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md).
+**Development candidate:** 0.4.88. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
 
 ## Implemented and verified
 
 - Localhost MCP bridge with bearer auth, discovery, stdio proxy, legacy and
   MCP 2026-07-28 discovery, stale-port recovery.
-- 145 visible tools: 139 add-on tools plus six proxy tools (three instance-selection, two scene-pin and one call-status tool).
+- The 0.4.88 development registry declares 147 tools: 141 add-on tools plus six proxy tools. This count is not a claim of native coverage; supported recovery and its evidence limits are documented in [RECOVERY](RECOVERY.md).
 - Strict input schemas, nested validation, `INVALID_INPUT` envelopes.
 - Sessions and `SESSION_NOT_FOUND`; `get_capabilities` with channels/modes/
   delivery/coordinates/limits/session.
@@ -31,7 +31,7 @@ do not describe it as working in the guide, skill or chat.
   `get_comfy_job`) and pending-only cancel (`cancel_comfy_job`; running prompts are
   refused because `/interrupt` is global). `list_comfy_templates` and
   `submit_comfy_template` add standard checkpoint txt2img/img2img graphs with local
-  img2img upload. Fake-server tested; live ComfyUI offline.
+  img2img upload. Fake-server tested; a live owner Comfy/model workflow was not exercised by this release qualification. This is not a statement about whether the owner's ComfyUI server is online. Configured shared mode rejects unintegrated submissions.
 - Agent skill, AGENTS.md, documentation system, conformance/skill/docs checks,
   and `search_documentation` local keyword search over the bundled release docs.
 - GUI viewport state, PNG capture via `Window.screenshot`, and semantic orbit/pan/
@@ -64,11 +64,11 @@ do not describe it as working in the guide, skill or chat.
   terrain assets are not available.
 - Recovery checkpoints: create a copy of the current unsaved state in the bridge
   temp folder with metadata/size/SHA-256; list checkpoints. Open filepath stays
-  unchanged. `restore_checkpoint` requires confirm, creates a safety checkpoint and
-  schedules `open_mainfile` after the response; it returns partial with
-  scene_state_changed. `tests/restore_e2e.py` exercises the scheduled callback in a
-  headless bridge and verifies the marker is restored, the target opens clean and
-  the same bridge instance keeps serving. A live GUI restore session is not tested.
+  unchanged. S3 rejects `restore_checkpoint` with
+  `LEASE_UNSUPPORTED_DEFERRED_EFFECT` before scheduling a document replacement.
+  The owner can open a chosen checkpoint in Blender, followed by fresh context
+  and a new lease. Earlier `tests/restore_e2e.py` callback evidence is historical;
+  it does not qualify deferred restore through the current authority guard.
 - UV metrics: `inspect_uv_overlap` gives a sampled grid estimate, while
   `inspect_uv_metrics` computes exact triangle overlap by clipping, UV/world area
   and texel density within triangle/pair budgets. It does not count self-overlap
@@ -110,11 +110,11 @@ do not describe it as working in the guide, skill or chat.
   object description, bounded by depth/items; collections are reported but not
   traversed.
 - Recent-project listing from `recent-files.txt` with existence, size, mtime and
-  current/dirty state. `open_recent_project` requires confirm and explicit
-  save/discard on dirty files, creates a safety checkpoint for discard and schedules
-  a deferred open. `tests/project_open_e2e.py` verifies the target opens clean on
-  the same bridge instance; a running GUI session and connection-level scene
-  pinning are still untested.
+  current/dirty state. S3 rejects `open_recent_project` with
+  `LEASE_UNSUPPORTED_DEFERRED_EFFECT` before scheduling an open. The owner opens
+  the chosen project in Blender; the agent then observes fresh context and obtains
+  a new lease. Earlier `tests/project_open_e2e.py` deferred-open evidence is
+  historical and does not qualify the current guarded path.
 - Display transforms: `transform_observation` resizes, pads and rotates (90/180/270)
   a delivered image and stores one root-source-to-delivered affine; display-pixel
   picks invert the whole chain. Crops of rotated transforms are supported only when
@@ -265,36 +265,40 @@ Opt-in family coordination is implemented for participating Bridge workers and v
 
 ## How to update this file
 
+Use the [explicit portable/native runners](DEVELOPMENT.md#current-candidate-and-separate-qualification-commands) for current qualification and record their actual result counts. Focused commands below are diagnostics with their own fixture/authority requirements, not evidence of a full release pass.
+
 Move an item to “Implemented and verified” only when code, a test and the user-facing
 docs/skill agree. Update [GUIDE](GUIDE.md), the agent skill and
 [ARCHITECTURE](ARCHITECTURE.md) in the same change. Run:
 
 ```bash
-python tests/contract_conformance.py
-blender --background --factory-startup --python tests/r1_blender.py
-blender --background --factory-startup --python tests/display_transform_blender.py
-blender --background --factory-startup --python tests/viewport_headless.py
-blender --background --factory-startup --python tests/mesh_inspect_blender.py
-blender --background --factory-startup --python tests/scenes_blender.py
-blender --background --factory-startup --python tests/assets_blender.py
-blender --background --factory-startup --python tests/checkpoints_blender.py
-blender --background --factory-startup --python tests/uv_overlap_blender.py
-blender --background --factory-startup --python tests/uv_metrics_blender.py
-blender --background --factory-startup --python tests/render_jobs_blender.py
-blender --background --factory-startup --python tests/materials_blender.py
-blender --background --factory-startup --python tests/assembly_blender.py
-blender --background --factory-startup --python tests/spatial_blender.py
-blender --background --factory-startup --python tests/scene_graph_blender.py
-blender --background --factory-startup --python tests/projects_blender.py
-blender --background --factory-startup --python tests/operations_blender.py
-blender --background --factory-startup --python tests/rules_blender.py
-blender --background --factory-startup --python tests/moodboard_blender.py
-blender --background --factory-startup --python tests/material_layers_blender.py
-blender --background --factory-startup --python tests/paint_masks_blender.py
-blender --background --factory-startup --python tests/procedural_materials_blender.py
-blender --background --factory-startup --python tests/deformation_blender.py
-python tests/restore_e2e.py
-python tests/project_open_e2e.py
+python tests/contract_conformance.py --portable-only
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/r1_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/display_transform_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/viewport_headless.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/mesh_inspect_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/scenes_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/assets_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/checkpoints_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/uv_overlap_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/uv_metrics_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/render_jobs_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/materials_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/assembly_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/spatial_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/scene_graph_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/projects_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/operations_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/rules_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/moodboard_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/material_layers_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/paint_masks_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/procedural_materials_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/deformation_blender.py
+# Historical/manual diagnostics only, not current release gates:
+# S3 rejects deferred restore/open with LEASE_UNSUPPORTED_DEFERRED_EFFECT.
+# python tests/restore_e2e.py
+# python tests/project_open_e2e.py
 python tests/ui_live.py
 python tests/skill_check.py
 python tests/docs_check.py

@@ -69,6 +69,19 @@ def _public(record):
     return {key: record.get(key) for key in fields}
 
 
+def _external_generations(candidate, legacy):
+    """CPU-only producer identity/generation snapshot. No journal, artifact, network or bpy IO."""
+    db = getattr(candidate, "_STORE", None)
+    candidate_generation = getattr(db, "generation", 0)
+    legacy_generation = getattr(legacy, "WRITE_GENERATION", 0)
+    if candidate_generation % 2 or legacy_generation % 2:
+        raise ValueError("SLOT_ADMISSION_STALE: producer write in flight")
+    def owners(mapping):
+        return tuple(sorted((identifier, id(value), id(value.get("process")) if isinstance(value, dict) else id(value)) for identifier, value in tuple(mapping.items())))
+    return (getattr(candidate, "EPOCH", None), id(db), candidate_generation, owners(candidate.ACTIVE),
+            str(legacy.JOB_ROOT), legacy_generation, owners(legacy.ACTIVE))
+
+
 class Manager:
     def __init__(self, root):
         self.root_lease = CoordinatorLock(root)
@@ -96,18 +109,27 @@ class Manager:
             server.STATE.get("instance_id") or "offline-" + uuid.uuid4().hex
         )
         self.active = {}
+        self.recovery_generation = 0
+        self.recovery_resolutions = {}
+        self.recovery_retention = {}
+        self.recovery_config_path = slot_config.config_path()
+        from .gpu_scheduler import file_identity
+        self.recovery_root_identity = file_identity(self.db.root)
+        self._refresh_recovery_overlay()
+        if self.recovery_error:
+            raise ValueError("RECOVERY_EVIDENCE_UNAVAILABLE: original records retained")
         self.cleanup_tasks = {}
         self.cleanup_queue = queue.Queue(maxsize=self.config["max_slots"])
         self.stop_event = threading.Event()
         for record in self.db.records():
-            if record["state"] not in TERMINAL:
+            if record["state"] not in TERMINAL and not self._recovery_resolved("slot", record):
                 record.update(
                     state="ownership_unknown",
                     error="Previous process handles are unavailable; no adoption or automatic cleanup",
                 )
                 self.db.write(record)
         for job in self.jobs():
-            if job["state"] not in {"completed", "cancelled", "failed", "crashed"}:
+            if job["state"] not in {"completed", "cancelled", "failed", "crashed"} and not self._recovery_resolved("slot_job", job):
                 job.update(
                     prior_state=job["state"],
                     state="ownership_unknown",
@@ -232,6 +254,88 @@ class Manager:
             else []
         )
 
+    def _refresh_recovery_overlay(self):
+        """Materialize verified references outside family; stale refreshes cannot overwrite commits."""
+        from . import recovery
+        from .candidate_store import read_json, verify
+        from .gpu_scheduler import file_identity
+        lock = getattr(self, "lock", None)
+        if lock is not None:
+            with lock: generation = getattr(self, "recovery_generation", 0)
+        else: generation = getattr(self, "recovery_generation", 0)
+        cache = {}
+        try:
+            if file_identity(self.db.root) != self.recovery_root_identity:
+                raise ValueError("RECOVERY_ROOT_CHANGED")
+            with (self.db.root / ".slot-key").open("rb") as handle:
+                if handle.read(33) != self.db.key: raise ValueError("RECOVERY_KEY_CHANGED")
+            config_digest = recovery._digest({"root": str(self.db.root), "environment": {slot_config.ENV: os.environ.get(slot_config.ENV)}, "files": recovery._config_files([self.recovery_config_path])})
+            consumed = count = 0
+            for kind, directory in (("slot", self.db.records_dir), ("slot_job", self.db.root / "jobs")):
+                if not directory.exists(): continue
+                for path in directory.glob("*.json"):
+                    count += 1; consumed += path.stat().st_size
+                    if count > recovery.MAX_RECEIPTS or consumed > 4 * 1024 * 1024: raise ValueError("RECOVERY_CACHE_BOUND")
+                    recovery._safe(self.db.root, path)
+                    record = verify(read_json(path, 128 * 1024), self.db.key)
+                    identifier = record["slot_id" if kind == "slot" else "job_id"]
+                    binding = recovery.Binding(kind, identifier, self.db.root, self.db.key, path, None)
+                    receipt = recovery._read_receipt(binding, recovery._digest(record))
+                    if receipt is None or receipt["payload"]["snapshot"]["config_digest"] != config_digest: continue
+                    if kind == "slot" and receipt["payload"]["snapshot"]["dependencies"] != recovery._slot_dependencies(self.db.root, identifier): continue
+                    if recovery.resolved(self.db.root, self.db.key, kind, identifier, record):
+                        cache[(kind, identifier)] = recovery._digest(record)
+            error = None
+        except (OSError, ValueError, KeyError) as exc:
+            cache = {}; error = type(exc).__name__
+        def publish():
+            if getattr(self, "recovery_generation", 0) != generation:
+                if error: self.recovery_resolutions, self.recovery_error = {}, error
+                return  # Retry outside the mutex on the next service pass.
+            retained = dict(getattr(self, "recovery_retention", {}))
+            if len(set(retained) | set(cache)) > recovery.MAX_RECEIPTS:
+                self.recovery_resolutions, self.recovery_error = {}, "RECOVERY_CACHE_BOUND"
+                return
+            retained.update(cache)
+            self.recovery_retention = retained  # Retention never authorizes entry or cleanup.
+            self.recovery_resolutions, self.recovery_error = cache, error
+        if lock is None: publish()
+        else:
+            with lock: publish()
+
+    def _prepare_recovery_reference(self, kind, identifier, digest, task=None):
+        from .recovery import MAX_RECEIPTS
+        key = (kind, identifier)
+        if task is not None and (not isinstance(getattr(self.authority,"queue",None),list) or (self.authority.lease is not None and not isinstance(self.authority.lease,dict))):
+            raise ValueError("RECOVERY_EVIDENCE_UNAVAILABLE")
+        if key not in getattr(self, "recovery_retention", {}) and len(getattr(self, "recovery_retention", {})) >= MAX_RECEIPTS:
+            raise ValueError("RECOVERY_ARCHIVE_FULL")
+
+    def _publish_recovery_reference(self, kind, identifier, digest, task=None):
+        key = (kind, identifier)
+        self.recovery_retention = {**getattr(self, "recovery_retention", {}), key: digest}
+        self.recovery_resolutions = {**getattr(self, "recovery_resolutions", {}), key: digest}
+        self.recovery_generation = getattr(self, "recovery_generation", 0) + 1
+        self.recovery_error = None
+        if task is not None:
+            owner, nonce = task
+            self.authority.queue[:] = [item for item in self.authority.queue if not (item.get("owner") == owner and item.get("nonce") == nonce and item.get("job_id") == identifier)]
+            if self.authority.lease == {"owner":owner,"nonce":nonce}: self.authority.lease = None
+
+    def _recovery_covered(self, kind, record):
+        from .recovery import _digest
+        identifier = record["slot_id" if kind == "slot" else "job_id"]
+        return getattr(self, "recovery_retention", {}).get((kind, identifier)) == _digest(record)
+
+    def _recovery_resolved(self, kind, record):
+        from .recovery import _digest
+        identifier = record["slot_id" if kind == "slot" else "job_id"]
+        if kind == "slot":
+            owned = self.active.get(identifier)
+            if owned and (owned["process"].poll() is None or (owned.get("reader") is not None and owned["reader"].is_alive())):
+                return False
+        return getattr(self, "recovery_resolutions", {}).get((kind, identifier)) == _digest(record)
+
     def admission_state(self):
         """One signed-ledger truth for dispatch, GPU authority and slot admission."""
         global INITIALIZATION_ERROR
@@ -243,17 +347,18 @@ class Manager:
                 jobs = self.jobs()
                 copies = self.copy_records()
                 pending_slots = [
-                    record for record in slots if record["state"] not in TERMINAL
+                    record for record in slots if record["state"] not in TERMINAL and not self._recovery_resolved("slot", record)
                 ]
                 pending_jobs = [
                     record
                     for record in jobs
                     if record["state"]
-                    not in {"completed", "cancelled", "failed", "crashed"}
+                    not in {"completed", "cancelled", "failed", "crashed"} and not self._recovery_resolved("slot_job", record)
                 ]
                 blockers = []
+                if getattr(self, "recovery_error", None): blockers.append("recovery evidence unavailable")
                 for record in slots:
-                    if record["state"] == "ownership_unknown":
+                    if (record["state"] == "ownership_unknown" or (record["state"] not in TERMINAL and record["state"] != "preparing" and record["slot_id"] not in self.active)) and not self._recovery_resolved("slot", record):
                         blockers.append("unattached slot " + record["slot_id"])
                 for record in pending_jobs:
                     if (
@@ -307,7 +412,7 @@ class Manager:
             )
 
     def unresolved(self):
-        return [r for r in self.db.records() if r["state"] not in TERMINAL]
+        return [r for r in self.db.records() if r["state"] not in TERMINAL and not self._recovery_resolved("slot", r)]
 
     def managed(self):
         return self.admission_state()["managed"]
@@ -327,6 +432,20 @@ class Manager:
         if not actor:
             raise ValueError("CLIENT_KEY_REQUIRED")
         payload = {"source": source, "label": label, "ttl_minutes": ttl, "gui": False}
+        entry_error = None
+        entry_generation = None
+        candidate_tasks = render_jobs = None
+        with self.lock:
+            initial_state = self.admission_state()
+        if not initial_state["managed"] and not initial_state["recovery_blockers"]:
+            from . import candidate_tasks, render_jobs
+            try:
+                before_entry = _external_generations(candidate_tasks, render_jobs)
+                self.assert_entry()  # Proof/artifact/network reads precede the family mutex.
+                entry_generation = _external_generations(candidate_tasks, render_jobs)
+                if before_entry != entry_generation: raise ValueError("SLOT_ADMISSION_STALE")
+            except Exception as exc:
+                entry_error = exc  # Replays keep their existing receipt; only fresh admission uses this error.
         with self.lock:
             path, intent, fresh = self.db.operation(
                 actor, "open", operation_key, payload
@@ -343,7 +462,9 @@ class Manager:
                         + "; ".join(state["recovery_blockers"][:3])
                     )
                 if not state["managed"]:
-                    self.assert_entry()
+                    if entry_error is not None: raise entry_error
+                    if entry_generation is None or entry_generation != _external_generations(candidate_tasks, render_jobs):
+                        raise ValueError("SLOT_ADMISSION_STALE")
                 count = len(state["nonterminal_slots"])
                 if count >= self.config["max_slots"]:
                     raise ValueError("SLOT_ADMISSION_REFUSED: slot count limit")
@@ -577,6 +698,7 @@ class Manager:
     def close_slot(self, identifier, cleanup, operation_key, actor):
         with self.lock:
             record = self.db.read(identifier)
+            if self._recovery_covered("slot", record): raise ValueError("RECOVERY_RETAINED")
             if record["slot_owner_principal_id"] != actor:
                 raise ValueError("SLOT_OWNER_MISMATCH")
             path, intent, fresh = self.db.operation(
@@ -610,6 +732,7 @@ class Manager:
     def heartbeat(self, identifier, ttl, actor):
         with self.lock:
             record = self.db.read(identifier)
+            if self._recovery_covered("slot", record): raise ValueError("RECOVERY_RETAINED")
             if record["slot_owner_principal_id"] != actor:
                 raise ValueError("SLOT_OWNER_MISMATCH")
             if identifier not in self.active or record["state"] not in {
@@ -640,6 +763,17 @@ class Manager:
     def _control_authorized(self, identifier, action, payload):
         if action.startswith("job_"):
             return self.job_control(identifier, action, payload)
+        ready_binding = ready_owned = None
+        if action == "ready" and self.authority.shared is not None:
+            from . import recovery
+            with self.lock:
+                ready_owned = self.active.get(identifier)
+                if ready_owned is None:
+                    raise ValueError("SLOT_NOT_ACTIVE")
+                expected_owner = dict(ready_owned["gpu_identity"])
+            ready_binding = recovery.slot_ready_binding(self.authority.shared, expected_owner)
+            if payload.get("gpu_recovery") != ready_binding:
+                raise ValueError("GPU_READY_BINDING_MISMATCH")
         with self.lock:
             owned = self.active.get(identifier)
             if not owned or owned["process"].poll() is not None:
@@ -651,6 +785,8 @@ class Manager:
                     "expires_at": record["expires_at"],
                 }
             if action == "ready":
+                if ready_owned is not None and owned is not ready_owned:
+                    raise ValueError("SLOT_IDENTITY_MISMATCH")
                 if (
                     record["state"] != "starting"
                     or payload.get("pid") != owned["process"].pid
@@ -660,6 +796,15 @@ class Manager:
                     if payload.get("gpu_identity") != owned.get("gpu_identity"):
                         raise ValueError("GPU_OWNER_IDENTITY_MISMATCH")
                     self.authority.register_shared_owner(identifier,owned["gpu_identity"])
+                if ready_binding is not None:
+                    from . import recovery
+                    from .gpu_scheduler import file_identity
+                    stat = os.fstat(self.root_lease.handle.fileno())
+                    writer_identity = [stat.st_dev, stat.st_ino]
+                    if writer_identity != file_identity(self.db.root / ".coordinator-lock"):
+                        raise ValueError("SLOT_COORDINATOR_LOCK_REPLACED")
+                    record["recovery_binding"] = dict(ready_binding, writer_lock_identity=writer_identity,
+                        writer_root_namespace=recovery._digest([str(self.db.root), file_identity(self.db.root)]))
                 record.update(
                     state="ready",
                     instance_id=payload["instance_id"],
@@ -828,6 +973,7 @@ class Manager:
 
         with self.lock:
             record = self.read_job(payload["job_id"])
+            if self._recovery_covered("slot_job", record): raise ValueError("RECOVERY_RETAINED")
             if identifier is not None and identifier != record["slot_id"]:
                 raise ValueError("JOB_SLOT_MISMATCH")
             if not record.get("principal_id") or payload.get("principal_id") != record.get("principal_id"):
@@ -884,6 +1030,7 @@ class Manager:
         return {"job": self.public_job(record)}
 
     def enqueue_workspace_cleanup(self, record):
+        if self._recovery_covered("slot", record): raise ValueError("RECOVERY_RETAINED")
         if record.get("cleanup_state") == "deleting" or not record.get(
             "artifacts_retained", True
         ):
@@ -951,8 +1098,14 @@ class Manager:
 
     def write_job(self, record):
         from .candidate_store import signed
-
+        try: current = self.read_job(record["job_id"])
+        except FileNotFoundError: current = None
+        if current is not None and self._recovery_covered("slot_job",current): raise ValueError("RECOVERY_RETAINED")
         atomic(self._job_path(record["job_id"]), signed(record, self.db.key))
+
+    def _retained_job_response(self, record):
+        return {"job":self.public_job(record),"granted":False,"execution":None,"resolution_state":"resolved_retained"}
+
 
     def jobs(self):
         directory = self.db.root / "jobs"
@@ -985,24 +1138,26 @@ class Manager:
 
     def shared_job_control(self, identifier, action, payload):
         from . import slot_jobs
+        from .recovery import _digest
         with self.lock:
             record=self.read_job(payload["job_id"])
             owner=record["slot_id"]
             if identifier is not None and identifier!=owner: raise ValueError("JOB_SLOT_MISMATCH")
             if action=="job_cancel":
                 if not record.get("principal_id") or payload.get("principal_id")!=record.get("principal_id"): raise ValueError("JOB_OWNER_MISMATCH")
-                if record["state"] in slot_jobs.TERMINAL: return {"job":self.public_job(record)}
+                if record["state"] in slot_jobs.TERMINAL or self._recovery_covered("slot_job", record): return {"job":self.public_job(record)}
                 if owner not in self.active: raise ValueError("OWNERSHIP_UNKNOWN")
                 record.update(cancel_requested=True,state="cancelling")
             else:
                 if payload.get("nonce")!=record["nonce"]: raise ValueError("JOB_NONCE_MISMATCH")
-                if record["state"] in slot_jobs.TERMINAL: return {"job":self.public_job(record),"granted":False}
+                if record["state"] in slot_jobs.TERMINAL or self._recovery_covered("slot_job", record): return {"job":self.public_job(record),"granted":False}
                 if record["state"] not in {"queued","running","cancelling"} or owner not in self.active: raise ValueError("OWNERSHIP_UNKNOWN")
                 if record.get("gpu_phase")=="publishing": return {"job":self.public_job(record),"granted":False,"pending":True}
                 record["gpu_phase"]="publishing"
             record["gpu_generation"]=record.get("gpu_generation",0)+1
             self.write_job(record)
             nonce=record["nonce"];generation=record["gpu_generation"]
+            expected_record=_digest(record)
             expected_owned=self.active.get(owner)
             expected_epoch=self.authority.epoch
             expected_registered=self.authority.shared_owners.get(owner)
@@ -1012,13 +1167,17 @@ class Manager:
         except Exception:
             with self.lock:
                 current=self.read_job(record["job_id"])
-                if current.get("gpu_generation",0)==generation and current["state"] not in slot_jobs.TERMINAL:
+                if self._recovery_covered("slot_job",current): return self._retained_job_response(current)
+                if (current.get("nonce")==nonce and current.get("slot_id")==owner and self.active.get(owner) is expected_owned
+                        and self.authority.epoch==expected_epoch and self.authority.shared_owners.get(owner)==expected_registered
+                        and current.get("gpu_generation",0)==generation and _digest(current)==expected_record) and current["state"] not in slot_jobs.TERMINAL:
                     current["gpu_phase"]="unknown";self.write_job(current)
             raise
         stale=False
         with self.lock:
             current=self.read_job(record["job_id"])
-            valid=(current.get("gpu_generation")==generation and current["nonce"]==nonce and current["slot_id"]==owner
+            if self._recovery_covered("slot_job",current): return self._retained_job_response(current)
+            valid=(_digest(current)==expected_record and current.get("gpu_generation")==generation and current["nonce"]==nonce and current["slot_id"]==owner
                    and current["state"] in {"queued","running","cancelling"}
                    and self.active.get(owner) is expected_owned and expected_owned is not None
                    and self.authority.epoch==expected_epoch and self.authority.shared_owners.get(owner)==expected_registered
@@ -1026,6 +1185,7 @@ class Manager:
             if not valid or (action=="job_grant" and decision.get("granted") and current.get("cancel_requested")):
                 stale=True
                 response={"job":self.public_job(current),"granted":False,"pending":False}
+                reconcile_record=_digest(current)
             else:
                 terminal=decision.get("terminal")
                 if action=="job_cancel" and decision["cancelled"]:
@@ -1046,7 +1206,11 @@ class Manager:
             if cancelled["state"] in {"cancelled","finished","exit_proven"}:
                 with self.lock:
                     current=self.read_job(record["job_id"])
-                    if current.get("cancel_requested") and current["state"] in {"queued","running","cancelling"}:
+                    if self._recovery_covered("slot_job",current): return self._retained_job_response(current)
+                    if (_digest(current)==reconcile_record and current.get("gpu_generation")==generation and current.get("nonce")==nonce and current.get("slot_id")==owner
+                            and self.active.get(owner) is expected_owned and self.authority.epoch==expected_epoch
+                            and self.authority.shared_owners.get(owner)==expected_registered
+                            and current.get("cancel_requested") and current["state"] in {"queued","running","cancelling"}):
                         current.update(state="cancelled",finished_at=time.time(),gpu_phase="terminal")
                         self.write_job(current)
                         response["job"]=self.public_job(current)
@@ -1068,6 +1232,7 @@ class Manager:
                 actor = payload["principal_id"]
                 if actor != slot["slot_owner_principal_id"]:
                     raise ValueError("SLOT_OWNER_MISMATCH")
+                if self._recovery_covered("slot",slot): raise ValueError("RECOVERY_RETAINED")
                 path, intent, fresh = self.db.operation(
                     actor,
                     "render_views",
@@ -1081,7 +1246,7 @@ class Manager:
                     return {"job": self.public_job(record), "nonce": record["nonce"]}
                 if any(
                     job["slot_id"] == identifier
-                    and job["state"] not in slot_jobs.TERMINAL
+                    and job["state"] not in slot_jobs.TERMINAL and not self._recovery_resolved("slot_job", job)
                     for job in self.jobs()
                 ):
                     intent.update(state="failed", error="SLOT_JOB_BUSY")
@@ -1113,6 +1278,8 @@ class Manager:
             if action in {"job_status", "job_cancel", "job_cleanup"}:
                 if not record.get("principal_id") or payload.get("principal_id") != record.get("principal_id"):
                     raise ValueError("JOB_OWNER_MISMATCH")
+                if self._recovery_covered("slot_job", record):
+                    return {"job": self.public_job(record), "current_view_finishes": False, "resolution_state": "resolved_retained"}
                 if action == "job_status":
                     result = {
                         "job": self.public_job(record),
@@ -1166,6 +1333,10 @@ class Manager:
                 return result
             if payload.get("nonce") != record["nonce"]:
                 raise ValueError("JOB_NONCE_MISMATCH")
+            if self._recovery_covered("slot_job", record):
+                if action == "job_check": return {"cancel_requested": True, "resolution_state": "resolved_retained"}
+                if action == "job_progress": return {"recorded": False, "resolution_state": "resolved_retained"}
+                return {"job": self.public_job(record), "granted": False, "execution": None, "resolution_state": "resolved_retained"}
             if action == "job_grant":
                 if record["state"] in slot_jobs.TERMINAL:
                     return {"job": self.public_job(record), "granted": False}
@@ -1197,6 +1368,10 @@ class Manager:
             if owned is None:
                 raise ValueError("OWNERSHIP_UNKNOWN")
             owned["publishing"] = True
+            from .recovery import _digest
+            expected_job = _digest(record)
+            expected_epoch = self.authority.epoch
+            expected_lease = dict(self.authority.lease)
         try:
             result = payload["result"]
             if len(encoded(result)) > 65536:
@@ -1213,6 +1388,10 @@ class Manager:
                     raise ValueError("JOB_ARTIFACT_INTEGRITY_ERROR")
             with self.lock:
                 record = self.read_job(job_id)
+                if self._recovery_covered("slot_job",record): return self._retained_job_response(record)
+                if (self.active.get(identifier) is not owned or self.authority.epoch != expected_epoch
+                        or self.authority.lease != expected_lease or _digest(record) != expected_job):
+                    raise ValueError("JOB_COMPLETION_STALE")
                 record.update(
                     state=(
                         "failed"
@@ -1235,18 +1414,21 @@ class Manager:
 
     def service(self):
         while not self.stop_event.wait(0.05):
+            self._refresh_recovery_overlay()
             retiring=[]
             with self.lock:
                 for identifier, owned in list(self.active.items()):
                     try:
                         record = self.db.read(identifier)
                         process = owned["process"]
+                        retained = self._recovery_covered("slot", record)
                         if (
                             time.time() >= owned["deadline"]
                             and record["state"] not in TERMINAL
                         ):
-                            record.update(state="closing", error="TTL expired")
-                            self.db.write(record)
+                            if not retained:
+                                record.update(state="closing", error="TTL expired")
+                                self.db.write(record)
                             owned["phase"] = "closing"
                         if owned["phase"] == "closing" and process.poll() is None:
                             if owned["stop_at"] is None:
@@ -1262,34 +1444,36 @@ class Manager:
                                     continue
                             if owned.get("publishing"):
                                 continue
-                            record.update(
-                                state=(
-                                    "failed"
-                                    if owned.get("failure")
-                                    else (
-                                        "closed"
-                                        if owned["phase"] == "closing"
-                                        else "crashed"
-                                    )
-                                ),
-                                exit_code=process.returncode,
-                            )
-                            self.db.write(record)
-                            for job in self.jobs():
-                                if job["slot_id"] == identifier and job[
-                                    "state"
-                                ] not in {
-                                    "completed",
-                                    "cancelled",
-                                    "failed",
-                                    "crashed",
-                                }:
-                                    job.update(
-                                        state="crashed",
-                                        finished_at=time.time(),
-                                        error="Owned slot process exited; render/restoration outcome unknown",
-                                    )
-                                    self.write_job(job)
+                            if not retained:
+                                record.update(
+                                    state=(
+                                        "failed"
+                                        if owned.get("failure")
+                                        else (
+                                            "closed"
+                                            if owned["phase"] == "closing"
+                                            else "crashed"
+                                        )
+                                    ),
+                                    exit_code=process.returncode,
+                                )
+                                self.db.write(record)
+                                for job in self.jobs():
+                                    if job["slot_id"] == identifier and job[
+                                        "state"
+                                    ] not in {
+                                        "completed",
+                                        "cancelled",
+                                        "failed",
+                                        "crashed",
+                                    } and not self._recovery_covered("slot_job", job):
+                                        job.update(
+                                            state="crashed",
+                                            finished_at=time.time(),
+                                            error="Owned slot process exited; render/restoration outcome unknown",
+                                        )
+                                        self.write_job(job)
+                            owned["recovery_retained"] = retained
                             owned["phase"]="retiring"
                             retiring.append((identifier,owned,record))
                     except Exception as exc:
@@ -1301,7 +1485,7 @@ class Manager:
                     with self.lock:
                         if self.active.get(identifier) is owned:
                             self.active.pop(identifier)
-                            if record.get("cleanup_requested"): self.enqueue_workspace_cleanup(record)
+                            if record.get("cleanup_requested") and not owned.get("recovery_retained"): self.enqueue_workspace_cleanup(record)
                 except Exception as exc:
                     owned["service_error"]="GPU_RETIRING: "+str(exc)
 
@@ -1309,8 +1493,9 @@ class Manager:
         with self.lock:
             for identifier, owned in self.active.items():
                 record = self.db.read(identifier)
-                record["state"] = "closing"
-                self.db.write(record)
+                if not self._recovery_covered("slot", record):
+                    record["state"] = "closing"
+                    self.db.write(record)
                 owned["phase"] = "closing"
         deadline = time.monotonic() + 8
         while (self.active or self.cleanup_tasks) and time.monotonic() < deadline:
@@ -1390,6 +1575,13 @@ def capabilities():
 
 @contextmanager
 def admission(name):
+    if name in {"recovery_preview", "recovery_apply"}:
+        from .. import principal_auth
+        principal = principal_auth.require()
+        if CHILD or principal.get("role") != "admin" or principal.get("scope"):
+            raise ValueError("RECOVERY_ADMIN_REQUIRED")
+        yield
+        return
     if INITIALIZATION_ERROR:
         raise ValueError(
             "OWNERSHIP_UNKNOWN: slot initialization failed; no tool effects are admitted"

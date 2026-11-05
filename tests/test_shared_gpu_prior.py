@@ -211,19 +211,28 @@ class Prior(unittest.TestCase):
         admission=importlib.import_module(PACKAGE+'.worker_admission')
         previous=config._STATE;config._STATE=None
         path=self.base/'gpu.json';path.write_text(json.dumps({'version':1,'shared_gpu_root':str(self.root)}))
-        record={'job_id':'queued-original','status':'queued','log_path':str(self.base/'old.log'),'command':['not-executed']}
+        record={'job_id':'a'*16,'status':'queued','log_path':str(self.base/'old.log'),'command':['not-executed']}
         source=ast.parse((Path(__file__).resolve().parents[1]/'addon/blender_ai_bridge/tools/render_jobs.py').read_text())
         functions=[n for n in source.body if isinstance(n,ast.FunctionDef) and n.name in {'_launch','_start_next_queued','_queue_tick'}]
         popen=Mock(side_effect=AssertionError('unticketed spawn reached'))
+        # Explicit producer component seams: this test exercises the REAL shared admission denial.
+        trusted_read=Mock(return_value=record);writer_guard=Mock(return_value=None)
         namespace={'worker_admission':admission,'subprocess':types.SimpleNamespace(Popen=popen),'Path':Path,'_job_path':lambda *a:self.base,
-                   'CREATE_NO_WINDOW':0,'_now':lambda:'now','_write_record':lambda *a:None,'ACTIVE':{},
+                   'CREATE_NO_WINDOW':0,'_now':lambda:'now','_write_record':Mock(side_effect=AssertionError('denied queue changed producer record')),'ACTIVE':{},
+                   '_read_record':trusted_read,'_writer_guard':writer_guard,'_is_future':lambda row:row is record,'_recovery_resolved':lambda row:False,
                    'QUEUE_TIMER':{'scheduled':True},'_running_job':lambda:None,'_queued_records':lambda:[record],
                    '_schedule_queue_timer':lambda:None}
         try:
             with patch.dict(admission.GUARDS,{},clear=True),patch.object(config,'PriorSources',return_value=self.adapter()),patch.object(worker,'process_owner',return_value=types.SimpleNamespace(identity={'family_epoch':'f','worker_epoch':'w'})):
                 config.initialize(path)
                 exec(compile(ast.Module(body=functions,type_ignores=[]),'actual_legacy_queue','exec'),namespace)
-                namespace['_queue_tick']()
+                with patch.object(admission,'blocker',wraps=admission.blocker) as actual_blocker:
+                    namespace['_queue_tick']()
+                actual_blocker.assert_called_once_with('legacy_render')
+                trusted_read.assert_called_once_with(record['job_id'])
+                self.assertEqual(writer_guard.call_count,2)
+                self.assertTrue(all(call.args==(record,) for call in writer_guard.call_args_list))
+                self.assertFalse(Path(record['log_path']).exists())
                 result=record
                 self.assertEqual(result['status'],'queued')
                 popen.assert_not_called()

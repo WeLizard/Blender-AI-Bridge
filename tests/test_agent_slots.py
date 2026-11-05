@@ -201,6 +201,8 @@ class Lifecycle(unittest.TestCase):
         contract._result = lambda value: value
         vision = types.ModuleType(name + ".tools.vision_contract")
         vision.envelope = lambda *args: {}
+        render = types.ModuleType(name + ".tools.render")
+        render._scene_revision = lambda *args, **kwargs: "portable-fixture-revision"
         actor = types.ModuleType(name + ".client_context")
         actor.identity = lambda: {"client_key": "owner"}
         server = types.ModuleType(name + ".server")
@@ -219,6 +221,7 @@ class Lifecycle(unittest.TestCase):
                 name + ".tools": package,
                 name + ".tools.contract": contract,
                 name + ".tools.vision_contract": vision,
+                name + ".tools.render": render,
                 name + ".client_context": actor,
                 name + ".server": server,
                 "bpy": bpy,
@@ -240,6 +243,9 @@ class Lifecycle(unittest.TestCase):
         )
         environment.start()
         self.addCleanup(environment.stop)
+        # Admission metadata tests never load Blender's native renderer or user journals.
+        render_jobs = importlib.import_module(name + ".tools.render_jobs")
+        render_jobs.JOB_ROOT = self.root / "legacy-jobs"
 
     def test_admission_refusal_replays_durable_failure_without_missing_record(self):
         manager = self.slots.Manager.__new__(self.slots.Manager)
@@ -615,7 +621,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
             encoding="utf-8",
         )
         before = {thread.ident for thread in threading.enumerate()}
-        with self.assertRaisesRegex(ValueError, "authentication"):
+        with self.assertRaisesRegex(ValueError, "RECOVERY_EVIDENCE_UNAVAILABLE"):
             self.slots.initialize()
         self.assertIsNone(self.slots.MANAGER)
         self.assertTrue(self.slots.managed())

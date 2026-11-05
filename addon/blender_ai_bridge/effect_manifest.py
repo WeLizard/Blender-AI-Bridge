@@ -37,6 +37,7 @@ _declare('candidate_accept',('external_write',))
 _declare('comfy_queue',('live_read',),('admin',))
 _declare('slot_measure',('live_read',),('reader','writer','admin'),target='managed_child')
 _declare('''set_operation_lease write_lease_acquire write_lease_renew write_lease_release''',('authority_control',))
+_declare('recovery_preview recovery_apply',('authority_control',),('admin',),target='recovery_storage')
 _declare('write_lease_status',('authority_control',),('reader','writer','admin'))
 MANIFEST=MappingProxyType(_ROWS)
 CHILD_ALLOWED=frozenset('''get_capabilities scene_overview scene_hierarchy get_object_details list_scene_meshes inspect_object inspect_rig inspect_geometry inspect_animation inspect_deformation inspect_assembly

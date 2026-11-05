@@ -203,12 +203,14 @@ class Run:
         self.host=None;self.log=None;self.proxies=[];self.fixture_server=None;self.pool=ThreadPoolExecutor(max_workers=4)
         self.futures=[];self.monitor=None;self.monitor_stop=threading.Event();self.samples=[];self.scheduler=None
     def launch(self,args):
-        self.work.mkdir(parents=True,exist_ok=False);self.base=self.work/'master';self.base.mkdir()
+        parent_identity=common.native_parent_identity(args.temp_root)
+        self.work.mkdir(exist_ok=False);common.validate_native_run(self.work,args.temp_root,'s3-native-',parent_identity)
+        self.base=self.work/'master';self.base.mkdir()
         self.fixture_server=common.QueueFixture()
         self.env=common.make_env(self.base,self.work/'shared-gpu',self.work/'discovery','http://127.0.0.1:'+str(self.fixture_server.server_address[1]))
         assert not any(key.startswith('BLENDER_AI_BRIDGE_') and ('CREDENTIAL' in key or 'INSTANCE' in key) for key in self.env)
         (self.work/'discovery').mkdir()
-        command=[str(args.blender.resolve()),*GUI_FLAGS,'--python',str(ROOT/'tests/s3_host_blender.py'),'--',str(self.base),str(self.package)]
+        command=[str(args.blender.resolve()),*GUI_FLAGS,'--python',str(ROOT/'tests/s3_host_blender.py'),'--',str(self.base),str(self.package),str(args.temp_root),json.dumps(parent_identity)]
         if os.name!='nt':raise RuntimeError('GUI minimization needs reviewed platform launch options')
         startup=subprocess.STARTUPINFO();startup.dwFlags|=subprocess.STARTF_USESHOWWINDOW;startup.wShowWindow=7  # SW_SHOWMINNOACTIVE
         self.log=(self.root/'master.log').open('w',encoding='utf-8')
@@ -249,7 +251,9 @@ class Run:
     def scenario(self,name,function):
         row={'name':name,'status':'running'};self.report['scenarios'].append(row);self.audit.save()
         try:row['evidence']=function();row['status']='passed'
-        except BaseException as exc:row.update(status='failed',error=type(exc).__name__+': '+str(exc))
+        except BaseException as exc:
+            row.update(status='failed',error=type(exc).__name__+': '+str(exc))
+            if isinstance(exc,(KeyboardInterrupt,SystemExit)):raise
         finally:
             for driver in getattr(self,'drivers',{}).values():
                 if driver.context:
@@ -552,7 +556,7 @@ def native_scenarios(run,args):
     run.scenario('private-S2-scoped-delegation-and-parent-unreachable',private_s2)
 
 
-def selfcheck():
+def selfcheck(temp_root):
     assert GUI_FLAGS==['--factory-startup','--disable-autoexec','--python-exit-code','1']
     def png_header(width,height):
         chunk=b'IHDR'+struct.pack('>II',width,height)+bytes((8,6,0,0,0))
@@ -585,8 +589,8 @@ def selfcheck():
         try:assert_same_family_cancel(job,'second',records,first_id='first',render_directory_exists=artifacts,**options)
         except AssertionError:pass
         else:raise AssertionError('Same-family queue selfcheck accepted execution/wrong identity/latent work')
-    with tempfile.TemporaryDirectory(prefix='s3-author-selfcheck-',dir=r'F:\Temp') as temporary:
-        root=Path(temporary).resolve();assert root.parent==Path(r'F:\Temp').resolve() and root.name.startswith('s3-author-selfcheck-')
+    with tempfile.TemporaryDirectory(prefix='s3-author-selfcheck-',dir=temp_root) as temporary:
+        root=Path(temporary).resolve();assert root.parent==temp_root and root.name.startswith('s3-author-selfcheck-')
         base=root/'master';base.mkdir()
         with patch.dict(os.environ,{'BLENDER_AI_BRIDGE_CREDENTIAL_FILE':'NEVER_READ_NORMAL_PROFILE','BLENDER_AI_BRIDGE_INSTANCE_ID':'NEVER_SELECT'},clear=False):
             env=common.make_env(base,root/'shared',root/'discovery','http://127.0.0.1:1')
@@ -627,17 +631,27 @@ def main():
     source=parser.add_mutually_exclusive_group();source.add_argument('--zip',type=Path);source.add_argument('--addon-root',type=Path)
     parser.add_argument('--blender',type=Path,default=Path(r'C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe'))
     parser.add_argument('--python',default=sys.executable);parser.add_argument('--expected-version');parser.add_argument('--expected-zip-sha256')
+    parser.add_argument('--temp-root',type=Path)
+    parser.add_argument('--output-root',type=Path)
     parser.add_argument('--selfcheck',action='store_true');parser.add_argument('--prepare-only',action='store_true');parser.add_argument('--allow-native-gpu-window',action='store_true')
     parser.add_argument('--long-render-size',type=int,default=1024);parser.add_argument('--samples',type=int,default=128)
     parser.add_argument('--long-engine',choices=('CYCLES','BLENDER_EEVEE'),default='CYCLES')
     args=parser.parse_args()
-    if args.selfcheck:return selfcheck()
+    if args.temp_root is None or not args.temp_root.is_absolute():parser.error('--temp-root must be an explicit absolute directory')
+    if args.output_root is not None and not args.output_root.is_absolute():parser.error('--output-root must be absolute')
+    common.native_parent_identity(args.temp_root)
+    if args.selfcheck:return selfcheck(args.temp_root)
     if not (args.zip or args.addon_root):parser.error('Choose --zip or --addon-root')
     if not args.prepare_only and not (args.allow_native_gpu_window and args.zip and args.expected_version and args.expected_zip_sha256):parser.error('Native needs explicit root grant + frozen ZIP/version/SHA flags')
     assert 256<=args.long_render_size<=4096 and 1<=args.samples<=4096
-    identifier=time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:10];root=ARTIFACTS/identifier;root.mkdir(parents=True,exist_ok=False)
-    work=Path(r'F:\Temp')/('s3-native-'+identifier)
-    report={'status':'preparing','native_run':False,'runtime_qualified':False,'calls':[],'scenarios':[],'cleanup':[],'cleanup_errors':[],
+    identifier=time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:10]
+    if args.output_root is not None:
+        root=args.output_root.absolute();identifier=root.name;common.create_native_output(root)
+    else:
+        root=ARTIFACTS/identifier;root.parent.mkdir(parents=True,exist_ok=True);common.create_native_output(root)
+    work=args.temp_root/('s3-native-'+identifier)
+    report={'status':'preparing','native_run':False,'runtime_qualified':False,'runner_pid':os.getpid(),'run_id':identifier,
+            'temp_root':str(args.temp_root),'artifact_root':str(root),'calls':[],'scenarios':[],'cleanup':[],'cleanup_errors':[],
             'scope':'disposable minimized GUI master + factory headless own children; normal profile untouched',
             'PNG_evidence_limit':'signature/dimensions/SHA only; no visual-quality acceptance','work_root':str(work),
             'fixture_seams':['real GUI timer wraps unchanged product dispatch with bounded queue pause',

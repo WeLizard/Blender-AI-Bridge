@@ -75,12 +75,35 @@ class Scheduler:
         with self.transaction() as document:
             self.epoch = document["scheduler_epoch"]
 
+    @classmethod
+    def open_existing(cls, root):
+        """Authenticated existing-only view. No initialization, expiry or ledger writes."""
+        original = Path(root)
+        if not original.is_absolute() or original.is_symlink():
+            raise ValueError("GPU_CONFIG_INVALID: existing absolute root required")
+        self = cls.__new__(cls)
+        self.root = original.resolve(strict=True)
+        self.root_identity = file_identity(self.root)
+        self.pending_limit, self.archive_limit = MAX_PENDING, MAX_ARCHIVE
+        self.lock_identity, self.last_error = None, None
+        self._existing_only = True
+        with (self.root / ".gpu-key").open("rb") as handle:
+            self.key = handle.read(33)
+        if len(self.key) != 32:
+            raise ValueError("GPU_INTEGRITY_ERROR: key")
+        with self._lock():
+            document = self._read()
+            self.lock_identity = document["lock_identity"]
+            self._validate_identity(document)
+            self.epoch = document["scheduler_epoch"]
+        return self
+
     @contextmanager
     def _lock(self):
         deadline = time.monotonic() + 0.35
         while True:
             try:
-                lease = CoordinatorLock(self.root / ".transaction")
+                lease = CoordinatorLock(self.root / ".transaction", create=not getattr(self, "_existing_only", False))
                 break
             except ValueError as exc:
                 if time.monotonic() >= deadline:
@@ -162,8 +185,11 @@ class Scheduler:
         with self._lock():
             document = self._read()
             self._validate_identity(document)
+            original = encoded(document)
+            covered = self._effective(document)
             # Recover the archive-first terminal commit without reviving a task.
             for key, record in list(document["records"].items()):
+                if key in covered["tasks"]: continue
                 receipt = self._receipt(key)
                 if receipt:
                     if receipt["identity"] != record["identity"]:
@@ -171,22 +197,33 @@ class Scheduler:
                     document["archive_count"] = max(document["archive_count"], receipt["archive_sequence"])
                     del document["records"][key]
             for key, owner in list(document["owners"].items()):
+                if key in covered["owners"]: continue
                 receipt = self._receipt("owner-" + key)
                 if receipt:
                     if receipt["identity"] != owner["identity"]: raise ValueError("GPU_RECEIPT_CONFLICT")
                     document["archive_count"] = max(document["archive_count"], receipt["archive_sequence"])
-                    del document["owners"][key]
+                    if not self._owner_referenced(document, key):
+                        del document["owners"][key]
             for key,record in list(document["prior_work"].items()):
+                if key in covered["prior"]: continue
                 receipt=self._receipt(self.prior_receipt_key(record["identity"],record["evidence_digest"]))
                 if receipt:
                     document["archive_count"]=max(document["archive_count"],receipt["archive_sequence"])
                     del document["prior_work"][key]
             # Pre-execution expiry always writes a terminal tombstone.
             for key, record in list(document["records"].items()):
-                if record["state"] in {"queued", "offered"} and time.time() >= record["expires_at"]:
+                if key not in covered["tasks"] and record["state"] in {"queued", "offered"} and time.time() >= record["expires_at"]:
                     self._terminal(document, key, record, "cancelled")
             yield document
-            self._write(document)
+            if encoded(document) != original:
+                self._write(document)
+
+    def _owner_referenced(self, document, key):
+        return any(self.owner_key(record["identity"]) == key for record in document["records"].values())
+
+    def _effective(self, document):
+        from .recovery import effective_resolution
+        return effective_resolution(self, document)
 
     def _receipt(self, key):
         path = self.root / "archive" / (key + ".json")
@@ -225,12 +262,17 @@ class Scheduler:
         key = self.task_key(identity)
         record = document["records"].get(key) or self._receipt(key)
         if not record or record["identity"] != identity: raise ValueError("GPU_RESERVATION_UNKNOWN")
+        if key in self._effective(document)["tasks"]:
+            terminal = self._receipt(key)
+            state = terminal["state"] if terminal else "exit_proven"
+            record = dict(record, original_state=record["state"], state=state, resolution_state="resolved_retained")
         return key, record
 
     def register(self, identity, lifetime):
         with self.transaction() as document:
             key = self.owner_key(identity)
             if self._receipt("owner-" + key): raise ValueError("GPU_OWNER_RETIRED")
+            if key in self._effective(document)["owners"]: raise ValueError("GPU_OWNER_RETIRED")
             if len(document["owners"]) >= self.pending_limit and key not in document["owners"]:
                 raise ValueError("GPU_OWNER_CAPACITY")
             if document["archive_count"] + len(document["owners"]) + len(document["records"]) + len(document["prior_work"]) + (0 if key in document["owners"] else 1) > self.archive_limit: raise ValueError("SCHEDULER_ARCHIVE_FULL")
@@ -251,6 +293,9 @@ class Scheduler:
                         "worker_epoch": owner["worker_epoch"], "task_id": task_id, "reservation_nonce": nonce}
             ticket = {**identity, "capability": self._cap(identity)}
             key = self.task_key(identity)
+            covered = self._effective(document)
+            if self.owner_key(owner) in covered["owners"] or (self.owner_key(owner) in document["owners"] and self._receipt("owner-" + self.owner_key(owner))): raise ValueError("GPU_OWNER_RETIRED")
+            if key in covered["tasks"]: raise ValueError("GPU_TASK_RESOLVED_RETAINED")
             if key in document["records"] or self._receipt(key): return ticket
             if self.owner_key(owner) not in document["owners"]: raise ValueError("GPU_OWNER_NOT_ARMED")
             if document["archive_count"] + len(document["owners"]) + len(document["records"]) + len(document["prior_work"]) + 1 > self.archive_limit:
@@ -265,12 +310,14 @@ class Scheduler:
     def offer(self, ticket):
         with self.transaction() as document:
             key, record = self._lookup(document, ticket)
+            if self._receipt("owner-" + self.owner_key(record["identity"])): return {"offered":False,"state":"owner_retired"}
             if record["state"] == "offered": return {"offered": True, "state": "offered"}
             if record["state"] != "queued": return {"offered": False, "state": record["state"]}
             if self.owner_key(record["identity"]) not in document["owners"]:
                 return {"offered": False, "state": "owner_retired"}
-            if document["prior_work"]: return {"offered":False,"state":"prior_work_blocked"}
-            active = list(document["records"].values())
+            covered = self._effective(document)
+            if any(key not in covered["prior"] for key in document["prior_work"]): return {"offered":False,"state":"prior_work_blocked"}
+            active = [row for key,row in document["records"].items() if key not in covered["tasks"]]
             blocked = any(item["state"] in BLOCKING for item in active)
             head = min(active, key=lambda item: item["sequence"])
             if not blocked and head is record:
@@ -281,8 +328,10 @@ class Scheduler:
     def activate(self, ticket):
         with self.transaction() as document:
             _key, record = self._lookup(document, ticket)
+            if self._receipt("owner-" + self.owner_key(record["identity"])): return {"entered":False,"state":"owner_retired"}
             if record["state"] != "offered": return {"entered": False, "state": record["state"]}
-            if document["prior_work"]: return {"entered":False,"state":"prior_work_blocked"}
+            covered = self._effective(document)
+            if any(key not in covered["prior"] for key in document["prior_work"]): return {"entered":False,"state":"prior_work_blocked"}
             if self.owner_key(record["identity"]) not in document["owners"]:
                 return {"entered": False, "state": "owner_retired"}
             record["state"] = "running"
@@ -338,6 +387,11 @@ class Scheduler:
         key = self.owner_key(identity)
         with self.transaction() as document:
             owner = document["owners"].get(key)
+            receipt = self._receipt("owner-" + key)
+            if receipt:
+                if receipt["identity"] != identity: raise ValueError("GPU_RECEIPT_CONFLICT")
+                return {"exit_proven":True}
+            if key in self._effective(document)["owners"]: return {"exit_proven": True, "resolution_state": "resolved_retained"}
             if not owner:
                 if self._receipt("owner-" + key): return {"exit_proven": True}
                 raise ValueError("GPU_OWNER_UNKNOWN")
@@ -353,12 +407,14 @@ class Scheduler:
         try:
             with self.transaction() as document:
                 owner = document["owners"].get(key)
+                if key in self._effective(document)["owners"]: return {"exit_proven": True, "resolution_state": "resolved_retained"}
                 if owner is None:
                     if self._receipt("owner-" + key): return {"exit_proven": True}
                     raise ValueError("GPU_OWNER_UNKNOWN")
                 proof.validate(owner["lifetime_identity"])
+                covered = self._effective(document)
                 for task_key, record in list(document["records"].items()):
-                    if self.owner_key(record["identity"]) == key:
+                    if self.owner_key(record["identity"]) == key and task_key not in covered["tasks"]:
                         self._terminal(document, task_key, record, "exit_proven")
                 receipt_key = "owner-" + key
                 if not self._receipt(receipt_key):
@@ -366,7 +422,8 @@ class Scheduler:
                     if document["archive_count"] >= self.archive_limit: raise ValueError("SCHEDULER_ARCHIVE_FULL")
                     atomic(self.root / "archive" / (receipt_key + ".json"), signed(value, self.key))
                     document["archive_count"] += 1
-                del document["owners"][key]
+                if not self._owner_referenced(document, key):
+                    del document["owners"][key]
                 return {"exit_proven": True}
         finally: proof.close()
 
@@ -409,13 +466,15 @@ class Scheduler:
 
     def prior_records(self, namespaces=None):
         with self.transaction() as document:
-            return [dict(r) for r in document["prior_work"].values() if namespaces is None or r["identity"]["source_namespace"] in namespaces]
+            covered = self._effective(document)
+            return [dict(r) for key,r in document["prior_work"].items() if key not in covered["prior"] and (namespaces is None or r["identity"]["source_namespace"] in namespaces)]
 
     def resolve_prior(self, identity, proof):
         from .gpu_worker import PriorCompletion
         if not isinstance(proof,PriorCompletion): raise ValueError("GPU_PRIOR_TECHNICAL_PROOF_REQUIRED")
         with self.transaction() as document:
             key=self.prior_key(identity);record=document["prior_work"].get(key)
+            if key in self._effective(document)["prior"]: return {"resolved":True,"resolution_state":"resolved_retained"}
             if record is None:return {"resolved":True}
             proof.validate(identity,record["evidence_digest"])
             receipt_key=self.prior_receipt_key(identity,record["evidence_digest"])
@@ -429,18 +488,26 @@ class Scheduler:
 
     def recover_all(self):
         with self.transaction() as document:
-            owners=[record["identity"] for record in document["owners"].values()]
+            covered=self._effective(document)
+            owners=[record["identity"] for key,record in document["owners"].items() if key not in covered["owners"]]
         for identity in owners: self.recover(identity)
 
     def family_busy(self, family_epoch):
         with self.transaction() as document:
-            return any(r["identity"]["family_epoch"]==family_epoch for r in document["records"].values())
+            covered=self._effective(document)
+            return any(r["identity"]["family_epoch"]==family_epoch for key,r in document["records"].items() if key not in covered["tasks"])
 
     def owner_busy(self, identity):
         key=self.owner_key(identity)
         with self.transaction() as document:
-            return any(self.owner_key(r["identity"])==key for r in document["records"].values())
+            covered=self._effective(document)
+            return any(self.owner_key(r["identity"])==key for task,r in document["records"].items() if task not in covered["tasks"])
 
     def health(self):
         with self.transaction() as document:
-            return {"scope": "participating_bridge_runtimes", "enabled": True, "blocked": bool(document["prior_work"]) or any(r["state"] in {"running", "cancel_requested", "ownership_unknown"} for r in document["records"].values()), "protocol": PROTOCOL, "pending": len(document["records"]), "archive_full": document["archive_count"] >= self.archive_limit}
+            covered=self._effective(document)
+            records=[row for key,row in document["records"].items() if key not in covered["tasks"]]
+            return {"scope": "participating_bridge_runtimes", "enabled": True,
+                    "blocked": any(key not in covered["prior"] for key in document["prior_work"]) or any(r["state"] in {"running", "cancel_requested", "ownership_unknown"} for r in records),
+                    "protocol": PROTOCOL, "pending": len(records), "retained": len(covered["tasks"]),
+                    "archive_full": document["archive_count"] >= self.archive_limit}

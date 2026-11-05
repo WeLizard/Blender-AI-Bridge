@@ -36,7 +36,7 @@ Final 0.4.86 packaging changes documentation only. Its ZIP is qualified by exact
 
 ## Authority and release qualification (0.4.87)
 
-Phase C adds per-launch principal credentials, trusted effect declarations and mandatory host write leases. The portable Phase C suite passed 271 tests with 2 existing skips. `tests/package_install_blender.py` asserts the 0.4.87 add-on version, 139 add-on tools and the packaged authority modules. Native evidence is recorded against a specific archive and run; portable tests alone do not establish Blender GUI interaction, normal-profile activation or external-client acceptance. Do not use the owner's loaded profile for qualification.
+Phase C adds per-launch principal credentials, trusted effect declarations and mandatory host write leases. The historical Phase C suite for 0.4.87 ran 271 tests: 269 passed and two were skipped. A separate conformance-harness suite ran 15 tests and all passed. At that release, `tests/package_install_blender.py` asserted the 0.4.87 add-on version, 139 add-on tools and the packaged authority modules; current assertions follow the current package freeze. Native evidence is recorded against a specific archive and run; portable tests alone do not establish Blender GUI interaction, normal-profile activation or external-client acceptance. Do not use the owner's loaded profile for qualification.
 
 ## Repository layout
 
@@ -134,13 +134,14 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/moodboard_blender.py
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/viewport_headless.py
 python tests/mcp_e2e.py
-python tests/restore_e2e.py
-python tests/project_open_e2e.py
+# Historical/manual diagnostics only, not current release gates:
+# python tests/restore_e2e.py
+# python tests/project_open_e2e.py
 python tests/mcp_tasks_e2e.py
 python tests/mcp_task_notifications_e2e.py
 python tests/proxy_instances.py
 python tests/scene_pin_e2e.py
-python tests/contract_conformance.py
+python tests/contract_conformance.py --portable-only
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_blender.py
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_queue_blender.py
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_jobs_blender.py
@@ -189,8 +190,8 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 | `viewport_headless` | GUI-only viewport and UI tools fail with `HEADLESS_VIEWPORT_UNAVAILABLE` / `HEADLESS_UI_UNAVAILABLE`; unknown UI receipt returns `RECEIPT_NOT_FOUND` |
 | `ui_live` | live `ui_context`/`ui_observe`/`ui_act`, stale-token refusal and full UI state restore |
 | `mcp_e2e` | stdio proxy, legacy + 2026-07-28, stale-port recovery, Unicode |
-| `restore_e2e` | scheduled checkpoint open, restored marker, clean target, safety copy and same bridge instance |
-| `project_open_e2e` | recent-project listing, scheduled open, target marker replaces the current scene, clean file and same bridge instance |
+| `restore_e2e` | Historical/manual diagnostic of deferred checkpoint open; S3 rejects that deferred route, so this is not a current release gate |
+| `project_open_e2e` | Historical/manual diagnostic of deferred project open; S3 rejects that deferred route, so this is not a current release gate |
 | `mcp_tasks_e2e` | tasks discovery, render task creation/poll/completed result/output file, cancel-finished and missing task id |
 | `mcp_task_notifications_e2e` | subscriptions/listen ack, initial/terminal notifications, subscription meta, completed result/output, missing-capability and unknown-task ack |
 | `contract_conformance` | schemas match, cores validate, registry pointers resolve, image delivery and negative codes pass |
@@ -287,6 +288,7 @@ Update together:
 - `addon/blender_ai_bridge/blender_manifest.toml` — `version`
 - `addon/blender_ai_bridge/__init__.py` — `bl_info["version"]`
 - `addon/blender_ai_bridge/mcp_server.py` — `SERVER_INFO["version"]`
+- `addon/blender_ai_bridge/server.py` — direct HTTP initialize `serverInfo.version`
 - `addon/blender_ai_bridge/tools/vision.py` — `adapter_revision`
 - `README.md` — ZIP name and test list
 - `docs/README.md` / `docs/GUIDE.md` — current release if stated
@@ -294,14 +296,20 @@ Update together:
 
 ## Release checklist
 
-1. Compile and run the full test matrix.
-2. Run `contract_conformance`, `skill_check`, `docs_check`.
-3. Build the ZIP and run `blender --command extension validate`.
-4. Install to the Blender profile.
-5. Reload the live bridge; verify `/health`, tool count and `adapter_revision`.
-6. Do not modify the user's live scene; verify it still opens.
-7. Refresh the installed skill (`install_skill.py`) if it changed.
-8. Summarize changed vs verified vs not done.
+1. Freeze the intended source, declared support matrix, versions and tool counts.
+2. Compile and run the relevant explicit portable matrix; report tests run, passed,
+   skipped and failed separately. Run portable conformance, skill and docs checks.
+3. Build the exact ZIP and validate it with factory/background/disabled-autoexec flags.
+4. Install and test only in an owned isolated profile. Bind installed runtime bytes
+   to the ZIP and source; do not replace the owner's loaded add-on for qualification.
+5. Under a separate serial native window, run the supported owned native scenarios.
+   Record the actual archive, tool names exercised, checks, limitations and cleanup.
+6. Report prepared, portable-tested, native-tested, packaged and activated states
+   separately. A docs-only repack can reuse native evidence only with exact runtime
+   byte equality and its own extension validation; label that equivalence explicitly.
+7. Owner-profile installation/reload, installed-skill refresh and public publication
+   require their own authorized task or session boundary; readiness does not activate them.
+8. Keep unresolved evidence gaps explicit. See [release criteria](RELEASE_CRITERIA.md).
 
 ## Coding rules
 
@@ -350,3 +358,42 @@ Native focused regressions: `tests/script_audit_blender.py` and `tests/candidate
 ## S2 validation
 
 Run `python tests/test_agent_slots.py` for portable ownership/control regressions. Native scripts use `python tests/run_agent_slots_native.py tests/agent_slots_blender.py` and the same runner for `slot_lifecycle_blender.py`, `test_slot_operations_blender.py`, and `test_slot_render_blender.py`. GPU families must run one at a time. The runner asserts factory/background/disable-autoexec/Python-exit flags and isolates all profiles/discovery/storage. See [S2 validation and limits](AGENT_SLOTS.md).
+
+## Current candidate and separate qualification commands
+
+Version 0.4.88 declares 141 add-on tools plus six proxy tools (147 total), with 91 runtime package entries. [Retained recovery](RECOVERY.md) is implemented; source implementation, CPU checks, package validation/install, native acceptance and normal-profile activation remain separate evidence states. Bind results to the exact source/archive/run. Historical Phase B/C totals describe their own freezes, not a current runner total.
+
+The public portable runner uses an explicit 28-module allowlist: the 24 core modules plus conformance-harness, runner, callback and recovery regressions. It performs no test discovery or native startup. Use an existing caller-owned temporary directory and an existing report parent; the report filename must be fresh:
+
+```bash
+python tests/run_portable.py --report-file <fresh-report.json> --temp-root F:\Temp
+python tests/run_portable.py --report-file <fresh-subset-report.json> --temp-root F:\Temp --module test_recovery
+```
+
+`--module` can be repeated only for allowlisted names. The runner also executes portable contract checks. Read the result and exit code: `unit_tests.run`, `passed`, `skipped`, failure/error cases and events, `expected_failures` and `unexpected_successes` are separate fields. `passed` counts actual successful tests only; expected failures are separate, and multiple subtest failure events can belong to one case. A module count or CPU selfcheck is not a full-suite pass. The complete E allowlist result must come from its own run report, not a reconstructed sum of earlier suites.
+
+For schema declarations and pointer helpers alone, without Blender or network:
+
+```bash
+python tests/contract_conformance.py --portable-only
+```
+
+That does not exercise live image delivery or negative-code behavior. Historical 0.4.87 owned conformance exercised seven contract tool names live and passed 16 checks; five of the 12 tools were not exercised live.
+
+The public native runner requires an explicit coordinator-issued serial window, an existing absolute private temporary parent, a fresh absolute output root with an existing parent, an absolute Blender executable, and the exact frozen archive/version/hash:
+
+```bash
+python tests/run_native.py --zip <absolute-exact-zip> --expected-version 0.4.88 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-output-root> --allow-native-window
+```
+
+It runs S3, recovery and conformance in that order. Before each stage process it rechecks the frozen ZIP hash/version. A later stage starts only after exit zero and the previous stage's exact-run durable report, package identity, full expected scenario set and owned cleanup barriers pass. Missing, failed, incomplete or unknown evidence never advances the pipeline. On interruption it waits for the retained stage process for a bounded grace period (`--cleanup-grace-seconds`, default 180, allowed 1–600); if cleanup remains unknown it reports pending/unknown and does not terminate the stage or adopt/kill nested PIDs. Do not start another native/GPU window while that outcome remains pending.
+
+Each stage owns minimized GUI factory fixtures, private profiles and retained process handles. S3 includes factory headless children; recovery's native positive scope is `gpu_task`/`gpu_owner` with actual CPU process lifetimes, not all seven recovery kinds live or a GPU performance test. Conformance separately requires all 12 schemas, exactly seven named live contract tools and 16 checks, a complete successful durable report and client exit zero. The runner is an evidence collector, not permission to activate the owner's profile or a claim of machine-wide GPU exclusion, live owner Comfy use, UI grant/revoke button interaction, or visual-quality acceptance.
+
+Individual stage commands are available for separately coordinated diagnostics. S3 now also requires the explicit temporary parent:
+
+```bash
+python tests/s3_mcp_e2e.py --zip <absolute-exact-zip> --expected-version 0.4.88 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-stage-output> --allow-native-gpu-window
+```
+
+Live `tests/contract_conformance.py` separately requires `--addon-root <extracted-package-parent> --credential-file <owned-admin-file> --fixture-pass-file <owned-marker> --report-file <fresh-owned-report>`. These files come from an explicitly owned fixture; passing no arguments does not discover or start a host. Require exit zero and a complete successful durable report. Normal-profile activation remains separate.

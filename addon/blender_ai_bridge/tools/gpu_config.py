@@ -269,12 +269,17 @@ class PriorSources:
         digest=hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()
         return {"identity":identity,"state":"prior_work_blocker","evidence_digest":digest,"unknown_reason":str(reason)[:256]}
 
-    def read(self,path,limit=None,account=True):
+    def read_raw(self,path,limit=None,account=True):
         limit=limit or self.SOURCE_BYTES
+        limit=min(limit,self.SOURCE_BYTES)
         if account:limit=min(limit,max(0,self.INVENTORY_BYTES-self.bytes_read))
         with Path(path).open("rb") as handle:raw=handle.read(limit+1)
         if account:self.bytes_read+=len(raw)
         if len(raw)>limit:raise ValueError("bounded inventory bytes incomplete")
+        return raw
+
+    def read(self,path,limit=None,account=True):
+        raw=self.read_raw(path,limit,account)
         return json.loads(raw.decode("utf-8"),parse_constant=lambda value:(_ for _ in ()).throw(ValueError("nonfinite source JSON")))
 
     def capture(self,source,mapping,identified,errors):
@@ -336,11 +341,16 @@ class PriorSources:
                 db=None
                 for directory in entries[:self.DIRECTORY_LIMIT]:
                     if not directory.is_dir():continue  # Operation indexes/metadata are not jobs.
-                    if not (directory/"job.json").is_file():continue
+                    if not (directory/"job.json").is_file() and not (kind=="legacy_render" and (directory/"job.v2.json").is_file()):continue
                     identifier=directory.name
                     try:
                         if kind=="candidate" and db is None:db=self.candidate_reader(source)
-                        record=db.read(identifier,self.SOURCE_BYTES,True) if db else self.read(directory/"job.json")
+                        if db:
+                            record=db.read(identifier,self.SOURCE_BYTES,True)
+                        else:
+                            from .candidate_store import read_legacy_record
+                            record=read_legacy_record(path,identifier,read_raw=self.read_raw)
+                            if record is None: raise ValueError("producer record unavailable")
                         if db and record.get("kind")=="accept":continue
                         if db and record.get("kind")!="translate":
                             errors.append("unknown candidate record kind");continue

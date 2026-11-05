@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.87 | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | Phase C authority and lease regressions have portable coverage; native evidence is recorded per archive |
+| Legacy Blender AI Bridge 0.4.88 (development) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | Retained recovery is implemented; qualification binds to each exact archive/run, with normal-profile activation separate |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -34,6 +34,7 @@ role to its canonical source:
 - [ARCHITECTURE](docs/ARCHITECTURE.md) — components, request/observation lifecycle and trust.
 - [DEVELOPMENT](docs/DEVELOPMENT.md) — build, tests, live reload and release.
 - [KNOWN_GAPS](docs/KNOWN_GAPS.md) — the truthful status board and roadmap.
+- [Release criteria](docs/RELEASE_CRITERIA.md) — proposed engineering gates and qualification boundaries.
 - [Shared GPU admission](docs/SHARED_GPU.md) — opt-in family coordination and its limits.
 - [S3 authority and write leases](docs/S3_AUTHORITY.md) — principals, credentials, admission and lease lifecycle.
 - [Agent skill](skills/blender-ai-bridge/SKILL.md) — the client-side instructions an agent loads.
@@ -57,7 +58,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.87.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.88.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -400,6 +401,8 @@ Approval before a mutation stays in the MCP client; the bridge does not hide sce
 
 ## Tests
 
+Use the explicit portable allowlist and, under a separate authorized window, the serial native runner described in [development](docs/DEVELOPMENT.md#current-candidate-and-separate-qualification-commands). The commands below are focused diagnostics, not an instruction to run every native script or evidence that every route passed.
+
 ```bash
 python -m compileall -q addon
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/docs_search_blender.py  # bundled docs search
@@ -407,7 +410,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/features_blender.py
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/contract_blender.py
 python tests/mcp_e2e.py             # legacy handshake + MCP 2026-07-28 discovery
-python tests/contract_conformance.py  # strict schemas, registry pointers, negative codes
+python tests/contract_conformance.py --portable-only  # 12 schema declarations and pointer helpers only
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/r1_blender.py  # revision, frozen snapshot pick, restore
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/display_transform_blender.py  # resize/pad/rotate pick
 python tests/r2_blender.py  # instance/triangle/barycentric/UV/all-intersections
@@ -438,8 +441,10 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/operations_blender.py   # operation history
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/rules_blender.py        # local rules store
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/moodboard_blender.py    # local moodboard
-python tests/restore_e2e.py          # deferred checkpoint open and same-instance bridge survival
-python tests/project_open_e2e.py     # deferred recent-project open and same-instance bridge survival
+# Historical/manual diagnostics only; S3 rejects deferred restore/open.
+# These are not current release gates:
+# python tests/restore_e2e.py
+# python tests/project_open_e2e.py
 python tests/mcp_tasks_e2e.py        # MCP tasks: render task create/poll/output/missing id
 python tests/mcp_task_notifications_e2e.py  # subscriptions/listen task status notifications
 python tests/proxy_instances.py      # multi-instance list/select/release with fake bridges
@@ -496,3 +501,13 @@ Additional checks: `python -m unittest discover -s tests -p test_client_context.
 ## Managed agent slots (0.4.84)
 
 Independent background Blender copies support typed pose/shape/visibility edits, evaluated measures, 18+ view renders through one family FIFO GPU queue, contact sheets, fast status/cancel, TTL/watchdog cleanup and exclusive new `.blend` selection publication. Ordinary image dependencies are frozen and packed only in copies. This is an explicit managed tool subset; raw Python, nested jobs and live merges remain unavailable. Read [the S2 handbook](docs/AGENT_SLOTS.md).
+
+## Release preparation and qualification
+
+The 0.4.88 candidate declares 141 add-on tools plus six proxy tools (147 total), with 91 runtime package entries. [Retained recovery](docs/RECOVERY.md) adds authenticated preview/apply controls that preserve original records and artifacts. Qualification belongs to the exact source/archive and run reports; implementation or a build filename alone does not establish native acceptance, publication or normal-profile activation.
+
+Historical Phase C qualification for 0.4.87 recorded 271 tests run: 269 passed and two skipped, plus 15 separate conformance-harness tests run and passed. Its owned main Blender/MCP run passed 17 scenarios. Separate conformance checked all 12 schema declarations but exercised seven contract tool names live, with 16 checks; it did not exercise all 12 tools live. Native evidence binds to the tested archive, not later source edits.
+
+The public portable runner is `python tests/run_portable.py --report-file <fresh-report.json> --temp-root F:\Temp`; its 28-module allowlist includes conformance-harness and recovery regressions. Read actual run/passed/skipped/failure/error/expected-failure fields from the result; the module count is not a passed-test count. The public native entry point is `tests/run_native.py`, with explicit frozen-archive and window flags documented in [development](docs/DEVELOPMENT.md#current-candidate-and-separate-qualification-commands).
+
+See [release criteria](docs/RELEASE_CRITERIA.md) for proposed 0.5/1.0 gates and [development](docs/DEVELOPMENT.md) for separate portable/native commands. Owner-profile activation and public publication are separate owner actions.

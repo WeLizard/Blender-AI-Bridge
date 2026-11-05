@@ -4,7 +4,7 @@ This is the entry point for the documentation system. It connects the quick star
 the full user/agent guide, the canonical agent skill, the architecture, development
 and release rules, and the known gaps.
 
-**Current release:** 0.4.87 · 145 visible tools (139 add-on + 6 proxy) · Blender 5.2.x LTS.
+**Development candidate:** 0.4.88 · 147 declared tools (141 add-on + 6 proxy) · Blender 5.2.x LTS. Retained recovery is implemented; qualification is recorded per exact archive/run, and normal-profile activation remains separate. Historical Phase C qualification belongs to 0.4.87.
 
 0.4.87 adds per-launch principals and mandatory host write leases. The [S3 authority guide](S3_AUTHORITY.md) documents grant/revoke, credentials, the five lease APIs, policy boundaries and lifecycle. The shared GPU admission added in 0.4.86 remains a separate subsystem. See [S1 client identity, pins and history](CLIENT_CONTEXT.md) and [candidate job control](CANDIDATE_JOB_CONTROL.md) for the 0.4.83 changes.
 
@@ -41,7 +41,7 @@ flowchart LR
     C --> P[stdio proxy]
     P -->|localhost HTTP + bearer token| B[Blender AI Bridge add-on]
     B --> E[Main-thread execution queue]
-    E --> T[124 tools]
+    E --> T[141 add-on tools]
     T --> O[Observation contract + registry]
     T --> S[Blender scene]
     T --> F[Local ComfyUI]
@@ -72,7 +72,7 @@ After changing tools or behavior:
 
 ```bash
 python -m compileall -q addon tests
-python tests/contract_conformance.py
+python tests/contract_conformance.py --portable-only
 python tests/skill_check.py
 python tests/docs_check.py
 ```
@@ -88,6 +88,9 @@ behavior or status changes. Bump the version and release with
 - [ARCHITECTURE](ARCHITECTURE.md) — components, request/observation lifecycle, trust.
 - [DEVELOPMENT](DEVELOPMENT.md) — build, test, live reload, release, contract changes.
 - [KNOWN_GAPS](KNOWN_GAPS.md) — current limits and the R0–R7 roadmap.
+- [RELEASE_CRITERIA](RELEASE_CRITERIA.md) — proposed 0.5/1.0 engineering gates and evidence limits.
+- [RECOVERY](RECOVERY.md) — authenticated retained preview/apply, technical evidence and compatibility limits.
+- [Qualification commands](DEVELOPMENT.md#current-candidate-and-separate-qualification-commands) — explicit portable allowlist and serial S3/recovery/conformance native runner.
 - [PARITY](PARITY.md) — audited Mixar/Loopcut capability matrix and parity order.
 - [Agent skill](../skills/blender-ai-bridge/SKILL.md) — what an agent loads.
 - [Skills README](../skills/README.md) — installing the skill in Qoder/Claude/custom.

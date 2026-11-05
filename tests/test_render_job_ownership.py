@@ -43,13 +43,22 @@ class OwnershipTests(unittest.TestCase):
         self.jobs.JOB_ROOT = Path(self.tmp.name)
 
     def record(self, **extra):
-        record = {"job_id": "owned", "status": "running", "pid": 123, "creator":self.jobs.client_context.snapshot(), **extra}
-        self.jobs._write_record(record)
+        record = {"job_id": "a"*16, "status": "running", "pid": 123, "creator":self.jobs.client_context.snapshot(), **extra}
+        self.jobs._job_path(record["job_id"]).mkdir()
+        self.jobs._create_record(record)
         return record
+
+    def attach(self, process):
+        identifier="a"*16
+        row=self.jobs._read_record(identifier)
+        process._bridge_legacy_writer={'job_id':identifier,'root':str(self.jobs.JOB_ROOT.resolve()),
+            'writer_host_epoch':row['writer_host_epoch'],'creator':row['creator'],'compat_identity':row['compat_identity']}
+        self.jobs.ACTIVE[identifier]=process
+        return process
 
     def test_live_owned_child_blocks_even_with_terminal_record(self):
         self.record(status="timeout")
-        self.jobs.ACTIVE["owned"] = types.SimpleNamespace(poll=lambda: None)
+        self.jobs.ACTIVE["a"*16] = types.SimpleNamespace(poll=lambda: None)
         self.assertIsNotNone(self.jobs._admission_blocker())
 
     def test_timeout_waits_kills_and_reaps_before_releasing_slot(self):
@@ -62,22 +71,23 @@ class OwnershipTests(unittest.TestCase):
             def wait(self, timeout):
                 events.append("wait")
                 if events.count("wait") == 1:
-                    raise subprocess.TimeoutExpired("owned", timeout)
+                    raise subprocess.TimeoutExpired("a"*16, timeout)
                 self.returncode = -9
                 return -9
         process = Process()
-        self.jobs.ACTIVE["owned"] = process
-        record = self.jobs._refresh(self.record(deadline=1, timeout_seconds=1))
-        self.assertEqual(events, ["terminate", "wait", "kill", "wait"])
+        row=self.record(deadline=1, timeout_seconds=1)
+        self.attach(process)
+        record = self.jobs._refresh(row)
+        self.assertEqual(events, ["terminate", "wait", "kill", "wait", "wait"])
         self.assertEqual(record["status"], "timeout")
         self.assertEqual(process.returncode, -9)
         self.assertIsNone(self.jobs._admission_blocker())
 
     def test_receipt_without_owned_handle_cannot_release_slot_or_cancel(self):
         record = self.record()
-        (self.jobs._job_path("owned") / "result.json").write_text(json.dumps({"ok": True}))
-        self.assertEqual(self.jobs._refresh(record)["status"], "running_unattached")
-        self.assertEqual(self.jobs.cancel_render_job("owned")["error"], "CAPABILITY_UNAVAILABLE")
+        (self.jobs._job_path("a"*16) / "result.json").write_text(json.dumps({"ok": True}))
+        self.assertEqual(self.jobs._refresh(record)["status"], "running")
+        self.assertEqual(self.jobs.cancel_render_job("a"*16)["error"], "CAPABILITY_UNAVAILABLE")
         self.assertIsNotNone(self.jobs._admission_blocker())
 
     def test_unconfirmed_exit_after_kill_keeps_admission_blocked(self):
@@ -85,9 +95,10 @@ class OwnershipTests(unittest.TestCase):
             def poll(self): return None
             def terminate(self): pass
             def kill(self): pass
-            def wait(self, timeout): raise subprocess.TimeoutExpired("owned", timeout)
-        self.jobs.ACTIVE["owned"] = Process()
-        record = self.jobs._refresh(self.record(deadline=1))
+            def wait(self, timeout): raise subprocess.TimeoutExpired("a"*16, timeout)
+        row=self.record(deadline=1)
+        self.attach(Process())
+        record = self.jobs._refresh(row)
         self.assertEqual(record["status"], "running")
         self.assertNotIn("finished_at", record)
         self.assertIsNotNone(self.jobs._admission_blocker())

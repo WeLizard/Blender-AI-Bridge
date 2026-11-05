@@ -33,6 +33,15 @@ class ExitProof:
 
     def validate(self, expected):
         stat = os.fstat(self.handle.fileno())
+        if self.path.is_symlink() or stat.st_size != 1:
+            raise ValueError("GPU_LIFETIME_UNARMED: no exit proof")
+        offset = self.handle.tell()
+        try:
+            self.handle.seek(0)
+            if self.handle.read(1) != b"0":
+                raise ValueError("GPU_LIFETIME_UNARMED: no exit proof")
+        finally:
+            self.handle.seek(offset)
         if expected != self.expected or [stat.st_dev,stat.st_ino] != expected or file_identity(self.path) != expected:
             raise ValueError("GPU_LIFETIME_REPLACED: no exit proof")
 

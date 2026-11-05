@@ -44,3 +44,10 @@ Release, expiry, revocation and failed restoration close the current lease. They
 The authority controls only participating calls to this Bridge host. It is not an OS sandbox, a machine-wide write lock, or proof that an operator clicked through the Blender UI. Portable Phase C coverage passed 271 tests with 2 existing skips. Native evidence is recorded separately per archive and run; portable tests alone do not establish GUI interaction, normal-profile activation or external-client acceptance.
 
 See [architecture](ARCHITECTURE.md), [development and release](DEVELOPMENT.md), and [known gaps](KNOWN_GAPS.md).
+
+
+## Evidence-based recovery controls
+
+`recovery_preview` and `recovery_apply` require the current validated **unscoped admin** principal and refuse managed-child local admin. They need no live-scene lease because their trusted effect target is recovery storage. This narrow exception does not extend raw/admin scripts or private child capabilities. The preview token carries an opaque canonical JSON string inside its signed envelope; copy it verbatim rather than rebuilding it from the public display snapshot. The preview performs existing-only reads and skips manager bootstrap and operation-audit writes; apply rechecks authority immediately before a type-specific metadata commit. A signed `resolved_retained` receipt preserves originals and never grants deletion, publication, process adoption or a force override. See [recovery evidence, compatibility and limits](RECOVERY.md).
+
+Candidate source CAS relies on current-producer main-thread serialization and S3 principal ownership checks before refresh/cancel/accept. Independent host Authorities produce distinct principal IDs even with the same admin secret; shared journal access does not authorize foreign record mutation. This is not an exclusive filesystem-root lease or protection from nonparticipating/pre-S3 writers or trusted raw/OS edits.
