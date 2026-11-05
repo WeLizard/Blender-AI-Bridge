@@ -42,6 +42,8 @@ class StorageTests(unittest.TestCase):
         self.tasks = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = self.tasks
         spec.loader.exec_module(self.tasks)
+        from s3_test_support import install_principal
+        install_principal(self,"storage_fixture")
         self.config = self.tasks.candidate_config
         self.tasks.worker_admission.GUARDS.clear()
         self.tasks.worker_admission.register("candidate", self.tasks._blocker)
@@ -146,6 +148,7 @@ class StorageTests(unittest.TestCase):
         self.configure()
         db = self.tasks.store()
         record, _ = db.reserve("translate", "key", {})
+        record["creator"]=self.tasks.client_context.snapshot()
         self.tasks.bpy.app = types.SimpleNamespace(binary_path="test-blender")
         process = Mock(pid=123)
         reader = Mock()

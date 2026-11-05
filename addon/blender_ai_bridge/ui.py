@@ -57,6 +57,37 @@ class BLENDER_AI_BRIDGE_OT_copy_data_path(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class BLENDER_AI_BRIDGE_OT_grant_credential(bpy.types.Operator):
+    bl_idname = "blender_ai_bridge.grant_credential"
+    bl_label = "Grant Principal Credential"
+    bl_description = "Create a private per-launch credential file for an external agent"
+    role: bpy.props.EnumProperty(items=[(role,role.title(),"") for role in ("reader","writer","admin")],default="reader")
+    filepath: bpy.props.StringProperty(subtype="FILE_PATH")
+
+    def invoke(self,context,event):
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self,context):
+        try:server.grant_credential(self.filepath,self.role)
+        except Exception as exc:
+            self.report({"ERROR"},str(exc));return {"CANCELLED"}
+        self.report({"INFO"},"Private credential created for this bridge launch")
+        return {"FINISHED"}
+
+
+class BLENDER_AI_BRIDGE_OT_revoke_credential(bpy.types.Operator):
+    bl_idname = "blender_ai_bridge.revoke_credential"
+    bl_label = "Revoke Principal Credential"
+    principal_id: bpy.props.StringProperty(name="Principal ID")
+    def invoke(self,context,event):return context.window_manager.invoke_props_dialog(self)
+    def execute(self,context):
+        try:server.revoke_credential(self.principal_id)
+        except Exception as exc:
+            self.report({"ERROR"},str(exc));return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class VIEW3D_PT_blender_ai_bridge(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
@@ -77,6 +108,11 @@ class VIEW3D_PT_blender_ai_bridge(bpy.types.Panel):
         else:
             box.label(text="Stopped", icon="UNLINKED")
             box.operator("blender_ai_bridge.start", icon="PLAY")
+        if running:
+            for role in ("reader","writer","admin"):
+                operator=layout.operator("blender_ai_bridge.grant_credential",text="Grant "+role.title())
+                operator.role=role
+            layout.operator("blender_ai_bridge.revoke_credential")
         layout.operator("blender_ai_bridge.copy_config", icon="COPYDOWN")
         layout.operator("blender_ai_bridge.copy_data_path", icon="FILE_FOLDER")
         if state["last_error"]:
@@ -89,6 +125,8 @@ class VIEW3D_PT_blender_ai_bridge(bpy.types.Panel):
 
 
 CLASSES = (
+    BLENDER_AI_BRIDGE_OT_grant_credential,
+    BLENDER_AI_BRIDGE_OT_revoke_credential,
     BLENDER_AI_BRIDGE_OT_start,
     BLENDER_AI_BRIDGE_OT_stop,
     BLENDER_AI_BRIDGE_OT_copy_config,

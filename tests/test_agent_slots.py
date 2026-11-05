@@ -226,6 +226,8 @@ class Lifecycle(unittest.TestCase):
         )
         modules.start()
         self.addCleanup(modules.stop)
+        from s3_test_support import install_principal
+        install_principal(self,name,actor)
         self.slots = importlib.import_module(name + ".tools.slots")
         self.store = importlib.import_module(name + ".tools.slot_store")
         self.db = self.store.Store(self.root / "slots")
@@ -323,6 +325,8 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
             stderr=subprocess.PIPE,
             text=True,
         )
+        from s3_test_support import retain_owned
+        retain_holder = retain_owned(self,holder)
         try:
             self.assertEqual(holder.stdout.readline().strip(), "LOCKED False")
             with self.assertRaisesRegex(ValueError, "SLOT_COORDINATOR_BUSY"):
@@ -354,7 +358,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         from_module.atomic(
             manager.db.root / "copy-records" / (copy_id + ".json"),
             from_module.signed(
-                {"copy_id": copy_id, "owner_client_key": "owner"}, manager.db.key
+                {"copy_id": copy_id, "owner_client_key": "owner", "owner_principal_id": self.owner_id}, manager.db.key
             ),
         )
         identifier = uuid.uuid4().hex
@@ -368,9 +372,12 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
         )
+        from s3_test_support import retain_owned
+        retain_child = retain_owned(self,child)
         reader = threading.Thread(
             target=self.slots._drain, args=(child.stdout, directory / "worker.log")
         )
+        retain_child(reader)
         reader.start()
         with manager.lock:
             manager.active[identifier] = {
@@ -393,7 +400,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
 
         with patch.object(self.slots.shutil, "rmtree", slow):
             worker = threading.Thread(
-                target=lambda: results.append(manager.cleanup_copy(copy_id, "owner"))
+                target=lambda: results.append(manager.cleanup_copy(copy_id, self.owner_id))
             )
             worker.start()
             self.assertTrue(entered.wait(timeout=2))
@@ -428,7 +435,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         (manager.db.root / "copy-records").mkdir()
         record = {
             "copy_id": copy_id,
-            "owner_client_key": "owner",
+            "owner_client_key": "owner", "owner_principal_id": self.owner_id,
             "expires_at": time.time() + 60,
             "snapshot_sha256": from_module.sha(source),
             "lineage": {
@@ -461,7 +468,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         ), patch.object(
             self.slots.subprocess, "Popen", side_effect=OSError("owned launch fixture")
         ):
-            worker = threading.Thread(target=opening)
+            worker = threading.Thread(target=__import__("contextvars").copy_context().run,args=(opening,))
             worker.start()
             self.assertTrue(entered.wait(timeout=2))
             try:
@@ -469,7 +476,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
                 self.assertEqual(preparing["state"], "preparing")
                 self.assertEqual(preparing["lineage"]["copy_id"], copy_id)
                 with self.assertRaisesRegex(ValueError, "COPY_IN_USE"):
-                    manager.cleanup_copy(copy_id, "owner")
+                    manager.cleanup_copy(copy_id, self.owner_id)
             finally:
                 release.set()
                 worker.join(timeout=3)
@@ -517,9 +524,12 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
         )
+        from s3_test_support import retain_owned
+        retain_child = retain_owned(self,child)
         reader = threading.Thread(
             target=self.slots._drain, args=(child.stdout, peer_dir / "worker.log")
         )
+        retain_child(reader)
         reader.start()
         with manager.lock:
             manager.active[identifier] = {
@@ -629,7 +639,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
                 "slot_id": identifier,
                 "state": "closed",
                 "pid": 12345,
-                "slot_owner_client_key": "owner",
+                "slot_owner_client_key": "owner", "slot_owner_principal_id": self.owner_id,
             }
         )
         directory = self.db.root / "jobs"
@@ -642,7 +652,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
                     "job_id": job_id,
                     "slot_id": identifier,
                     "state": "running",
-                    "client_key": "owner",
+                    "client_key": "owner", "principal_id": self.owner_id,
                     "nonce": uuid.uuid4().hex,
                 },
                 self.db.key,
@@ -663,7 +673,8 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         ]
         reached = []
         names = ("execute_bpy_script", "render_viewport")
-        namespace = {
+        from s3_test_support import WRAPPING_AUTHORITY
+        namespace = {"authority_guard":WRAPPING_AUTHORITY,
             "json": json,
             "time": time,
             "traceback": traceback,
@@ -712,7 +723,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
                     "job_id": job_id,
                     "slot_id": missing_slot,
                     "state": "running",
-                    "client_key": "owner",
+                    "client_key": "owner", "principal_id": self.owner_id,
                     "nonce": uuid.uuid4().hex,
                 },
                 self.db.key,
@@ -724,7 +735,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         self._load_jobs_without_native_renderer()
         self.assertTrue(manager.admission_state()["managed"])
         status = manager.job_control(
-            None, "job_status", {"job_id": job_id, "client_key": "owner"}
+            None, "job_status", {"job_id": job_id, "client_key": "owner", "principal_id": self.owner_id}
         )
         self.assertEqual(status["job"]["state"], "ownership_unknown")
         manager.authority.add("new-child")
@@ -739,7 +750,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         for action in ("job_cancel", "job_cleanup"):
             with self.assertRaisesRegex(ValueError, "OWNERSHIP_UNKNOWN"):
                 manager.job_control(
-                    None, action, {"job_id": job_id, "client_key": "owner"}
+                    None, action, {"job_id": job_id, "client_key": "owner", "principal_id": self.owner_id}
                 )
         with patch.object(
             self.slots.slot_snapshot, "live_copy"
@@ -759,7 +770,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         directory.mkdir()
         record = {
             "copy_id": copy_id,
-            "owner_client_key": "owner",
+            "owner_client_key": "owner", "owner_principal_id": self.owner_id,
             "cleanup_state": "deleting",
             "cleanup_nonce": "old-consumer",
         }
@@ -816,7 +827,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         manager = self.slots.MANAGER
         self.addCleanup(manager.shutdown)
         path, intent, unused = manager.db.operation(
-            "owner", "copy", "replay", {"ttl_minutes": 30}
+            self.owner_id, "copy", "replay", {"ttl_minutes": 30}
         )
         copy_id = intent["slot_id"]
         copy_dir = manager.copy_directory(copy_id)
@@ -830,7 +841,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
             journal.signed(
                 {
                     "copy_id": copy_id,
-                    "owner_client_key": "owner",
+                    "owner_client_key": "owner", "owner_principal_id": self.owner_id,
                     "snapshot_sha256": journal.sha(source),
                 },
                 manager.db.key,
@@ -847,9 +858,12 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
         )
+        from s3_test_support import retain_owned
+        retain_child = retain_owned(self,child)
         reader = threading.Thread(
             target=self.slots._drain, args=(child.stdout, peer_dir / "worker.log")
         )
+        retain_child(reader)
         reader.start()
         with manager.lock:
             manager.active[peer] = {
@@ -878,7 +892,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
             self.assertTrue(entered.wait(timeout=2))
             try:
                 with self.assertRaisesRegex(ValueError, "COPY_IN_USE"):
-                    manager.cleanup_copy(copy_id, "owner")
+                    manager.cleanup_copy(copy_id, self.owner_id)
                 deadline = time.monotonic() + 3
                 while peer in manager.active and time.monotonic() < deadline:
                     time.sleep(0.02)
@@ -905,7 +919,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
             "job_id": job_id,
             "slot_id": identifier,
             "state": "running",
-            "client_key": "owner",
+            "client_key": "owner", "principal_id": self.owner_id,
             "nonce": uuid.uuid4().hex,
         }
         from_module.atomic(
@@ -923,7 +937,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         for action in ("job_cancel", "job_cleanup"):
             with self.assertRaisesRegex(ValueError, "OWNERSHIP_UNKNOWN"):
                 manager.job_control(
-                    None, action, {"job_id": job_id, "client_key": "owner"}
+                    None, action, {"job_id": job_id, "client_key": "owner", "principal_id": self.owner_id}
                 )
         self.assertEqual(manager.read_job(job_id)["state"], "ownership_unknown")
         self.assertIsNone(manager.authority.lease)
@@ -936,7 +950,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
         directory = self.db.directory(identifier)
         directory.mkdir(parents=True)
         self.db.write(
-            {"slot_id": identifier, "state": "ready", "slot_owner_client_key": "owner"}
+            {"slot_id": identifier, "state": "ready", "slot_owner_client_key": "owner", "slot_owner_principal_id": self.owner_id}
         )
         destination = self.root / "published.blend"
         destination.write_bytes(b"old artifact")
@@ -949,7 +963,7 @@ lease=module.CoordinatorLock(sys.argv[2]); print('LOCKED '+str(os.get_inheritabl
             "collection": "",
         }
         path, intent, _ = self.db.operation(
-            "owner", "publish", "publish", {"slot_id": identifier, **args}
+            self.owner_id, "publish", "publish", {"slot_id": identifier, **args}
         )
         intent.update(state="publishing", sha256=self.store.sha(destination))
         self.db.receipt(path, intent)

@@ -264,6 +264,33 @@ def inspect_asset(blend_path, name, asset_type="OBJECT", timeout_seconds=60, inc
         return _error("OBJECT_NOT_FOUND", f"{asset_type} '{name}' not found in {path.name}", {"asset_type": asset_type, "available_sample": available[:30]}, request_id)
     timeout_seconds = max(5, min(int(timeout_seconds or 60), 300))
     job_dir = Path(tempfile.mkdtemp(prefix="bridge-asset-inspect-"))
+    private_dirs = {
+        "BLENDER_USER_CONFIG": job_dir / "user-config",
+        "BLENDER_USER_SCRIPTS": job_dir / "user-scripts",
+        "BLENDER_USER_DATAFILES": job_dir / "user-datafiles",
+        "BLENDER_USER_EXTENSIONS": job_dir / "user-extensions",
+        "APPDATA": job_dir / "appdata",
+        "LOCALAPPDATA": job_dir / "local-appdata",
+        "USERPROFILE": job_dir / "user-profile",
+        "TEMP": job_dir / "tmp",
+        "TMP": job_dir / "tmp",
+        "TMPDIR": job_dir / "tmp",
+    }
+    for directory in set(private_dirs.values()):
+        directory.mkdir(parents=True, exist_ok=True)
+    discovery_dir = job_dir / "bridge-discovery"
+    audit_dir = job_dir / "bridge-audit"
+    discovery_dir.mkdir()
+    audit_dir.mkdir()
+    child_env = os.environ.copy()
+    for key in tuple(child_env):
+        if key.startswith("BLENDER_AI_BRIDGE_"):
+            child_env.pop(key)
+    child_env.update({key: str(directory) for key, directory in private_dirs.items()})
+    child_env.update({
+        "BLENDER_AI_BRIDGE_DISCOVERY_DIR": str(discovery_dir),
+        "BLENDER_AI_BRIDGE_OPERATIONS_LOG": str(audit_dir / "operations.jsonl"),
+    })
     script = job_dir / "inspect_asset.py"
     output = job_dir / "metadata.json"
     config = {
@@ -275,7 +302,17 @@ def inspect_asset(blend_path, name, asset_type="OBJECT", timeout_seconds=60, inc
         "preview_output": str(_preview_output(asset_type, name)) if include_preview else "",
     }
     script.write_text("CONFIG_JSON = " + repr(json.dumps(config)) + "\n" + ASSET_INSPECT_SCRIPT, encoding="utf-8")
-    command = [bpy.app.binary_path, "--background", "--factory-startup", str(path), "--python", str(script)]
+    command = [
+        bpy.app.binary_path,
+        "--background",
+        "--factory-startup",
+        "--disable-autoexec",
+        "--python-exit-code",
+        "1",
+        str(path),
+        "--python",
+        str(script),
+    ]
     started = time.perf_counter()
     try:
         try:
@@ -287,6 +324,7 @@ def inspect_asset(blend_path, name, asset_type="OBJECT", timeout_seconds=60, inc
                 text=True,
                 timeout=timeout_seconds,
                 creationflags=CREATE_NO_WINDOW,
+                env=child_env,
             )
         except subprocess.TimeoutExpired:
             return _error("CAPABILITY_UNAVAILABLE", f"Asset inspection exceeded {timeout_seconds} seconds", {"blend_path": str(path), "name": name}, request_id)

@@ -18,6 +18,7 @@ MOGE_MODEL = "moge_2_vitl_normal_fp16.safetensors"
 SAM3_CHECKPOINT = "sam3.1_multiplex_fp16.safetensors"
 OUTPUT_DIR = Path(tempfile.gettempdir()) / "blender_ai_bridge" / "comfy"
 _INFO = {}
+_PRINCIPAL_PROMPTS = {}
 
 
 class ComfyError(RuntimeError):
@@ -50,6 +51,10 @@ def _json_request(method, path, payload=None, timeout=30):
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
     connection = _connection(timeout)
     attempt=uuid.uuid4().hex if method=="POST" and path=="/prompt" else None
+    if attempt:
+        from .. import client_context
+        principal_id=client_context.owner_key()
+        if len(_PRINCIPAL_PROMPTS)>=256:raise ComfyError('COMFY_PRINCIPAL_CAPACITY')
     if attempt: _track_prompt(attempt,"unknown")
     try:
         connection.request(method, path, body=body, headers={"Content-Type": "application/json"})
@@ -61,6 +66,7 @@ def _json_request(method, path, payload=None, timeout=30):
         if attempt:
             identifier=result.get("prompt_id")
             if identifier:
+                _PRINCIPAL_PROMPTS[str(identifier)]=principal_id
                 _track_prompt(str(identifier),"pending"); _track_prompt(attempt,"resolved")
             elif result.get("node_errors"):
                 _track_prompt(attempt,"rejected")

@@ -34,6 +34,10 @@ The isolated two-host Blender/MCP acceptance passed on 2026-11-05 against runtim
 
 Final 0.4.86 packaging changes documentation only. Its ZIP is qualified by exact equality of all 83 runtime entries with the native-tested ZIP and current addon source; the final ZIP receives its own extension-validation run. The earlier canonical install used the native-tested runtime-identical ZIP, so this docs-only repack does not require another install.
 
+## Authority and release qualification (0.4.87)
+
+Phase C adds per-launch principal credentials, trusted effect declarations and mandatory host write leases. The portable Phase C suite passed 271 tests with 2 existing skips. `tests/package_install_blender.py` asserts the 0.4.87 add-on version, 139 add-on tools and the packaged authority modules. Native evidence is recorded against a specific archive and run; portable tests alone do not establish Blender GUI interaction, normal-profile activation or external-client acceptance. Do not use the owner's loaded profile for qualification.
+
 ## Repository layout
 
 ```

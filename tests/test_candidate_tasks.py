@@ -150,7 +150,11 @@ class HostTests(unittest.TestCase):
         patch.dict(os.environ, {self.tasks.ROOT_ENV: str(self.root / "journal")}).start()
         self.tasks.store = lambda: self.tasks.journal.Store(self.root / "journal")
         patch.object(self.tasks.state, "collect", return_value=state()).start()
+        from s3_test_support import install_principal,stamp_store
+        install_principal(self,"candidate_fixture")
         self.db = self.tasks.store()
+        stamp_store(self,self.db,self.tasks.client_context)
+        self.tasks.store=lambda:self.db
 
     def verified(self):
         t = self.tasks

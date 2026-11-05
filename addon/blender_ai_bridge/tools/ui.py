@@ -70,6 +70,8 @@ def _now():
 
 
 def _store_receipt(receipt):
+    from .. import client_context
+    receipt["principal_id"]=client_context.owner_key()
     RECEIPTS[receipt["receipt_id"]] = receipt
     while len(RECEIPTS) > MAX_RECEIPTS:
         RECEIPTS.popitem(last=False)
@@ -542,6 +544,8 @@ def ui_call_status(receipt_id):
     receipt = RECEIPTS.get(receipt_id)
     if receipt is None:
         return _error("RECEIPT_NOT_FOUND", f"UI receipt '{receipt_id}' was not found in this bridge session", {"receipt_id": receipt_id}, request_id)
+    from .. import client_context
+    client_context.require_record_owner(receipt)
     if receipt.get("deferred") and not receipt.get("confirmed"):
         requested = receipt.get("requested") or {}
         try:

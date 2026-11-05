@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Trusted exhaustive effect declarations. Tool hints/names/client metadata confer no trust."""
+from types import MappingProxyType
+
+_ROWS={}
+def _declare(names,effects,roles=('writer','admin'),target='live',completion='synchronous'):
+    for name in names.split():
+        if name in _ROWS:raise RuntimeError('duplicate trusted effect declaration: '+name)
+        _ROWS[name]=MappingProxyType({'effects':tuple(effects),'roles':frozenset(roles),'target':target,'completion_mode':completion})
+
+_declare('''list_addons inspect_addon inspect_animation inspect_api inspect_assembly list_asset_libraries search_asset_library list_asset_catalogs
+get_capabilities inspect_object inspect_rig measure_geometry plan_next_view validate_task_result search_documentation inspect_geometry inspect_glb_character
+inspect_material inspect_paint_channels inspect_paint_layer_stack inspect_mesh_seams inspect_evaluated_mesh inspect_uv_map inspect_node_tree
+scene_overview scene_hierarchy get_object_details list_scene_meshes list_scenes scene_graph_query inspect_spatial_constraints measure_groups inspect_uv_metrics inspect_uv_overlap
+list_recent_projects list_checkpoints list_operations get_operation operations_for_object operation_history_summary bridge_clients list_rules list_terrain_assets
+list_paint_projects list_moodboard_images viewport_state ui_context list_observations pick_surface vision_pick_surface
+vision_get_capabilities list_comfy_templates rig_studio_contract observe_write_context''',('live_read',),('reader','writer','admin'))
+_declare('''observe_scene capture_views render_viewport render_scene_image ui_observe inspect_character_source inspect_scene inspect_deformation compare_observations vision_compare_observations inspect_moodboard_image''',('live_read','transient_live_write','private_workspace_write'))
+_declare('''crop_observation transform_observation crop_moodboard_image view_image vision_crop_observation''',('live_read','private_workspace_write'))
+_declare('vision_observe_scene',('live_read','transient_live_write','private_workspace_write'))
+_declare('''append_library_asset import_terrain_asset create_scene switch_scene create_layered_material create_procedural_material set_paint_layer remove_paint_layer
+place_camera move_groups load_paint_project add_moodboard_image arrange_moodboard_grid view_moodboard_video''',('live_write',))
+_declare('''assign_asset_catalog create_checkpoint export_scene save_paint_project remove_paint_project add_rule update_rule remove_rule prune_operations clear_operations''',('external_write',))
+_declare('''execute_bpy_script call_addon_operator rig_studio_command''',('admin_opaque','live_write','external_write'),('admin',))
+_declare('viewport_frame viewport_navigate',('transient_live_write',))
+_declare('ui_act',('admin_opaque','transient_live_write'),('admin',))
+_declare('''open_recent_project restore_checkpoint''',('live_write',),completion='deferred_unsupported')
+_declare('''submit_render_job submit_export_job submit_comfy_workflow submit_comfy_template analyze_reference segment_reference''',('external_write',),completion='owned_job')
+_declare('''get_render_job list_render_jobs get_comfy_job ui_call_status''',('job_status',),('reader','writer','admin'),target='owned_job')
+_declare('''cancel_render_job cancel_comfy_job''',('job_control',),target='owned_job')
+_declare('''candidate_inspect candidate_status candidate_list slot_list slot_job_status''',('job_status',),('reader','writer','admin'),target='private_workspace')
+_declare('''candidate_translate save_scene_copy slot_open''',('private_workspace_write',),target='private_workspace',completion='owned_job')
+_declare('''candidate_cancel cleanup_scene_copy slot_heartbeat slot_close slot_job_cancel slot_job_cleanup''',('job_control',),target='private_workspace')
+_declare('''slot_transform slot_set_pose slot_set_shape_keys slot_set_visibility slot_publish render_views''',('private_workspace_write',),target='managed_child')
+_declare('inspect_asset',('private_workspace_write',),target='private_workspace')
+_declare('candidate_accept',('external_write',))
+_declare('comfy_queue',('live_read',),('admin',))
+_declare('slot_measure',('live_read',),('reader','writer','admin'),target='managed_child')
+_declare('''set_operation_lease write_lease_acquire write_lease_renew write_lease_release''',('authority_control',))
+_declare('write_lease_status',('authority_control',),('reader','writer','admin'))
+MANIFEST=MappingProxyType(_ROWS)
+CHILD_ALLOWED=frozenset('''get_capabilities scene_overview scene_hierarchy get_object_details list_scene_meshes inspect_object inspect_rig inspect_geometry inspect_animation inspect_deformation inspect_assembly
+inspect_spatial_constraints measure_groups scene_graph_query inspect_evaluated_mesh inspect_uv_map inspect_mesh_seams inspect_uv_metrics inspect_uv_overlap inspect_material inspect_node_tree
+observe_write_context slot_transform slot_set_pose slot_set_shape_keys slot_set_visibility slot_measure slot_publish render_views slot_job_status slot_job_cancel slot_job_cleanup'''.split())
+
+def authorize(name,principal,arguments=None):
+    declaration=MANIFEST.get(name)
+    if declaration is None:raise ValueError('TOOL_EFFECT_UNKNOWN')
+    if principal.get('role') not in declaration['roles']:raise ValueError('ROLE_FORBIDDEN')
+    if principal.get('scope') and name not in CHILD_ALLOWED:raise ValueError('CREDENTIAL_SCOPE_FORBIDDEN')
+    if declaration['completion_mode']=='deferred_unsupported' or (name=='ui_act' and (arguments or {}).get('action')=='workspace.set'):
+        raise ValueError('LEASE_UNSUPPORTED_DEFERRED_EFFECT')
+    return declaration
+
+def requires_lease(declaration):
+    return declaration['target']=='live' and bool(set(declaration['effects']) & {'live_write','transient_live_write','private_workspace_write','external_write','admin_opaque'})
+
+def verify_registry(registry):
+    unknown=set(registry)-set(MANIFEST)
+    if unknown:raise RuntimeError('TOOL_EFFECT_UNKNOWN: '+','.join(sorted(unknown)))

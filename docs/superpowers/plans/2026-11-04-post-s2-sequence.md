@@ -1,6 +1,6 @@
 # Post-S2 implementation sequence (2026-11-04)
 
-Status: phase A published as 0.4.85 / 31f5909; phase B qualified as 0.4.86; phase C next.
+Status: phases A / 0.4.85, B / 0.4.86 and C / 0.4.87 qualified; phase D next.
 Independent architecture gate completed against 3bb1ec8.
 The owner handles normal-profile activation separately. Preserve all active foreign
 Blender/MCP/Comfy sessions and the untracked agent-slots proposal.
@@ -11,8 +11,11 @@ Blender/MCP/Comfy sessions and the untracked agent-slots proposal.
   research snapshots and experimental runtimes remain separate.
 - Implement and independently review one runtime phase at a time. Update schemas,
   skill, canonical docs and version metadata with each behavior/API change.
-- All temporary native tests use isolated profiles, factory startup, background,
-  disabled autoexec, Python exit code 1, and owned Popen/drainer cleanup.
+- All temporary native tests use isolated profiles, factory startup, disabled
+  autoexec, Python exit code 1, and owned Popen/drainer cleanup. Headless commands
+  include --background. A separate minimized GUI host may be used when real app
+  timers, undo/redo or viewport operators require its event loop; it uses only a
+  private synthetic test scene and never controls a foreign window/session.
 - Run heavy native GPU tests sequentially under coordinator-issued test windows.
 - Publish no public release and change no loaded normal-profile addon/session.
 - Owner decision: recovery requires verifiable technical evidence of completion.
@@ -75,6 +78,19 @@ lease support receive LEASE_REQUIRED; do not silently preserve unguarded writes.
   limitations of bounded hashes, shared datablocks and arbitrary Python scope.
 - Native acceptance covers reader/writer/cross-principal denial, stale queued
   leases, expiry during work, manual bone edits, undo/load and shared datablocks.
+
+Qualification on 2026-11-05: 271 core portable tests passed with 2 existing
+skips, plus 15 conformance-harness tests. Independent runtime reviews passed.
+The private synthetic GUI/MCP acceptance passed 17/17 cases, including real
+undo/redo/load, revision conflicts, lease draining and fast renewal during render.
+Both OpenGL captures produced 256x256 PNGs and restored viewport state exactly.
+The separate contract gate passed 16/16 checks with 12 schemas matching and
+7 of 12 contract tools exercised live; the remaining 5 were not exercised live.
+All owned test processes and lifetimes closed. ZIP SHA-256:
+1e16d2a82800d8bace4430c90fe55cc8dfe3d474640b417a0a26e95d3df85be4.
+All 90 runtime files match source and the isolated installed addon. Known-secret
+scans passed for captured output; this is not a claim of universal secret detection.
+Normal-profile activation and genuine owner acceptance remain separate.
 
 ## D. Evidence-based recovery
 

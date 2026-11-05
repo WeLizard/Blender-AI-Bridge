@@ -36,12 +36,15 @@ def main():
     assert Path(module.__file__).resolve().is_relative_to(repository)
     tools = importlib.import_module(module.__name__ + ".tools")
     count = len(tools.list_tools())
-    assert count == 134, count
-    assert addon_utils.module_bl_info(module)["version"] == (0, 4, 86)
+    assert count == 139, count
+    assert addon_utils.module_bl_info(module)["version"] == (0, 4, 87)
     names = {tool["name"] for tool in tools.list_tools()}
     assert {"slot_open", "save_scene_copy", "render_views", "slot_job_status", "slot_set_pose", "slot_measure"} <= names
     assert {"candidate_inspect", "candidate_translate", "candidate_status", "candidate_accept"} <= names
     package_root = Path(module.__file__).resolve().parent
+    for name in ("principal_auth.py", "authority_guard.py", "effect_manifest.py", "private_http.py", "write_leases.py", "revision_context.py"):
+        assert (package_root / name).is_file(), name
+    assert (package_root / "tools" / "lease_tools.py").is_file(), "tools/lease_tools.py"
     for name in ("candidate_state.py", "candidate_store.py", "candidate_tasks.py",
                  "candidate_worker.py", "worker_admission.py", "slot_worker.py", "slots.py", "slot_jobs.py", "slot_render.py", "heavy_admission.py", "slot_snapshot.py", "slot_store.py", "slot_config.py", "slot_policy.py", "slot_operations.py", "slot_lock.py",
                  "gpu_config.py", "gpu_scheduler.py", "gpu_worker.py"):
@@ -63,6 +66,7 @@ def main():
         "source": module.__file__,
         "candidate_worker_packaged": True,
         "candidate_lifecycle_registered": True,
+        "authority_modules_packaged": True,
     }))
 
 

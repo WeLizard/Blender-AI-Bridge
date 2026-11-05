@@ -38,10 +38,12 @@ class OwnershipTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("ownership_fixture.tools.render_jobs", ROOT / "render_jobs.py")
         self.jobs = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.jobs)
+        from s3_test_support import install_principal
+        install_principal(self,"ownership_fixture")
         self.jobs.JOB_ROOT = Path(self.tmp.name)
 
     def record(self, **extra):
-        record = {"job_id": "owned", "status": "running", "pid": 123, **extra}
+        record = {"job_id": "owned", "status": "running", "pid": 123, "creator":self.jobs.client_context.snapshot(), **extra}
         self.jobs._write_record(record)
         return record
 

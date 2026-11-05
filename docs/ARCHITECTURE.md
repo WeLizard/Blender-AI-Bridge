@@ -35,6 +35,10 @@ flowchart TB
 
 The opt-in shared-family scheduler coordinates only participating Bridge runtimes using the same explicit persistent root. The root defaults empty; invalid configured roots fail closed. Family FIFO offers are not execution permission: an armed process-local worker must durably activate before entering a synchronous GPU handler. Running or unknown work has no TTL release. See [SHARED_GPU](SHARED_GPU.md) for lifecycle, recovery evidence and bounds.
 
+## Per-launch principals and host write leases (0.4.87)
+
+Each Blender launch owns its principal authority and host-wide write lease. The HTTP server checks trusted effect declarations before dispatch, then checks live-write leases again at main-thread admission and finalizes them after the call. Lease credentials and write context travel through the private proxy response channel, not ordinary MCP tool content. S2 managed children use scoped credentials and do not inherit the parent host's live lease. See [S3 authority](S3_AUTHORITY.md) for roles, tools, deferred operations and failure behavior.
+
 ## Components
 
 | Component | Path | Responsibility |

@@ -68,7 +68,14 @@ def snapshot():
     if frozen is not None:
         return dict(frozen)
     current = lease()
-    return {**identity(), "lease_id": current["lease_id"], "lease_label": current["label"]}
+    public={**identity(), "lease_id": current["lease_id"], "lease_label": current["label"]}
+    try:
+        from . import principal_auth,write_leases
+        principal=principal_auth.current()
+        public.update({key:principal[key] for key in ('principal_id','owner_principal_id','credential_epoch','host_epoch')})
+        public['write_lease_id']=write_leases.context().get('lease_id','')
+    except (ImportError,ValueError):pass
+    return public
 
 
 @contextmanager
@@ -100,3 +107,22 @@ def clear():
     with _LOCK:
         _CLIENTS.clear()
         _LEGACY_LEASE.update(lease_id="", label="")
+
+
+def owner_key():
+    """Authorization namespace is server-generated principal, never client label."""
+    from . import principal_auth
+    return principal_auth.owner_id()
+
+
+def require_record_owner(record):
+    creator=record.get('creator') or {}
+    owner=(record.get('principal_id') or record.get('slot_owner_principal_id') or record.get('owner_principal_id')
+           or creator.get('owner_principal_id') or creator.get('principal_id'))
+    if not owner or owner!=owner_key():raise ValueError('JOB_OWNER_MISMATCH')
+    return owner
+
+
+def is_record_owner(record):
+    try:require_record_owner(record);return True
+    except ValueError:return False

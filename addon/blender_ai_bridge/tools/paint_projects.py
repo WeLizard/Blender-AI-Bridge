@@ -232,7 +232,6 @@ def save_paint_project(material_id, project_name=""):
 def list_paint_projects(limit=50):
     request_id = _request()
     limit = max(1, min(int(limit or 50), MAX_PROJECTS))
-    PAINT_PROJECTS_ROOT.mkdir(parents=True, exist_ok=True)
     projects = []
     errors = []
     try:

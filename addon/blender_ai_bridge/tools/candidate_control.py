@@ -17,7 +17,7 @@ MAX_PAGE_RECORD_BYTES = 64 * 1024 * 1024
 FINAL = frozenset({"verified", "rejected", "failed", "accepted", "cancelled"})
 
 
-def list_jobs(db, active, epoch, refusal, limit=20, after_job_id=""):
+def list_jobs(db, active, epoch, refusal, limit=20, after_job_id="",owner_filter=None):
     """Page authenticated receipts, not live or independently reverified results."""
     if type(limit) is not int or not 1 <= limit <= 50:
         raise refusal("INVALID_INPUT", "limit must be an integer in [1, 50]")
@@ -51,6 +51,7 @@ def list_jobs(db, active, epoch, refusal, limit=20, after_job_id=""):
         if consumed > MAX_PAGE_RECORD_BYTES:
             raise refusal("LIMIT_EXCEEDED", "Page scan exceeds record byte budget; use a smaller limit")
         record = db.read(name)
+        if owner_filter is not None and not owner_filter(record):continue
         if record.get("kind") != "translate":
             continue
         if len(items) == limit:

@@ -27,7 +27,7 @@ DEFAULT_TIMEOUT = 610
 PROTOCOL_VERSION = "2025-03-26"
 MODERN_PROTOCOL_VERSION = "2026-07-28"
 SUPPORTED_VERSIONS = (PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION)
-SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.86"}
+SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.87"}
 TOOLS_TTL_MS = 60000
 TASK_TTL_MS = 3600000
 TASK_POLL_MS = 1000
@@ -105,6 +105,17 @@ class UnsupportedVersion(RpcError):
         self.requested = requested
 
 
+class CredentialRevoked(RpcError):
+    pass
+
+
+class TransportResult(dict):
+    """Private HTTP envelope data never enters JSON/MCP result dictionaries."""
+    def __init__(self, public, private=None):
+        super().__init__(public)
+        self.private = private or {}
+
+
 class StaleRecord(RuntimeError):
     pass
 
@@ -119,6 +130,7 @@ def local_request(record, method, path, body=None, headers=None, timeout=DEFAULT
             headers={
                 "Authorization": "Bearer " + record["token"],
                 "Content-Type": "application/json",
+                **record.get("_auth_headers", {}),
                 **(headers or {}),
             },
         )
@@ -232,8 +244,8 @@ def forward(record, request):
         body=json.dumps(request, separators=(",", ":")).encode("utf-8"),
         timeout=DEFAULT_TIMEOUT,
     )
-    if status == 401:
-        raise StaleRecord("Bridge token is stale")
+    if status in {401, 403}:
+        raise CredentialRevoked("CREDENTIAL_REVOKED: credential rejected; no admin fallback")
     try:
         response = json.loads(data)
     except ValueError as exc:
@@ -243,10 +255,12 @@ def forward(record, request):
     if isinstance(response, dict) and "error" in response:
         error = response["error"]
         message = error.get("message") if isinstance(error, dict) else error
+        if str(message).startswith(("CREDENTIAL_REVOKED","CREDENTIAL_EXPIRED","CREDENTIAL_PARENT_UNREACHABLE")):
+            raise CredentialRevoked(str(message))
         raise RpcError(str(message))
     if not isinstance(response, dict) or "result" not in response:
         raise RpcError("Bridge response has no result")
-    return response["result"]
+    return TransportResult(response["result"], response.get("_bridge_private"))
 
 
 def load_pins():
@@ -267,8 +281,11 @@ def save_pins(pins):
         pass
 
 
+_UNSET_CREDENTIAL = object()
+
+
 class Stdio:
-    def __init__(self, instance_id=None, client_key=None):
+    def __init__(self, instance_id=None, client_key=None, credential=_UNSET_CREDENTIAL):
         configured = client_key if client_key is not None else os.environ.get("BLENDER_AI_BRIDGE_CLIENT_KEY")
         if configured is not None and (not isinstance(configured, str) or not 1 <= len(configured) <= 128 or any(ord(c) < 32 or ord(c) == 127 for c in configured)):
             raise ValueError("client_key must be a nonempty string of at most 128 characters without controls")
@@ -278,7 +295,29 @@ class Stdio:
         self.agent_version = ""
         self.pinned_instance_id = instance_id
         self.selected_instance_id = None
-        self.record = None
+        if credential is _UNSET_CREDENTIAL and "BLENDER_AI_BRIDGE_CREDENTIAL_FILE" in os.environ:
+            try:
+                credential_file = os.environ["BLENDER_AI_BRIDGE_CREDENTIAL_FILE"]
+                if not credential_file: raise ValueError()
+                credential = json.loads(Path(credential_file).read_text(encoding="utf-8"))
+            except (OSError, ValueError, TypeError):
+                raise ValueError("CREDENTIAL_INVALID: explicit credential file") from None
+        self.auth_mode = "explicit_credential" if credential is not _UNSET_CREDENTIAL else "admin_discovery"
+        self.explicit_credential = None
+        self.lease_context = {}
+        self.child_credentials = {}
+        self._acquire_nonces = {}
+        self._pending_acquire = {}
+        if credential is not _UNSET_CREDENTIAL:
+            if (not isinstance(credential, dict) or not all(isinstance(credential.get(key),str) and 1<=len(credential[key])<=512 and not any(ord(c)<32 or ord(c)==127 for c in credential[key]) for key in ("instance_id", "host_epoch", "credential"))
+                    or type(credential.get("port")) is not int or not 1<=credential["port"]<=65535
+                    or (instance_id is not None and instance_id != credential["instance_id"])):
+                raise ValueError("CREDENTIAL_INVALID: explicit credential file")
+            self.explicit_credential = dict(credential)
+            self.selected_instance_id = credential["instance_id"]
+            self.record = self._credential_record(credential)
+        else:
+            self.record = None
         self.protocol_version = PROTOCOL_VERSION
         self.modern = False
         self.cancelled_tasks = set()
@@ -309,7 +348,15 @@ class Stdio:
             payload["data"] = data
         self.respond({"jsonrpc": "2.0", "id": request_id, "error": payload})
 
+    @staticmethod
+    def _credential_record(credential):
+        return {"instance_id":credential["instance_id"], "host_epoch":credential["host_epoch"],
+                "port":credential["port"], "token":credential["credential"],
+                "_auth_headers":{"X-Blender-AI-Host-Epoch":credential["host_epoch"]}}
+
     def record_or_discover(self):
+        if self.auth_mode == "explicit_credential" and self.record is None:
+            raise CredentialRevoked("CREDENTIAL_REVOKED: explicit target cannot rediscover admin")
         if self.record is None:
             self.record = discover(self.selected_instance_id or self.pinned_instance_id, headers=self._identity_headers())
         if not self.pin_loaded or self._pin_instance_id != self.record.get("instance_id"):
@@ -369,6 +416,8 @@ class Stdio:
         try:
             self.forward({"jsonrpc": "2.0", "id": "client-update", "method": "bridge/client_update", "params": {}})
             return True
+        except CredentialRevoked:
+            raise
         except Exception:
             return False
 
@@ -395,7 +444,15 @@ class Stdio:
 
     def _proxy_tool(self, name, arguments):
         if name == "bridge_list_instances":
-            candidates = [self._public_instance(record) for record in discover_all(headers=self._identity_headers())]
+            if self.auth_mode == "explicit_credential":
+                record = self.record_or_discover()
+                status, data = local_request(record,"GET","/health",headers=self._identity_headers(),timeout=3)
+                if status in {401,403}:
+                    self.lease_context = {}; raise CredentialRevoked("CREDENTIAL_REVOKED")
+                if status != 200: raise RpcError("CREDENTIAL_EXPIRED: explicit target unavailable")
+                candidates = [self._public_instance({**record,**json.loads(data)})]
+            else:
+                candidates = [self._public_instance(record) for record in discover_all(headers=self._identity_headers())]
             selected = self.record.get("instance_id") if self.record else None
             return self._tool_result(
                 {
@@ -410,13 +467,28 @@ class Stdio:
             if not instance_id:
                 return self._tool_result({"error": "instance_id is required"}, is_error=True)
             try:
-                record = discover(instance_id, headers=self._identity_headers())
+                if self.auth_mode == "explicit_credential":
+                    credential = self.explicit_credential if instance_id == self.explicit_credential["instance_id"] else self.child_credentials.get(instance_id)
+                    if credential is None: raise RpcError("CREDENTIAL_SCOPE_FORBIDDEN")
+                    record = self._credential_record(credential)
+                else:
+                    record = discover(instance_id, headers=self._identity_headers())
+                status, data = local_request(record,"GET","/health",headers=self._identity_headers(),timeout=3)
+                if status in {401,403}:
+                    self.lease_context = {}; raise CredentialRevoked("CREDENTIAL_REVOKED")
+                if status != 200: raise RpcError("CREDENTIAL_EXPIRED: target unavailable")
+                value=json.loads(data)
+                if value.get("instance_id")!=instance_id: raise RpcError("CREDENTIAL_EXPIRED: target changed")
+                forward(record,{"jsonrpc":"2.0","id":"select-update","method":"bridge/client_update",
+                                "params":{"_meta":{"blender_ai_bridge/client":self._identity(),"blender_ai_bridge/pinned_scene":""}}})
+            except CredentialRevoked:
+                self.lease_context = {}; raise
             except Exception as exc:
                 return self._tool_result({"error": str(exc), "instance_id": instance_id}, is_error=True)
+            self.lease_context = {}
             self.selected_instance_id = instance_id
             self.record = record
             self._load_pin_for(instance_id)
-            self._notify_pin()
             return self._tool_result(
                 {
                     "selected": self._public_instance(record),
@@ -426,6 +498,9 @@ class Stdio:
             )
         if name == "bridge_release_instance":
             previous = self.record.get("instance_id") if self.record else None
+            if self.auth_mode == "explicit_credential":
+                return self._tool_result({"error":"CREDENTIAL_SCOPE_FORBIDDEN: explicit target is fixed"},is_error=True)
+            self.lease_context = {}
             self.selected_instance_id = None
             self.pinned_instance_id = None
             self.record = None
@@ -443,9 +518,13 @@ class Stdio:
             except Exception as exc:
                 return self._tool_result({"error": str(exc)}, is_error=True)
             instance_id = str(record.get("instance_id") or "")
-            persisted = self._save_pin_for(instance_id, scene_name)
+            previous = self.pinned_scene
             self.pinned_scene = scene_name
-            backend_observed = self._notify_pin()
+            try: backend_observed = self._notify_pin()
+            except CredentialRevoked:
+                self.pinned_scene = previous
+                raise
+            persisted = self._save_pin_for(instance_id, scene_name)
             return self._tool_result(
                 {
                     "pinned_scene": scene_name,
@@ -460,12 +539,17 @@ class Stdio:
             try:
                 record = self.record_or_discover()
                 instance_id = str(record.get("instance_id") or "")
+            except CredentialRevoked:
+                raise
             except Exception:
                 instance_id = ""
-            persisted = self._save_pin_for(instance_id, "")
             self.pinned_scene = ""
+            try: backend_observed = self._notify_pin()
+            except CredentialRevoked:
+                self.pinned_scene = previous
+                raise
+            persisted = self._save_pin_for(instance_id, "")
             self.pin_loaded = True
-            backend_observed = self._notify_pin()
             return self._tool_result({"released_scene": previous, "pinned_scene": "", "instance_id": instance_id or None,
                                       "persisted": persisted, "backend_observed": backend_observed})
         if name == "bridge_call_status":
@@ -474,6 +558,8 @@ class Stdio:
                 return self._tool_result({"error": "call_id must be 32 lowercase hexadecimal characters"}, is_error=True)
             try:
                 status, data = local_request(self.record_or_discover(), "GET", "/calls/" + call_id, headers=self._identity_headers(), timeout=3)
+                if status in {401,403}:
+                    self.lease_context = {};raise CredentialRevoked("CREDENTIAL_REVOKED")
                 payload = json.loads(data)
             except Exception as exc:
                 return self._tool_result({"error": str(exc), "call_id": call_id}, is_error=True)
@@ -488,14 +574,39 @@ class Stdio:
                 forwarded = dict(request)
                 params = dict(request.get("params") or {})
                 meta = dict(params.get("_meta") or {})
+                if "blender_ai_bridge/write_context" in meta or "blender_ai_bridge/acquire_nonce" in meta:
+                    raise RpcError("RESERVED_META: caller cannot provide authority secrets")
+                if params.get("name") == "write_lease_acquire":
+                    nonce_key = json.dumps([record.get("instance_id"),record.get("host_epoch"),params.get("arguments") or {}],sort_keys=True,separators=(",",":"))
+                    if nonce_key not in self._pending_acquire:
+                        if len(self._pending_acquire)>=128: raise RpcError("LEASE_RECEIPT_CAPACITY")
+                        self._pending_acquire[nonce_key] = uuid.uuid4().hex
+                    meta["blender_ai_bridge/acquire_nonce"] = self._pending_acquire[nonce_key]
+                if self.lease_context:
+                    meta["blender_ai_bridge/write_context"] = dict(self.lease_context)
                 meta["blender_ai_bridge/client"] = self._identity()
                 meta["blender_ai_bridge/pinned_scene"] = self.pinned_scene
                 params["_meta"] = meta
                 forwarded["params"] = params
                 try:
-                    return forward(record, forwarded)
+                    result = forward(record, forwarded)
+                    private = getattr(result, "private", {})
+                    if private.get("write_context"):
+                        self.lease_context = dict(private["write_context"])
+                        if params.get("name") == "write_lease_acquire":self._pending_acquire.pop(nonce_key,None)
+                    if private.get("child_credentials"):
+                        self.child_credentials.update(private["child_credentials"])
+                    if params.get("name") == "write_lease_release":
+                        self.lease_context = {}
+                    return dict(result)
+                except CredentialRevoked:
+                    self.lease_context = {}; self._pending_acquire.clear()
+                    raise
                 except (StaleRecord, ConnectionRefusedError):
-                    self.record = None
+                    if self.auth_mode == "explicit_credential":
+                        self.lease_context = {}
+                        raise CredentialRevoked("CREDENTIAL_EXPIRED: explicit target unavailable")
+                    self.record = record
                     if attempt:
                         raise
 
@@ -505,6 +616,8 @@ class Stdio:
             return {}
         if not isinstance(meta, dict):
             raise RpcError("params._meta must be an object")
+        if "blender_ai_bridge/write_context" in meta or "blender_ai_bridge/acquire_nonce" in meta:
+            raise RpcError("RESERVED_META: caller cannot provide authority secrets")
         return meta
 
     def _observe_version(self, meta):

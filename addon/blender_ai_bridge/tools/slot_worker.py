@@ -53,6 +53,7 @@ def main():
         "pid": os.getpid(),
         "instance_id": server.STATE["instance_id"],
         "port": server.STATE["port"],
+        "host_epoch": server.principal_auth.AUTHORITY.host_epoch,
     }
     if shared:
         metadata["gpu_identity"]=gpu_config.require()["owner"].identity

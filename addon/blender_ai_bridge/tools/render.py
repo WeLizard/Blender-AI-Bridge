@@ -282,7 +282,7 @@ def _hash_world(digest, numbers, world):
         numbers(world.color)
 
 
-def _scene_revision():
+def _scene_revision(_scene_identity=None):
     """Bounded change evidence, not a complete scene-content hash.
 
     Mesh/UV/shape-key coordinates are quantized to 1e-5 and sampled above
@@ -309,7 +309,7 @@ def _scene_revision():
     view_layer = getattr(bpy.context, "view_layer", None)
     active_name = getattr(view_layer.objects.active, "name", None) if view_layer else None
     selected_names = tuple(sorted(obj.name for obj in view_layer.objects if obj.select_get())) if view_layer else ()
-    _hash_string(digest, scene.name)
+    _hash_string(digest, scene.name if _scene_identity is None else _scene_identity)
     _hash_string(digest, render.engine)
     _hash_string(
         digest,
@@ -466,7 +466,7 @@ def _render_final(path, width, height, engine, samples):
             scene.cycles.samples = saved_samples[1]
 
 
-def _render_opengl(path, view):
+def _render_opengl(path, view, width=0, height=0):
     window = getattr(bpy.context, "window", None)
     if window is None:
         return False
@@ -478,24 +478,67 @@ def _render_opengl(path, view):
         return False
     space = area.spaces.active
     region_3d = space.region_3d if space else None
-    previous = region_3d.view_perspective if region_3d else None
+    render = bpy.context.scene.render
+    if Path(path).exists() or Path(path).is_symlink():
+        raise ToolError("OUTPUT_EXISTS: refusing to overwrite existing viewport output")
+    view_fields = (
+        "view_perspective", "view_rotation", "view_location", "view_distance",
+        "view_camera_offset", "view_camera_zoom",
+    )
+    previous_view = {}
+    if region_3d:
+        for name in view_fields:
+            value = getattr(region_3d, name)
+            previous_view[name] = value.copy() if hasattr(value, "copy") else value
+    previous_render = {
+        "filepath": render.filepath,
+        "file_format": render.image_settings.file_format,
+        "resolution_x": render.resolution_x,
+        "resolution_y": render.resolution_y,
+        "resolution_percentage": render.resolution_percentage,
+    }
     try:
         if view == "camera" and bpy.context.scene.camera and region_3d:
             with bpy.context.temp_override(window=window, area=area, region=region):
                 if region_3d.view_perspective != "CAMERA":
                     bpy.ops.view3d.view_camera()
-        if Path(path).exists() or Path(path).is_symlink():
-            raise ToolError("OUTPUT_EXISTS: refusing to overwrite existing viewport output")
+        render.filepath = str(path)
+        render.image_settings.file_format = "PNG"
+        if width > 0:
+            render.resolution_x = width
+        if height > 0:
+            render.resolution_y = height
+        render.resolution_percentage = 100
         with bpy.context.temp_override(window=window, area=area, region=region):
-            result = bpy.ops.render.opengl(write_still=True, filepath=str(path), view_context=True)
+            result = bpy.ops.render.opengl(write_still=True, view_context=True)
         if "CANCELLED" in result:
             raise ToolError("Viewport render was cancelled by Blender; no new image was produced")
         if "FINISHED" not in result:
             raise ToolError(f"Viewport render did not finish (operator result: {sorted(result)!r})")
         return Path(path).is_file()
     finally:
-        if region_3d and previous:
-            region_3d.view_perspective = previous
+        import sys
+        active_error = sys.exc_info()[0] is not None
+        restore_error = None
+        if region_3d:
+            try:
+                region_3d.view_perspective = previous_view["view_perspective"]
+            except Exception as exc:
+                restore_error = exc
+            for name in view_fields[1:]:
+                try:
+                    setattr(region_3d, name, previous_view[name])
+                except Exception as exc:
+                    restore_error = restore_error or exc
+        for name, value in previous_render.items():
+            attr = "file_format" if name == "file_format" else name
+            target = render.image_settings if name == "file_format" else render
+            try:
+                setattr(target, attr, value)
+            except Exception as exc:
+                restore_error = restore_error or exc
+        if restore_error is not None and not active_error:
+            raise restore_error
 
 
 def _frame_objects(names):
@@ -598,7 +641,7 @@ def render_viewport(width=1024, height=768, view="camera", quality="fast", engin
         raise ToolError("No active camera. Create one with place_camera first.")
     used = "opengl"
     if quality == "fast":
-        if not _render_opengl(path, view):
+        if not _render_opengl(path, view, width, height):
             if scene.camera is None:
                 raise ToolError("No active camera for the final fallback. Create one with place_camera first.")
             used = "final"

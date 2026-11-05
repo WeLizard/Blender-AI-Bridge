@@ -8,10 +8,13 @@ import time
 import traceback
 
 from .errors import ToolError
+from .. import authority_guard, effect_manifest
+from . import lease_tools
 from . import slots, slot_jobs, slot_operations, candidate_tasks
 from . import addons, animation, api, assembly, asset_catalogs, assets, character_acceptance, checkpoints, comfy_jobs, comfy_queue, comfy_templates, contract, contract_extra, deformation, documentation, export_scene, geometry, glb_character, inspection, material_layers, materials, mesh_inspect, moodboard, node_trees, observation_transform, operations, paint_projects, projects, render, render_jobs, rig_studio, rules, scene, scene_graph, scenes, schema, script, spatial, terrain, ui, uv_metrics, uv_overlap, viewport, vision
 
 _GROUPS = (
+    lease_tools.TOOLS,
     slots.TOOLS,
     slot_jobs.TOOLS,
     slot_operations.TOOLS,
@@ -63,6 +66,7 @@ _GROUPS = (
 TOOLS = {}
 for _group in _GROUPS:
     TOOLS.update(_group)
+effect_manifest.verify_registry(TOOLS)
 
 CONTRACT_TOOLS = {
     "save_scene_copy", "cleanup_scene_copy", "slot_open", "slot_list", "slot_heartbeat", "slot_close", "slot_transform", "slot_publish",
@@ -113,6 +117,10 @@ def list_tools():
 
 
 def call_tool(name, arguments):
+    try:
+        authority_guard.fast_check(name,arguments)
+    except ValueError as exc:
+        return contract._error(str(exc).split(":",1)[0],str(exc))
     spec = TOOLS.get(name)
     if spec is None:
         return _text({"error": f"Unknown tool '{name}'", "available": sorted(TOOLS)}, is_error=True)
@@ -128,9 +136,12 @@ def call_tool(name, arguments):
         return _text({"error": "Arguments do not match inputSchema", "violations": violations[:20]}, is_error=True)
     started = time.monotonic()
     try:
-        slots.initialize()
-        with slots.admission(name):
-            result = spec["fn"](**arguments)
+        with authority_guard.admit(name,arguments) as authority:
+            slots.initialize()
+            with slots.admission(name):
+                result = spec["fn"](**arguments)
+            result = result if isinstance(result, dict) and "content" in result else _text(result, is_error=isinstance(result, dict) and result.get("success") is False)
+            authority['success'] = not result.get('isError',False)
     except ToolError as exc:
         if name in CONTRACT_TOOLS:
             response = contract._error("INVALID_INPUT", str(exc), {"error_type": "invalid_request"})

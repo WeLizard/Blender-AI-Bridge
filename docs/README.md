@@ -4,9 +4,9 @@ This is the entry point for the documentation system. It connects the quick star
 the full user/agent guide, the canonical agent skill, the architecture, development
 and release rules, and the known gaps.
 
-**Current release:** 0.4.86 · 140 visible tools (134 add-on + 6 proxy) · Blender 5.2.x LTS.
+**Current release:** 0.4.87 · 145 visible tools (139 add-on + 6 proxy) · Blender 5.2.x LTS.
 
-0.4.86 adds opt-in shared GPU admission for participating Bridge workers. See [S1 client identity, pins and history](CLIENT_CONTEXT.md) and [candidate job control](CANDIDATE_JOB_CONTROL.md) for the 0.4.83 changes.
+0.4.87 adds per-launch principals and mandatory host write leases. The [S3 authority guide](S3_AUTHORITY.md) documents grant/revoke, credentials, the five lease APIs, policy boundaries and lifecycle. The shared GPU admission added in 0.4.86 remains a separate subsystem. See [S1 client identity, pins and history](CLIENT_CONTEXT.md) and [candidate job control](CANDIDATE_JOB_CONTROL.md) for the 0.4.83 changes.
 
 ## Start here by role
 
@@ -105,4 +105,5 @@ tools, exact supported state, persistent storage, result verification and exclus
 publication. It is independent of the twelve Agent Eyes contract schemas.
 
 - [Shared GPU admission (0.4.86)](SHARED_GPU.md) — opt-in shared family scheduling and lifecycle limits.
+- [S3 authority and write leases (0.4.87)](S3_AUTHORITY.md) — credentials, effect policy and lease lifecycle.
 - [Managed agent slots (S2)](AGENT_SLOTS.md): copy bundles, typed tools, FIFO renders, ownership and recovery.

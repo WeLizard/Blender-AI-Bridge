@@ -30,7 +30,13 @@ CPU = frozenset(
 GPU = frozenset({"render_viewport", "render_scene_image", "capture_views"})
 
 
-def classify(name):
+# Audited root-only synchronous CPU routes; never extend child capabilities from effects/hints.
+MASTER_CPU=frozenset({'observe_write_context','write_lease_acquire','write_lease_renew','write_lease_release','write_lease_status',
+                      'place_camera','create_scene','switch_scene','move_groups','viewport_state'})
+
+
+def classify(name,child=False):
+    if name in MASTER_CPU:return 'forbidden' if child else 'cpu_sync'
     return "cpu_sync" if name in CPU else "gpu_sync" if name in GPU else "forbidden"
 
 
@@ -38,6 +44,7 @@ def capabilities():
     return {
         "version": 1,
         "cpu_sync": sorted(CPU),
+        "master_cpu_sync": sorted(MASTER_CPU),
         "gpu_sync": sorted(GPU),
         "default": "forbidden",
         "raw_python": False,

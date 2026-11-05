@@ -94,7 +94,10 @@ class Fixture(unittest.TestCase):
         environment = patch.dict(os.environ, {self.tasks.ROOT_ENV: str(self.root / "journal")})
         environment.start()
         self.addCleanup(environment.stop)
+        from s3_test_support import install_principal,stamp_store
+        install_principal(self,parent_name)
         self.db = self.tasks.store()
+        stamp_store(self,self.db,self.tasks.client_context)
         self.clock = patch.object(self.control.time, "monotonic", return_value=100.)
         self.now = self.clock.start()
         self.addCleanup(self.clock.stop)
@@ -469,7 +472,8 @@ class RegistryTests(Fixture):
                  isinstance(n, ast.FunctionDef) and n.name in
                  {"call_tool", "list_tools", "_log_operation", "_text"} or
                  isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "CONTRACT_TOOLS" for t in n.targets)]
-        self.ns = {"json": json, "time": time, "traceback": traceback, "schema": schema,
+        from s3_test_support import WRAPPING_AUTHORITY
+        self.ns = {"authority_guard":WRAPPING_AUTHORITY,"json": json, "time": time, "traceback": traceback, "schema": schema,
                    "TOOLS": self.tasks.TOOLS, "ToolError": type("ToolError", (ValueError,), {}),
                    "contract": types.SimpleNamespace(_error=lambda code, msg, details=None: {"error": code, "details": details}),
                    "operations": types.SimpleNamespace(record_operation=lambda *_: None),
@@ -508,7 +512,10 @@ class RealProcessTests(Fixture):
         directory = self.db.directory(record["job_id"])
         process = subprocess.Popen([sys.executable, "-c", "import time; print('fixture', flush=True); time.sleep(60)"],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False)
+        from s3_test_support import retain_owned
+        retain_process = retain_owned(self,process)
         reader = threading.Thread(target=self.tasks._drain, args=(process.stdout, directory / "worker.log"), daemon=True)
+        retain_process(reader)
         reader.start()
         def cleanup():
             if process.poll() is None:
@@ -538,7 +545,10 @@ class RealProcessTests(Fixture):
         code = "import signal,time,pathlib,sys; signal.signal(signal.SIGTERM, signal.SIG_IGN); pathlib.Path(sys.argv[1]).write_text('ready'); time.sleep(60)"
         process = subprocess.Popen([sys.executable, "-c", code, str(ready)], stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False)
+        from s3_test_support import retain_owned
+        retain_process = retain_owned(self,process)
         reader = threading.Thread(target=self.tasks._drain, args=(process.stdout, directory / "worker.log"), daemon=True)
+        retain_process(reader)
         reader.start()
         def cleanup():
             if process.poll() is None:

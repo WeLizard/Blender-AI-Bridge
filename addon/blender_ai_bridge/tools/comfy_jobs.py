@@ -100,7 +100,13 @@ def submit_comfy_workflow(workflow, client_id="", timeout_seconds=60):
     return _result(envelope(request_id, "complete", data, []))
 
 
+def _require_principal_prompt(prompt_id):
+    from .. import client_context
+    if comfy_bridge._PRINCIPAL_PROMPTS.get(str(prompt_id))!=client_context.owner_key():raise ValueError('JOB_OWNER_MISMATCH')
+
+
 def get_comfy_job(prompt_id):
+    _require_principal_prompt(prompt_id)
     request_id = _request()
     prompt_id = str(prompt_id or "").strip()
     if not prompt_id:
@@ -150,6 +156,7 @@ def get_comfy_job(prompt_id):
 
 
 def cancel_comfy_job(prompt_id):
+    _require_principal_prompt(prompt_id)
     request_id = _request()
     prompt_id = str(prompt_id or "").strip()
     if not prompt_id:

@@ -18,6 +18,10 @@ unreachable records are briefly cached. Explicitly selected instances are checke
 with the normal health timeout, and authentication or instance-identity failures
 are never treated as cached success.
 
+## S3 authority and write leases (0.4.87)
+
+Live writes require an authenticated per-launch principal and a mandatory host write lease. Default local discovery is admin; owner-granted credential files can select an explicit role. Use `observe_write_context` to get the current scene revision, then acquire, renew and release with the five `observe_write_context` / `write_lease_*` tools. The proxy keeps lease context private. `execute_bpy_script` remains admin-only and requires a lease even with `read_only=true`; that flag does not restrict arbitrary Python. Do not treat the UI grant as OS sandboxing. See [S3 authority](../../docs/S3_AUTHORITY.md) for exact credential setup, role policy and conservative draining/conflict behavior.
+
 ## Shared GPU coordination (0.4.86)
 
 Shared GPU admission is opt-in. The common root defaults empty; set the same persistent shared_gpu_root in Bridge Preferences or BLENDER_AI_BRIDGE_SHARED_GPU_ROOT for each participating runtime. Configured invalid, empty explicit override, changed, overlapping or unreachable roots fail closed; they never fall back to uncoordinated GPU execution. This coordination covers participating Bridge workers only, not manual Blender UI or foreign applications.
@@ -227,12 +231,10 @@ and/or `expected_scene_revision` when acting on an earlier listing; mismatch ret
 `list_scenes`/`ui_context`.
 
 `list_recent_projects` reads `recent-files.txt` for path/existence/size/mtime and
-current/dirty state. `open_recent_project` requires `confirm=true`; a dirty file is
-refused unless `unsaved` is `save` or `discard`. Discard creates a safety checkpoint.
-Opening is scheduled after the response and returns `partial` with
-`scene_state_changed`; the bridge is expected to keep serving on the same instance.
-Re-read `list_scenes`/`inspect_scene` before claiming the project opened; rediscover
-only if the connection actually dropped.
+current/dirty state. The S3 guard rejects `open_recent_project` with
+`LEASE_UNSUPPORTED_DEFERRED_EFFECT` before scheduling a project open. The owner opens
+the chosen project in Blender; then obtain fresh context and acquire a new lease before
+resuming Bridge edits. See [S3 authority](../../docs/S3_AUTHORITY.md).
 
 ## Local assets
 
@@ -254,12 +256,10 @@ cloud/BlenderKit search or cloud terrain assets.
 `create_checkpoint` writes a copy of the current state, including unsaved edits, to
 the bridge temp checkpoint folder; it never saves or replaces the open file.
 `list_checkpoints` returns paths, scene/frame/object counts, size and SHA-256.
-`restore_checkpoint` requires `confirm=true`, creates a safety checkpoint by default
-and schedules `open_mainfile` after the response. It returns `partial` with
-`restore_scheduled` and `scene_state_changed`; the current filepath becomes the
-checkpoint copy. The bridge is expected to keep serving (verified headless).
-Re-read `list_scenes`/`inspect_scene` and do not claim the restore completed before
-that verification; rediscover only if the connection actually dropped.
+The S3 guard rejects `restore_checkpoint` with `LEASE_UNSUPPORTED_DEFERRED_EFFECT`
+before scheduling document replacement. The owner restores the chosen checkpoint in
+Blender. Then obtain fresh context and acquire a new lease before resuming Bridge edits.
+See [S3 authority](../../docs/S3_AUTHORITY.md).
 
 ## Durable render jobs
 
@@ -447,7 +447,7 @@ raw execution, or treat numeric evidence as artistic acceptance.
 
 ### Descriptive client context (0.4.83)
 
-Use a unique stable proxy client key only when restart recovery is needed. Equal human names do not share a namespace; equal configured keys deliberately do. `bridge_clients({})` reports observed requests, declared pins and lease labels, not connection liveness or permissions. Legacy shared pins are not inherited. `set_operation_lease` affects only future operations by the caller; history supports `client_key` filters and nested `by_client_lease` grouping. A receipt's creator remains its original actor across status/cancel/retry calls. S1 describes client identity; S2 adds isolated managed slots; S3 write leases remain pending. See [client context reference](references/client-context.md).
+Use a unique stable proxy client key only when restart recovery is needed. Equal human names do not share a namespace; equal configured keys deliberately do. `bridge_clients({})` reports observed requests, declared pins and lease labels, not connection liveness or permissions. Legacy shared pins are not inherited. `set_operation_lease` affects only future operations by the caller; history supports `client_key` filters and nested `by_client_lease` grouping. A receipt's creator remains its original actor across status/cancel/retry calls. S1 describes client identity; S2 adds isolated managed slots; S3 principal and write-lease admission is documented in [S3 authority](../../docs/S3_AUTHORITY.md). See [client context reference](references/client-context.md).
 
 ## Managed agent slots (S2)
 

@@ -444,6 +444,14 @@ def _launch(record):
     if blocked:
         # Keep queued work queued; a candidate or unresolved owner retains the slot.
         return record
+    from .. import principal_auth
+    try:
+        principal_auth.validate_actor(record.get("creator") or {})
+    except ValueError as exc:
+        # The queued producer has never entered Popen: terminal denial proves no effects.
+        record.update(status="cancelled",finished_at=_now(),error=str(exc),pid=None,effects="none")
+        _write_record(record)
+        return record
     job_id = record["job_id"]
     job_dir = _job_path(job_id)
     log_path = Path(record["log_path"])
@@ -762,6 +770,7 @@ def get_render_job(job_id):
     record = _read_record(str(job_id))
     if record is None:
         return _error("JOB_NOT_FOUND", f"Render job '{job_id}' not found", {}, request_id)
+    client_context.require_record_owner(record)
     record = _refresh(record)
     was_queued = record.get("status") == "queued"
     _start_next_queued()
@@ -781,6 +790,7 @@ def list_render_jobs(limit=20, status=""):
             record = _read_record(path.name)
             if record is None:
                 continue
+            if not client_context.is_record_owner(record):continue
             record = _refresh(record)
             if status and record.get("status") != status:
                 continue
@@ -802,6 +812,7 @@ def cancel_render_job(job_id):
     record = _read_record(str(job_id))
     if record is None:
         return _error("JOB_NOT_FOUND", f"Render job '{job_id}' not found", {}, request_id)
+    client_context.require_record_owner(record)
     record = _refresh(record)
     if record.get("status") == "queued":
         record["status"] = "cancelled"

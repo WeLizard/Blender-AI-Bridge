@@ -353,7 +353,7 @@ def get_capabilities(session_id="blender", client_profile_id=""):
             "application": "Blender",
             "application_version": bpy.app.version_string,
             "build_hash": build_hash,
-            "adapter_revision": "0.4.86",
+            "adapter_revision": "0.4.87",
             "backend": "localhost_http",
             "created_at": session["created_at"],
             "last_seen_at": session["last_seen_at"],

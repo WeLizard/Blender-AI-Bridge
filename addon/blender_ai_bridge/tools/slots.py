@@ -53,6 +53,7 @@ def _public(record):
         "label",
         "slot_of",
         "slot_owner_client_key",
+        "slot_owner_principal_id",
         "expires_at",
         "instance_id",
         "port",
@@ -182,7 +183,7 @@ class Manager:
     def save_copy(self, ttl, operation_key):
         from .candidate_store import signed
 
-        actor = client_context.identity()["client_key"]
+        actor = client_context.owner_key()
         if not actor:
             raise ValueError("CLIENT_KEY_REQUIRED")
         with self.lock:
@@ -202,7 +203,8 @@ class Manager:
             record = {
                 "version": 1,
                 "copy_id": identifier,
-                "owner_client_key": actor,
+                "owner_client_key": client_context.identity()["client_key"],
+                "owner_principal_id": actor,
                 "artifact_kind": "full_scene_bundle",
                 "created_at": time.time(),
                 "expires_at": time.time() + ttl * 60,
@@ -321,7 +323,7 @@ class Manager:
     def open(self, source, label, ttl, operation_key):
         from .. import server
         shared=gpu_config.require() if gpu_config._STATE is not None else None
-        actor = client_context.identity()["client_key"]
+        actor = client_context.owner_key()
         if not actor:
             raise ValueError("CLIENT_KEY_REQUIRED")
         payload = {"source": source, "label": label, "ttl_minutes": ttl, "gui": False}
@@ -347,7 +349,7 @@ class Manager:
                     raise ValueError("SLOT_ADMISSION_REFUSED: slot count limit")
                 if source.startswith("copy:"):
                     prepared_copy = self.read_copy(source[5:])
-                    if prepared_copy["owner_client_key"] != actor:
+                    if prepared_copy["owner_principal_id"] != actor:
                         raise ValueError("COPY_OWNER_MISMATCH")
                     if prepared_copy.get("cleaned") or prepared_copy.get(
                         "cleanup_state"
@@ -377,7 +379,8 @@ class Manager:
                 "state": "preparing",
                 "label": label,
                 "slot_of": self.parent_instance,
-                "slot_owner_client_key": actor,
+                "slot_owner_client_key": client_context.identity()["client_key"],
+                    "slot_owner_principal_id": actor,
                 "created_at": time.time(),
                 "expires_at": time.time() + ttl * 60,
                 "artifacts_retained": True,
@@ -392,7 +395,7 @@ class Manager:
             elif source.startswith("copy:"):
                 copy_id = source[5:]
                 copy_record = self.read_copy(copy_id)
-                if copy_record["owner_client_key"] != actor:
+                if copy_record["owner_principal_id"] != actor:
                     raise ValueError("COPY_OWNER_MISMATCH")
                 if copy_record.get("cleaned"):
                     raise ValueError("COPY_CLEANED")
@@ -456,13 +459,17 @@ class Manager:
                     "addon_root": str(Path(__file__).resolve().parents[2]),
                     "control": control,
                     "slot_of": self.parent_instance,
-                    "slot_owner_client_key": actor,
+                    "slot_owner_client_key": client_context.identity()["client_key"],
+                    "slot_owner_principal_id": actor,
                     "expires_at": record["expires_at"],
                     "watchdog_seconds": self.config["watchdog_seconds"],
                     "limits": self.config,
                     "bundle_manifest": lineage.get("dependencies"),
                     "source_origin": lineage.get("source", {}).get("filepath", ""),
                 }
+                from .. import principal_auth
+                delegated=principal_auth.AUTHORITY.delegate(principal_auth.require(),identifier)
+                config['delegated_auth']=delegated
                 if shared:
                     config["shared_gpu"]={"root":str(shared["scheduler"].root),"family_epoch":shared["owner"].identity["family_epoch"],"worker_epoch":uuid.uuid4().hex}
                 atomic(directory / "config.json", config)
@@ -487,6 +494,7 @@ class Manager:
                     ),
                 )
                 env.pop(slot_config.ENV, None)
+                env.pop("BLENDER_AI_BRIDGE_CREDENTIAL_FILE",None)
                 if shared: env[gpu_config.ENV]=config["shared_gpu"]["root"]
                 command = [
                     self.binary,
@@ -517,6 +525,7 @@ class Manager:
                     daemon=True,
                 )
                 self.active[identifier] = {
+                    "delegated_auth": delegated,
                     "process": process,
                     "reader": reader,
                     "gpu_identity": ({key:config["shared_gpu"][key] for key in ("family_epoch","worker_epoch")} if shared else None),
@@ -552,10 +561,23 @@ class Manager:
                 self.db.receipt(path, intent)
             raise
 
+    def private_child_credential(self,principal,identifier):
+        from .. import principal_auth
+        principal_auth.AUTHORITY.validate(principal)
+        with self.lock:
+            record=self.db.read(identifier)
+            if record.get('slot_owner_principal_id')!=principal['owner_principal_id']:raise ValueError('SLOT_OWNER_MISMATCH')
+            owned=self.active.get(identifier)
+            if not owned or record['state']!='ready':return None
+            issued=owned.get('delegated_auth')
+            if not issued:raise ValueError('CREDENTIAL_DELEGATION_UNKNOWN')
+            return {'instance_id':record['instance_id'],'host_epoch':record['host_epoch'],
+                    'port':record['port'],'credential':issued['credential']}
+
     def close_slot(self, identifier, cleanup, operation_key, actor):
         with self.lock:
             record = self.db.read(identifier)
-            if record["slot_owner_client_key"] != actor:
+            if record["slot_owner_principal_id"] != actor:
                 raise ValueError("SLOT_OWNER_MISMATCH")
             path, intent, fresh = self.db.operation(
                 actor,
@@ -588,7 +610,7 @@ class Manager:
     def heartbeat(self, identifier, ttl, actor):
         with self.lock:
             record = self.db.read(identifier)
-            if record["slot_owner_client_key"] != actor:
+            if record["slot_owner_principal_id"] != actor:
                 raise ValueError("SLOT_OWNER_MISMATCH")
             if identifier not in self.active or record["state"] not in {
                 "starting",
@@ -601,6 +623,21 @@ class Manager:
             return _public(record)
 
     def control(self, identifier, action, payload):
+        from .. import principal_auth
+        with self.lock:
+            owned=self.active.get(identifier)
+            delegated=dict(owned.get('delegated_auth') or {}) if owned else {}
+        if not delegated:raise ValueError('CREDENTIAL_DELEGATION_UNKNOWN')
+        snapshot={key:value for key,value in delegated.items() if key!='credential'}
+        principal=principal_auth.AUTHORITY.validate(snapshot)
+        if action=='auth_validate':
+            if payload.get('principal_id')!=principal['principal_id'] or payload.get('credential_epoch')!=principal['credential_epoch']:
+                raise ValueError('CREDENTIAL_REVOKED')
+            return {'valid':True}
+        with principal_auth.scope(principal):
+            return self._control_authorized(identifier,action,payload)
+
+    def _control_authorized(self, identifier, action, payload):
         if action.startswith("job_"):
             return self.job_control(identifier, action, payload)
         with self.lock:
@@ -627,6 +664,7 @@ class Manager:
                     state="ready",
                     instance_id=payload["instance_id"],
                     port=payload["port"],
+                    host_epoch=payload["host_epoch"],
                 )
                 self.db.write(record)
                 return {"ready": True}
@@ -659,7 +697,7 @@ class Manager:
         ):
             raise ValueError("OUTPUT_PATH_FORBIDDEN")
         op, intent, fresh = self.db.operation(
-            record["slot_owner_client_key"],
+            record["slot_owner_principal_id"],
             "publish",
             arguments["operation_key"],
             {"slot_id": identifier, **arguments},
@@ -730,7 +768,7 @@ class Manager:
 
         with self.lock:
             record = self.read_copy(copy_id)
-            if record["owner_client_key"] != actor:
+            if record["owner_principal_id"] != actor:
                 raise ValueError("COPY_OWNER_MISMATCH")
             if any(
                 task.get("kind") == "copy_verify" and task.get("id") == copy_id
@@ -792,7 +830,7 @@ class Manager:
             record = self.read_job(payload["job_id"])
             if identifier is not None and identifier != record["slot_id"]:
                 raise ValueError("JOB_SLOT_MISMATCH")
-            if payload.get("client_key") != record["client_key"]:
+            if not record.get("principal_id") or payload.get("principal_id") != record.get("principal_id"):
                 raise ValueError("JOB_OWNER_MISMATCH")
             try:
                 slot = self.db.read(record["slot_id"])
@@ -931,6 +969,7 @@ class Manager:
             for key in (
                 "version",
                 "job_id",
+                "principal_id",
                 "slot_id",
                 "state",
                 "created_at",
@@ -951,7 +990,7 @@ class Manager:
             owner=record["slot_id"]
             if identifier is not None and identifier!=owner: raise ValueError("JOB_SLOT_MISMATCH")
             if action=="job_cancel":
-                if payload.get("client_key")!=record["client_key"]: raise ValueError("JOB_OWNER_MISMATCH")
+                if not record.get("principal_id") or payload.get("principal_id")!=record.get("principal_id"): raise ValueError("JOB_OWNER_MISMATCH")
                 if record["state"] in slot_jobs.TERMINAL: return {"job":self.public_job(record)}
                 if owner not in self.active: raise ValueError("OWNERSHIP_UNKNOWN")
                 record.update(cancel_requested=True,state="cancelling")
@@ -1026,8 +1065,8 @@ class Manager:
                 slot = self.db.read(identifier)
                 if slot["state"] != "ready":
                     raise ValueError("SLOT_NOT_READY")
-                actor = payload["client_key"]
-                if actor != slot["slot_owner_client_key"]:
+                actor = payload["principal_id"]
+                if actor != slot["slot_owner_principal_id"]:
                     raise ValueError("SLOT_OWNER_MISMATCH")
                 path, intent, fresh = self.db.operation(
                     actor,
@@ -1055,7 +1094,8 @@ class Manager:
                     "job_id": job_id,
                     "slot_id": identifier,
                     "state": "queued",
-                    "client_key": actor,
+                    "client_key": payload.get("client_key",""),
+                    "principal_id": actor,
                     "nonce": nonce,
                     "created_at": time.time(),
                     "spec": payload["spec"],
@@ -1071,7 +1111,7 @@ class Manager:
             if identifier is not None and identifier != record["slot_id"]:
                 raise ValueError("JOB_SLOT_MISMATCH")
             if action in {"job_status", "job_cancel", "job_cleanup"}:
-                if payload.get("client_key") != record["client_key"]:
+                if not record.get("principal_id") or payload.get("principal_id") != record.get("principal_id"):
                     raise ValueError("JOB_OWNER_MISMATCH")
                 if action == "job_status":
                     result = {
@@ -1358,7 +1398,7 @@ def admission(name):
     if not managed() and shared is None:
         yield
         return
-    classification = slot_policy.classify(name)
+    classification = slot_policy.classify(name,child=bool(CHILD))
     if CHILD and name in {
         "slot_transform",
         "slot_set_pose",
@@ -1409,7 +1449,7 @@ def _tool(fn):
 def cleanup_scene_copy(copy_id):
     if CHILD:
         raise ValueError("COORDINATOR_REQUIRED")
-    return manager().cleanup_copy(copy_id, client_context.identity()["client_key"])
+    return manager().cleanup_copy(copy_id, client_context.owner_key())
 
 
 @_tool
@@ -1438,7 +1478,7 @@ def slot_list(limit=20, cursor=""):
     if CHILD:
         raise ValueError("COORDINATOR_REQUIRED")
     current = manager()
-    records = current.db.records()
+    records = [record for record in current.db.records() if client_context.is_record_owner(record)]
     if cursor:
         records = [r for r in records if r["slot_id"] > cursor]
     records = sorted(records, key=lambda r: r["slot_id"])
@@ -1453,7 +1493,7 @@ def slot_list(limit=20, cursor=""):
 def slot_heartbeat(slot_id, ttl_minutes=30):
     return {
         "slot": manager().heartbeat(
-            slot_id, ttl_minutes, client_context.identity()["client_key"]
+            slot_id, ttl_minutes, client_context.owner_key()
         )
     }
 
@@ -1462,7 +1502,7 @@ def slot_heartbeat(slot_id, ttl_minutes=30):
 def slot_close(slot_id, operation_key, cleanup=False):
     return {
         "slot": manager().close_slot(
-            slot_id, cleanup, operation_key, client_context.identity()["client_key"]
+            slot_id, cleanup, operation_key, client_context.owner_key()
         )
     }
 

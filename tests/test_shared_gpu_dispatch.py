@@ -22,10 +22,11 @@ class Dispatch(unittest.TestCase):
         self.slots.gpu_config._STATE={'test':True}
         self.addCleanup(setattr,self.slots.gpu_config,'_STATE',None)
         self.effects=[]
-    def invoke(self,name,shared):
+    def invoke(self,name,shared,authority=None):
         source=ast.parse((_ROOT/'__init__.py').read_text())
         nodes=[n for n in source.body if isinstance(n,ast.FunctionDef) and n.name in {'call_tool','_text'}]
-        namespace={'__package__':self.slots.__package__,'json':json,'time':time,'traceback':traceback,
+        from s3_test_support import WRAPPING_AUTHORITY
+        namespace={'authority_guard':authority or WRAPPING_AUTHORITY,'__package__':self.slots.__package__,'json':json,'time':time,'traceback':traceback,
             'ToolError':type('ToolError',(Exception,),{}),'schema':types.SimpleNamespace(validate=lambda *a:[]),
             'CONTRACT_TOOLS':set(),'contract':types.SimpleNamespace(_error=lambda code,*args:{'isError':True,'code':code}),
             'TOOLS':{name:{'fn':lambda **kw:self.effects.append(name),'inputSchema':{}}},'_log_operation':lambda *a:None,
@@ -42,13 +43,54 @@ class Dispatch(unittest.TestCase):
         result=self.invoke('execute_bpy_script',ValueError('GPU_ADMISSION_BLOCKED: config invalid'))
         self.assertEqual(result['code'],'GPU_ADMISSION_BLOCKED');self.assertEqual(self.effects,[])
         self.invoke('execute_bpy_script',None);self.assertEqual(self.effects,['execute_bpy_script'])
+    def test_shared_master_new_authority_and_typed_cpu_routes_never_grant_gpu_or_enter_child(self):
+        names=('observe_write_context','write_lease_acquire','write_lease_renew','write_lease_release','write_lease_status',
+               'place_camera','create_scene','switch_scene','move_groups')
+        with patch.object(self.slots.gpu_config,'require',return_value={'enabled':True}), \
+             patch.object(self.slots.heavy_admission,'claim',side_effect=AssertionError('CPU route requested GPU grant')):
+            for name in names:
+                with self.subTest(root=name),self.slots.admission(name):pass
+            with patch.object(self.slots,'CHILD',{'slot_id':'child'}):
+                for name in names:
+                    with self.subTest(child=name),self.assertRaisesRegex(ValueError,'MANAGED_TOOL_FORBIDDEN'):
+                        with self.slots.admission(name):self.fail('master route entered child')
+
+    def test_shared_viewport_state_reader_reaches_root_handler_without_lease_or_gpu(self):
+        import importlib
+        parent=self.slots.__package__.rsplit('.',1)[0]
+        guard=importlib.import_module(parent+'.authority_guard')
+        reader=self.fixture_auth.AUTHORITY.authenticate(self.fixture_auth.AUTHORITY.grant('reader')['credential'])
+        policy=self.slots.slot_policy
+        self.assertEqual(policy.classify('viewport_state'),'cpu_sync')
+        self.assertEqual(policy.classify('viewport_state',child=True),'forbidden')
+        self.assertEqual(policy.GPU,{'render_viewport','render_scene_image','capture_views'})
+        declaration=guard.effect_manifest.authorize('viewport_state',reader)
+        self.assertEqual(declaration['effects'],('live_read',))
+        self.assertFalse(guard.effect_manifest.requires_lease(declaration))
+        with self.fixture_auth.scope(reader),patch.object(guard.write_leases,'MANAGER',None), \
+             patch.object(self.slots.heavy_admission,'claim',side_effect=AssertionError('metadata entered GPU admission')), \
+             patch.object(self.slots.gpu_config,'local_authority',side_effect=AssertionError('metadata requested GPU authority')):
+            result=self.invoke('viewport_state',{'enabled':True},authority=guard)
+            self.assertFalse(result['isError']);self.assertEqual(self.effects,['viewport_state'])
+            with patch.object(self.slots,'CHILD',{'slot_id':'child'}):
+                result=self.invoke('viewport_state',{'enabled':True},authority=guard)
+                self.assertEqual(result['code'],'MANAGED_TOOL_FORBIDDEN')
+        self.assertEqual(self.effects,['viewport_state'])
+        with patch.object(self.slots.gpu_config,'require',return_value={'enabled':True}):
+            for name in ('viewport_frame','unknown_future_tool'):
+                for child in (False,True):
+                    with self.subTest(name=name,child=child):
+                        self.assertEqual(policy.classify(name,child=child),'forbidden')
+                        with patch.object(self.slots,'CHILD',{'slot_id':'child'} if child else None),self.assertRaisesRegex(ValueError,'MANAGED_TOOL_FORBIDDEN'):
+                            with self.slots.admission(name):self.fail('forbidden route entered handler')
+
     def test_shared_known_cpu_route_remains_callable(self):
         self.invoke('scene_overview',{'enabled':True});self.assertEqual(self.effects,['scene_overview'])
     def shared_manager(self, grant):
         import copy
         manager=self.slots.Manager.__new__(self.slots.Manager)
         manager.lock=threading.RLock()
-        records={'job':{'job_id':'job','slot_id':'slot','state':'queued','client_key':'owner','nonce':'nonce','cancel_requested':False}}
+        records={'job':{'job_id':'job','slot_id':'slot','state':'queued','client_key':'owner','principal_id':self.owner_id,'nonce':'nonce','cancel_requested':False}}
         manager.read_job=lambda key:copy.deepcopy(records[key])
         manager.write_job=lambda value:records.__setitem__(value['job_id'],copy.deepcopy(value))
         manager.public_job=lambda value:copy.deepcopy(value)
@@ -108,7 +150,7 @@ class Dispatch(unittest.TestCase):
         manager.db=self.db;manager.authority=authority;manager.lock=authority.lock
         manager.active={slot_id:object()}
         manager.write_job({'version':1,'job_id':job_id,'slot_id':slot_id,'state':'queued',
-                           'client_key':'owner','nonce':nonce,'cancel_requested':False,'gpu_generation':1})
+                           'client_key':'owner','principal_id':self.owner_id,'nonce':nonce,'cancel_requested':False,'gpu_generation':1})
         written=[];actual_write=manager.write_job
         def observed_write(record):
             written.append(record['state']);actual_write(record)
@@ -151,7 +193,7 @@ class Dispatch(unittest.TestCase):
              patch.object(self.slots.gpu_config,'require',return_value=None),patch.object(self.slots.gpu_config,'refresh_prior',return_value=None), \
              patch.object(manager,'write_job',side_effect=observed_write),patch.object(scheduler,'activate',wraps=scheduler.activate) as activate, \
              patch.object(authority,'withdraw',side_effect=withdraw_then_pause),patch.object(authority,'grant',side_effect=grant_after_generation_write):
-            cancelling=threading.Thread(target=call,args=('job_cancel',{'job_id':job_id,'client_key':'owner'},cancel_results))
+            cancelling=threading.Thread(target=call,args=('job_cancel',{'job_id':job_id,'client_key':'owner','principal_id':self.owner_id},cancel_results))
             granting=threading.Thread(target=call,args=('job_grant',{'job_id':job_id,'nonce':nonce},grant_results))
             cancelling.start()
             try:
@@ -259,7 +301,8 @@ class Dispatch(unittest.TestCase):
         source=ast.parse((_ROOT/'slot_jobs.py').read_text())
         tick=next(n for n in source.body if isinstance(n,ast.FunctionDef) and n.name=='tick')
         failure=self.slots.heavy_admission.Refusal('GPU_TICKET_UNKNOWN')
-        namespace={'__package__':self.slots.__package__,'LOCK':threading.RLock(),'ACTIVE':None,
+        from s3_test_support import WRAPPING_AUTHORITY
+        namespace={'authority_guard':WRAPPING_AUTHORITY,'__package__':self.slots.__package__,'LOCK':threading.RLock(),'ACTIVE':None,
                    'PENDING':{'job_id':'unknown','nonce':'a'*32,'spec':{}},'Path':Path,
                    '_request_control':lambda *args:(_ for _ in ()).throw(failure)}
         exec(compile(ast.Module(body=[tick],type_ignores=[]),'actual_unknown_tick','exec'),namespace)
@@ -292,7 +335,8 @@ class Dispatch(unittest.TestCase):
             events.append('parent_result_http');raise ConnectionError('parent died')
         source=ast.parse((_ROOT/'slot_jobs.py').read_text())
         tick=next(n for n in source.body if isinstance(n,ast.FunctionDef) and n.name=='tick')
-        namespace={'__package__':self.slots.__package__,'LOCK':threading.RLock(),
+        from s3_test_support import WRAPPING_AUTHORITY
+        namespace={'authority_guard':WRAPPING_AUTHORITY,'__package__':self.slots.__package__,'LOCK':threading.RLock(),
                    'PENDING':{'job_id':'test','nonce':'n','spec':{}},'ACTIVE':None,
                    '_request_control':control,'Path':Path,'TERMINAL':{'completed','failed','cancelled','crashed'}}
         self.slots.CHILD={'directory':str(self.root)}

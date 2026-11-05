@@ -28,7 +28,7 @@ def _request_control(action, payload):
 
 
 def _actor_payload(arguments):
-    return {**arguments, "client_key": client_context.identity()["client_key"]}
+    return {**arguments, "client_key": client_context.identity()["client_key"], "principal_id":client_context.owner_key()}
 
 
 def _result_data(value):
@@ -68,7 +68,7 @@ def submit(
 
     if not slots.CHILD:
         return _error("SLOT_REQUIRED", "Render tasks run in an owned slot")
-    if client_context.identity()["client_key"] != slots.CHILD["slot_owner_client_key"]:
+    if client_context.owner_key() != slots.CHILD["slot_owner_principal_id"]:
         return _error("SLOT_OWNER_MISMATCH", "Cooperative slot owner differs")
     try:
         spec = slot_render.validate_spec(

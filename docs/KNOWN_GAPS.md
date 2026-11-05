@@ -3,13 +3,13 @@
 This file is the truthful status board. If a feature is not listed as implemented,
 do not describe it as working in the guide, skill or chat.
 
-**Current release:** 0.4.86. **Status:** S2 managed slots implemented; S3 write leases pending; R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Upstream parity audit: [PARITY](PARITY.md).
+**Current release:** 0.4.87. **Status:** S2 managed slots and S3 principal/write-lease admission implemented; R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. The Phase C portable suite passed 271 tests with 2 existing skips; native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md).
 
 ## Implemented and verified
 
 - Localhost MCP bridge with bearer auth, discovery, stdio proxy, legacy and
   MCP 2026-07-28 discovery, stale-port recovery.
-- 140 visible tools: 134 add-on tools plus six proxy tools (three instance-selection, two scene-pin and one call-status tool).
+- 145 visible tools: 139 add-on tools plus six proxy tools (three instance-selection, two scene-pin and one call-status tool).
 - Strict input schemas, nested validation, `INVALID_INPUT` envelopes.
 - Sessions and `SESSION_NOT_FOUND`; `get_capabilities` with channels/modes/
   delivery/coordinates/limits/session.
@@ -159,7 +159,7 @@ do not describe it as working in the guide, skill or chat.
 
 ## Shared GPU admission (0.4.86)
 
-Opt-in family coordination is implemented for participating Bridge workers and verified by portable scheduler, worker, recovery and admission tests. The scoped isolated synthetic native acceptance passed; normal-profile activation remains an owner action. This is not machine-wide GPU exclusion: manual UI, foreign processes and unintegrated async/Comfy/CV submit paths are not coordinated; those unintegrated paths are denied by the configured worker-admission guard. Shared roots require explicit configuration and restart after change. Prior work without owned technical completion proof remains a blocker; local incomplete inventory cannot invent a family-wide job. Running/unknown work has no TTL release, and archives are retained without automatic GC. Details and bounds: [SHARED_GPU](SHARED_GPU.md). S3 write leases and future cross-project recovery interfaces remain pending.
+Opt-in family coordination is implemented for participating Bridge workers and verified by portable scheduler, worker, recovery and admission tests. The scoped isolated synthetic native acceptance passed; normal-profile activation remains an owner action. This is not machine-wide GPU exclusion: manual UI, foreign processes and unintegrated async/Comfy/CV submit paths are not coordinated; those unintegrated paths are denied by the configured worker-admission guard. Shared roots require explicit configuration and restart after change. Prior work without owned technical completion proof remains a blocker; local incomplete inventory cannot invent a family-wide job. Running/unknown work has no TTL release, and archives are retained without automatic GC. Details and bounds: [SHARED_GPU](SHARED_GPU.md). Phase C principal and write-lease rules are specified in [S3 authority](S3_AUTHORITY.md); portable coverage does not establish GUI interaction or owner-profile activation.
 
 ## R1 — remaining
 
@@ -319,13 +319,13 @@ does not claim a universal exactly-once filesystem transaction.
 
 ## Client context S1 (0.4.83)
 
-Implemented client identity, independent stable scene pins, per-client audit labels, durable candidate idempotency namespaces and strict read-only `bridge_clients`; see [client context](CLIENT_CONTEXT.md). PR #1 adds durable candidate listing and owned-child cancellation. Worker isolation is implemented by S2 managed slots; S3 write leases remain pending. Live owner sessions retain their loaded version until an explicit session-boundary upgrade.
+Implemented client identity, independent stable scene pins, per-client audit labels, durable candidate idempotency namespaces and strict read-only `bridge_clients`; see [client context](CLIENT_CONTEXT.md). PR #1 adds durable candidate listing and owned-child cancellation. Worker isolation is implemented by S2 managed slots; S3 principal and write-lease admission is implemented as documented in [S3 authority](S3_AUTHORITY.md). Live owner sessions retain their loaded version until an explicit session-boundary upgrade.
 
 The 0.4.83 revision encoder now covers large finite float32 mesh coordinates without int32/int64 overflow; obtain fresh observations after upgrading because the opaque revision encoding changed.
 
 ## S2 managed slots, 0.4.84
 
-Implemented: persistent factory-only scene-copy slots, typed pose/shape/visibility edits and world-space measures, frozen ordinary image bundles, shared FIFO view-render tasks with contact sheets and cancellation, owned TTL/watchdog cleanup, and exclusive appendable selection publication. See [S2 scope and evidence](AGENT_SLOTS.md). Remaining: arbitrary bpy/full tool parity, OS sandboxing, custom provider portability, live merge, S3 write leases, and automatic recovery of lost process ownership. Managed family admission does not control foreign applications or manual UI.
+Implemented: persistent factory-only scene-copy slots, typed pose/shape/visibility edits and world-space measures, frozen ordinary image bundles, shared FIFO view-render tasks with contact sheets and cancellation, owned TTL/watchdog cleanup, and exclusive appendable selection publication. See [S2 scope and evidence](AGENT_SLOTS.md). Remaining: arbitrary bpy/full tool parity, OS sandboxing, custom provider portability, live merge, and automatic recovery of lost process ownership; S3 principal and write-lease admission is implemented. Managed family admission does not control foreign applications or manual UI.
 
 ## Legacy render and discovery stability, 0.4.85
 

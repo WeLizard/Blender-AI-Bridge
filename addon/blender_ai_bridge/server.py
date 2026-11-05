@@ -17,7 +17,8 @@ from pathlib import Path
 
 import bpy
 
-from . import client_context, execution, prefs
+from . import client_context, execution, prefs, principal_auth, write_leases, revision_context, authority_guard
+from .private_http import PrivateDelivery
 from . import tools as registry
 from .tools.contract import _error as contract_error
 
@@ -90,6 +91,7 @@ def _update_meta():
         STATE["blend_file"] = bpy.path.basename(bpy.data.filepath) if bpy.data.filepath else None
         STATE["blender_version"] = bpy.app.version_string
         STATE["online_access"] = bool(getattr(bpy.app, "online_access", True))
+        STATE["ui_control"] = not bool(getattr(bpy.app, "background", False))
     except Exception as exc:
         STATE["last_error"] = f"meta: {exc}"
 
@@ -98,7 +100,7 @@ def _slot_metadata():
     from .tools import slots
     if not slots.CHILD:
         return {}
-    return {key: slots.CHILD.get(key) for key in ("slot_of", "slot_owner_client_key", "expires_at")}
+    return {key: slots.CHILD.get(key) for key in ("slot_of", "slot_owner_client_key", "slot_owner_principal_id", "expires_at")}
 
 
 def _record():
@@ -111,6 +113,7 @@ def _record():
         "pid": os.getpid(),
         "port": STATE["port"],
         "token": STATE["token"],
+        "host_epoch": principal_auth.AUTHORITY.host_epoch if principal_auth.AUTHORITY else None,
         "started_at": STATE["started_at"],
         "blender_version": STATE["blender_version"],
         "scene_name": STATE["scene_name"],
@@ -130,6 +133,7 @@ def health():
         **slots.capabilities(),
         "shared_gpu": gpu_config.status(),
         "ok": True,
+        "host_epoch": principal_auth.AUTHORITY.host_epoch if principal_auth.AUTHORITY else None,
         "instance_id": STATE["instance_id"],
         "session_id": STATE["session_id"],
         "pid": os.getpid(),
@@ -140,12 +144,13 @@ def health():
         "started_at": STATE["started_at"],
         "online_access": STATE["online_access"],
         "tools": len(registry.TOOLS),
-        "ui_control": not bool(getattr(bpy.app, "background", False)),
-        "ui_viewport": not bool(getattr(bpy.app, "background", False)),
+        "ui_control": bool(STATE.get("ui_control")),
+        "ui_viewport": bool(STATE.get("ui_control")),
     }
 
 
 def _dispatch(request):
+    principal_auth.require()
     params = request.get("params") or {}
     meta = params.get("_meta") or {}
     if not isinstance(meta, dict):
@@ -156,7 +161,7 @@ def _dispatch(request):
     declared = declared or {}
     actor = client_context.validate(declared.get("client_key", ""), declared.get("name", ""), declared.get("version", ""))
     client_context.observe(actor, meta.get("blender_ai_bridge/pinned_scene"))
-    with client_context.scope(actor):
+    with client_context.scope(actor), write_leases.scope(meta.get(write_leases.META_KEY),meta.get("blender_ai_bridge/acquire_nonce")):
         return _dispatch_scoped(request)
 
 
@@ -175,7 +180,7 @@ def _dispatch_scoped(request):
             "result": {
                 "protocolVersion": params.get("protocolVersion") or "2025-03-26",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.86"},
+                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.87"},
             },
         }
     if method == "tools/list":
@@ -183,6 +188,13 @@ def _dispatch_scoped(request):
     if method == "tools/call":
         name = params.get("name")
         arguments = params.get("arguments") or {}
+        authority_guard.fast_check(name,arguments)
+        if name in {"write_lease_renew","write_lease_release","write_lease_status"}:
+            from .tools import lease_tools, schema
+            errors=schema.validate(arguments,lease_tools.TOOLS[name]["inputSchema"])
+            if errors:raise ValueError("INVALID_INPUT")
+            result=registry._text(lease_tools.TOOLS[name]["fn"](**arguments))
+            return {"jsonrpc":"2.0","id":request_id,"result":result}
         if name in {"slot_job_status", "slot_job_cancel", "slot_job_cleanup"}:
             from .tools import slot_jobs
             result = slot_jobs.fast_call(name, arguments)
@@ -216,8 +228,8 @@ def _dispatch_scoped(request):
             result = execution.submit(
                 invoke,
                 timeout=STATE.get("request_timeout") or 600,
-                operation_key=json.dumps([STATE["session_id"], client_context.identity()["client_key"], operation_key], separators=(",", ":")) if operation_key is not None else None,
-                actor=dict(client_context.identity()),
+                operation_key=json.dumps([STATE["session_id"], principal_auth.require()["principal_id"], operation_key], separators=(",", ":")) if operation_key is not None else None,
+                actor={**client_context.identity(), "principal_id":principal_auth.require()["principal_id"]},
                 payload_hash=payload_hash,
             )
         except execution.CallTimeout as exc:
@@ -252,6 +264,7 @@ def _dispatch_scoped(request):
                     "time": time.time(),
                     "tool": name,
                     "client_key": client_context.identity()["client_key"],
+                    "principal_id": principal_auth.require()["principal_id"],
                     "agent_label": client_context.identity()["agent_label"],
                     "is_error": bool(result.get("isError")) if isinstance(result, dict) else False,
                     "elapsed_ms": elapsed,
@@ -276,11 +289,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         port = STATE.get("port")
         if host and port and host not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
             return False
-        token = STATE.get("token")
         header = self.headers.get("Authorization", "")
-        if not token or not header.startswith("Bearer "):
+        if principal_auth.AUTHORITY is None or not header.startswith("Bearer "):
             return False
-        return hmac.compare_digest(header[7:], token)
+        try:
+            self.principal = principal_auth.AUTHORITY.authenticate(header[7:], self.headers.get("X-Blender-AI-Host-Epoch"))
+            return True
+        except ValueError:
+            return False
 
     def _send(self, status, payload=None, text=None):
         if text is not None:
@@ -297,7 +313,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _unauthorized(self):
-        self._send(403, text="Forbidden")
+        self._send(403, payload={"error":"CREDENTIAL_REVOKED"})
 
     def do_OPTIONS(self):
         self._unauthorized()
@@ -325,6 +341,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send(400, text="Invalid call id")
                 return
             state = execution.status(call_id)
+            if state is not None and state.get("creator",{}).get("principal_id") != self.principal["principal_id"]:
+                state = None
             self._send(200 if state is not None else 404, state or {"error": "Call not found or expired"})
         else:
             self._send(404, text="Not found")
@@ -350,7 +368,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
             request = json.loads(raw)
             if not isinstance(request, dict):
                 raise ValueError("Expected one JSON object")
-            response = _dispatch(request)
+            with principal_auth.scope(self.principal):
+                response = _dispatch(request)
+                params=request.get("params") or {};meta=params.get("_meta") or {}
+                result=response.get("result") or {}
+                successful=not result.get("isError")
+                declaration=authority_guard.effect_manifest.MANIFEST.get(params.get("name"))
+                nonce=meta.get("blender_ai_bridge/acquire_nonce") if params.get("name")=="write_lease_acquire" and successful else None
+                if write_leases.MANAGER is not None:
+                    response=PrivateDelivery(write_leases.MANAGER).attach(response,self.principal,acquire_nonce=nonce,
+                        write_context=meta.get(write_leases.META_KEY),successful_write=successful and declaration is not None
+                        and authority_guard.effect_manifest.requires_lease(declaration))
+                if successful and params.get('name') in {'slot_open','slot_list'}:
+                    from .tools import slots
+                    if slots.MANAGER is not None:
+                        credentials={}
+                        with slots.MANAGER.lock:identifiers=tuple(slots.MANAGER.active)
+                        for identifier in identifiers:
+                            try:child=slots.MANAGER.private_child_credential(self.principal,identifier)
+                            except ValueError:continue
+                            if child:credentials[child['instance_id']]=child
+                        if credentials:
+                            private=dict(response.get('_bridge_private') or {})
+                            private['child_credentials']=credentials
+                            response={**response,'_bridge_private':private}
         except Exception as exc:
             request_id = request.get("id") if isinstance(request, dict) else None
             response = {
@@ -365,6 +406,39 @@ class Handler(http.server.BaseHTTPRequestHandler):
 class _Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
+
+
+def _install_revision_handlers():
+    from bpy.app.handlers import persistent
+    for name, callback in (("load_pre",revision_context.invalidate),("undo_post",revision_context.invalidate),
+                           ("redo_post",revision_context.invalidate),("depsgraph_update_post",revision_context.notify)):
+        handlers=getattr(bpy.app.handlers,name)
+        if callback not in handlers:handlers.append(persistent(callback))
+
+
+def grant_credential(path,role):
+    """Owner local UI only. Exclusive private file creation; no secret in public records."""
+    if threading.current_thread() is not threading.main_thread() or principal_auth._CURRENT.get() is not None:
+        raise ValueError("CREDENTIAL_LOCAL_UI_ONLY")
+    if principal_auth.AUTHORITY is None:raise ValueError("BRIDGE_NOT_RUNNING")
+    issued=principal_auth.AUTHORITY.grant(role)
+    payload={**issued,"instance_id":STATE["instance_id"],"port":STATE["port"]}
+    try:
+        descriptor=os.open(os.fspath(path),os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        with os.fdopen(descriptor,"w",encoding="utf-8") as handle:
+            json.dump(payload,handle);handle.flush();os.fsync(handle.fileno())
+    except BaseException:
+        principal_auth.AUTHORITY.revoke(issued["principal_id"])
+        raise
+    return {"principal_id":issued["principal_id"],"role":role}
+
+
+def revoke_credential(principal_id):
+    if threading.current_thread() is not threading.main_thread() or principal_auth._CURRENT.get() is not None:
+        raise ValueError("CREDENTIAL_LOCAL_UI_ONLY")
+    principal_auth.AUTHORITY.revoke(principal_id)
+    if write_leases.MANAGER is not None:write_leases.MANAGER.status()
+    return {"revoked":True,"principal_id":principal_id}
 
 
 def start():
@@ -400,6 +474,17 @@ def start():
             "request_timeout": prefs.request_timeout(),
         }
     )
+    from .tools import slots, heavy_admission
+    principal_auth.AUTHORITY = principal_auth.Authority(STATE["token"],child_scope=slots.CHILD["slot_id"] if slots.CHILD else "")
+    if slots.CHILD and slots.CHILD.get('delegated_auth'):
+        issued=slots.CHILD['delegated_auth']
+        def validate_parent():
+            return heavy_admission.request(slots.CHILD['control'],'auth_validate',
+                {'principal_id':issued['principal_id'],'credential_epoch':issued['credential_epoch']},timeout=.5).get('valid') is True
+        principal_auth.AUTHORITY.import_delegation(issued,validate_parent)
+    write_leases.MANAGER = write_leases.LeaseManager(principal_auth.AUTHORITY.validate)
+    revision_context.initialize(principal_auth.AUTHORITY.host_epoch)
+    _install_revision_handlers()
     thread = threading.Thread(target=server.serve_forever, name="blender-ai-bridge", daemon=True)
     thread.start()
     STATE["thread"] = thread
@@ -473,6 +558,10 @@ def unregister():
     stop()
     execution.clear()
     client_context.clear()
+    for name, callback in (("load_pre",revision_context.invalidate),("undo_post",revision_context.invalidate),
+                           ("redo_post",revision_context.invalidate),("depsgraph_update_post",revision_context.notify)):
+        handlers=getattr(bpy.app.handlers,name)
+        if callback in handlers:handlers.remove(callback)
     if _TIMER is not None:
         try:
             bpy.app.timers.unregister(_timer)
@@ -482,6 +571,7 @@ def unregister():
 
 
 def on_load_post(*_args):
+    revision_context.invalidate()
     _update_meta()
     if STATE["server"] is not None:
         _write_record()

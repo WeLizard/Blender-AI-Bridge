@@ -12,7 +12,8 @@ class RegistryErrors(unittest.TestCase):
     def call(self, returned):
         tree = ast.parse((ROOT/"__init__.py").read_text(encoding="utf8"))
         nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in {"call_tool", "_text"}]
-        namespace = {"json": json, "time": time, "traceback": traceback, "ToolError": ValueError,
+        from s3_test_support import WRAPPING_AUTHORITY
+        namespace = {"authority_guard":WRAPPING_AUTHORITY,"json": json, "time": time, "traceback": traceback, "ToolError": ValueError,
             "schema": types.SimpleNamespace(validate=lambda *_: []), "CONTRACT_TOOLS": set(),
             "TOOLS": {"test": {"fn": lambda **_: returned, "inputSchema": {"type": "object"}}},
             "_log_operation": lambda *_: None,

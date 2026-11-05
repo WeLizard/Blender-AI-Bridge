@@ -130,7 +130,7 @@ def candidate_inspect():
     token = uuid.uuid4().hex
     if len(TOKENS) >= MAX_TOKENS:
         TOKENS.pop(next(iter(TOKENS)))
-    TOKENS[token] = {"source": _identity(), "before": measured, "before_sha256": state.digest(measured)}
+    TOKENS[token] = {"principal_id":client_context.owner_key(),"source": _identity(), "before": measured, "before_sha256": state.digest(measured)}
     return {"source_token": token, "supported_state_version": state.VERSION,
             "source_state_sha256": state.digest(measured), "eligible_targets": [o["name"] for o in measured["objects"]],
             "bounds": {"max_objects": state.MAX_OBJECTS, "max_vertices_per_mesh": state.MAX_VERTICES,
@@ -198,6 +198,8 @@ def _reap(owned, stop=False):
 
 
 def _launch(db, record):
+    from .. import principal_auth
+    principal_auth.validate_actor(record.get("creator") or {})
     directory = db.directory(record["job_id"])
     command = [bpy.app.binary_path, "--background", "--factory-startup", "--disable-autoexec",
                "--python-exit-code", "1", "--python", str(Path(__file__).with_name("candidate_worker.py")),
@@ -243,17 +245,18 @@ def candidate_translate(source_token, target, delta_xyz, operation_key):
     # Reserve/replay happens before token lookup: reload can inspect a durable
     # same-key outcome even though its old source token is no longer in memory.
     for old in db.records():
-        if old["kind"] == "translate" and old["operation_key"] == operation_key and old.get("client_key", "") == client_context.identity()["client_key"]:
-            existing, _ = db.reserve("translate", operation_key, payload, client_key=client_context.identity()["client_key"])
+        if old["kind"] == "translate" and old["operation_key"] == operation_key and old.get("client_key", "") == client_context.owner_key():
+            existing, _ = db.reserve("translate", operation_key, payload, client_key=client_context.owner_key())
             return _public(_refresh(db, existing))
     _admit()
     if source_token not in TOKENS:
         raise Refusal("STALE_SOURCE", "Unknown or expired source token; inspect again")
     token = TOKENS[source_token]
+    if token.get("principal_id")!=client_context.owner_key():raise Refusal("SOURCE_TOKEN_OWNER_MISMATCH","Source token belongs to another principal")
     _source(token)
     _save_handlers()
     state.expected_translation(token["before"], target, change)
-    record, _ = db.reserve("translate", operation_key, payload, client_key=client_context.identity()["client_key"])
+    record, _ = db.reserve("translate", operation_key, payload, client_key=client_context.owner_key())
     record.update(creator=client_context.snapshot(), **token, target=target, delta_xyz=change, verdict="not_verified",
                   job_secret=secrets.token_hex(32), nonce=uuid.uuid4().hex)
     db.write(record)
@@ -357,7 +360,9 @@ def _reconcile(db, record):
 @_tool
 def candidate_status(job_id):
     db = store()
-    record = _refresh(db, db.read(job_id))
+    record=db.read(job_id)
+    client_context.require_record_owner(record)
+    record = _refresh(db,record)
     if record["state"] == "publishing":
         record = _reconcile(db, record)
     if record["state"] in {"verified", "accepted"}:
@@ -370,7 +375,7 @@ def candidate_status(job_id):
 
 @_tool
 def candidate_list(limit=20, after_job_id=""):
-    return candidate_control.list_jobs(store(), ACTIVE, EPOCH, Refusal, limit, after_job_id)
+    return candidate_control.list_jobs(store(), ACTIVE, EPOCH, Refusal, limit, after_job_id,owner_filter=client_context.is_record_owner)
 
 
 @_tool
@@ -380,7 +385,9 @@ def candidate_cancel(job_id):
         db.directory(job_id)
     except ValueError as exc:
         raise Refusal("INVALID_INPUT", str(exc)) from exc
-    record = candidate_control.cancel_job(db, db.read(job_id), ACTIVE, _refresh, Refusal)
+    record=db.read(job_id)
+    client_context.require_record_owner(record)
+    record = candidate_control.cancel_job(db, record, ACTIVE, _refresh, Refusal)
     result = _public(record)
     result["cancellation_outcome"] = ("cancelled" if record["state"] == "cancelled" else
         "pending" if record["state"] in {"running", "cancelling"} else
@@ -405,7 +412,9 @@ def _output(db, record, raw):
 @_tool
 def candidate_accept(job_id, expected_result_sha256, output_path, operation_key):
     db = store()
-    record = _refresh(db, db.read(job_id))
+    record=db.read(job_id)
+    client_context.require_record_owner(record)
+    record = _refresh(db,record)
     if record.get("cancel_requested") or record["state"] in {"cancelling", "cancelled", "interrupted"}:
         raise Refusal("NOT_VERIFIED", "Cancelled or interrupted work cannot be published")
     path = _output(db, record, output_path)
@@ -415,7 +424,7 @@ def candidate_accept(job_id, expected_result_sha256, output_path, operation_key)
         raise Refusal("INTEGRITY_ERROR", "Expected report hash does not match verified receipt")
     if record["state"] == "publishing":
         record = _reconcile(db, record)
-    intent, fresh = db.reserve("accept", operation_key, payload, client_key=client_context.identity()["client_key"])
+    intent, fresh = db.reserve("accept", operation_key, payload, client_key=client_context.owner_key())
     if record["state"] == "accepted":
         if record.get("output_path") != str(path) or not path.is_file() or journal.sha(path) != record["candidate_sha256"]:
             raise Refusal("CONFLICT", "Task already accepted at another path or published file changed")

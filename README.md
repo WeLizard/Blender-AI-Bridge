@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.86 | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | Legacy render cancellation and discovery regressions covered by focused fake tests; native Blender qualification remains separate |
+| Legacy Blender AI Bridge 0.4.87 | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | Phase C authority and lease regressions have portable coverage; native evidence is recorded per archive |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -35,6 +35,7 @@ role to its canonical source:
 - [DEVELOPMENT](docs/DEVELOPMENT.md) — build, tests, live reload and release.
 - [KNOWN_GAPS](docs/KNOWN_GAPS.md) — the truthful status board and roadmap.
 - [Shared GPU admission](docs/SHARED_GPU.md) — opt-in family coordination and its limits.
+- [S3 authority and write leases](docs/S3_AUTHORITY.md) — principals, credentials, admission and lease lifecycle.
 - [Agent skill](skills/blender-ai-bridge/SKILL.md) — the client-side instructions an agent loads.
 - [Repo Wiki plan](.qoder/repowiki/wiki_plan.yaml) — page whitelist for Knowledge Center.
 
@@ -56,7 +57,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.86.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.87.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -178,7 +179,7 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `create_scene` | Create an app-style local scene (camera, light, copied settings) or an empty one, optionally bind it |
 | `switch_scene` | Bind an existing scene to a window without saving; stale-scene refusal |
 | `list_recent_projects` | Recent projects from `recent-files.txt` with existence, size, mtime and current/dirty state |
-| `open_recent_project` | Open a recent project with confirm and explicit refuse/save/discard; deferred same-instance open |
+| `open_recent_project` | S3 denies the deferred open before scheduling; the owner opens in Blender, then obtain fresh context and a lease |
 | `transform_observation` | Resize/pad/rotate a delivered observation image with an explicit source-to-delivered affine |
 | `list_operations` / `get_operation` | Local metadata history of mutating bridge calls; script text is never stored |
 | `operations_for_object` / `operation_history_summary` | Filter history by affected object/lease; summarize counts by tool/status/lease |
@@ -200,7 +201,7 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `import_terrain_asset` | Build a displaced grid mesh from a local heightmap's luminance |
 | `create_checkpoint` | Write a recovery copy of the current unsaved state to the bridge temp folder |
 | `list_checkpoints` | List recovery copies with scene/frame/size/SHA-256 metadata |
-| `restore_checkpoint` | Schedule opening a checkpoint after confirm=true, with a safety checkpoint |
+| `restore_checkpoint` | S3 denies the deferred restore before scheduling; the owner restores in Blender, then obtain fresh context and a lease |
 | `submit_render_job` | Render a frame, PNG sequence or MP4 in a child Blender from a temp snapshot; `queue=true` appends instead of `BUSY` |
 | `submit_export_job` | Export scene/selected/named objects in a child Blender from a temp snapshot; shares the FIFO queue |
 | `get_render_job` / `list_render_jobs` | Poll/refresh durable render and export job state, output and errors |
@@ -240,15 +241,19 @@ read-only calls do not create an undo step.
 
 1. `scene_overview`, then `scene_hierarchy` or `get_object_details`.
 2. Check exact API signatures with `inspect_api` when a version-specific call is uncertain.
-3. Build in small steps with `execute_bpy_script`; print measurements and set
-   `result = {...}` for structured output. Each call pushes an undo checkpoint and
-   returns a measured diff of objects and render settings.
-4. Verify every visible change with `render_viewport`; use the framed presets when the
+3. Before live writes, call `observe_write_context`, then `write_lease_acquire` with
+   its scene id and revision. Use typed writes with a writer principal; renew between
+   operations as needed and release when finished. This lease also gates live renders
+   and exports. See [S3 authority](docs/S3_AUTHORITY.md).
+4. Use raw `execute_bpy_script`, `call_addon_operator`, or `rig_studio_command` only
+   as admin while holding a lease, even with `read_only=true`. The proxy cannot renew
+   the same channel while a call is blocked, so set a TTL longer than the operation.
+5. Verify every visible change with `render_viewport`; use the framed presets when the
    scene has no useful camera.
-5. Measure contact/clearance with `inspect_geometry` where parts must fit.
-6. Deliver with `export_scene`.
+6. Measure contact/clearance with `inspect_geometry` where parts must fit.
+7. Deliver with `export_scene` while the lease is active.
 
-Example script:
+The example uses arbitrary Python and therefore requires an admin principal and an active write lease.
 
 ```python
 import bpy
@@ -484,7 +489,7 @@ runtime qualification.
 
 ## Client context and job control (0.4.83)
 
-[S1 client context](docs/CLIENT_CONTEXT.md) gives each proxy its own scene pin and audit lease namespace, with stable `--client-key` / `BLENDER_AI_BRIDGE_CLIENT_KEY` recovery and read-only `bridge_clients`. [PR #1 job control](docs/CANDIDATE_JOB_CONTROL.md) adds candidate listing/cancellation. S2 implements isolated managed slots; S3 write leases remain pending.
+[S1 client context](docs/CLIENT_CONTEXT.md) gives each proxy its own scene pin and audit lease namespace, with stable `--client-key` / `BLENDER_AI_BRIDGE_CLIENT_KEY` recovery and read-only `bridge_clients`. [PR #1 job control](docs/CANDIDATE_JOB_CONTROL.md) adds candidate listing/cancellation. S2 implements isolated managed slots; S3 per-launch principals and mandatory host write leases are described in [S3 authority](docs/S3_AUTHORITY.md).
 
 Additional checks: `python -m unittest discover -s tests -p test_client_context.py`, `python -m unittest discover -s tests -p test_candidate_control.py`, `python -m unittest discover -s tests -p test_execution.py`. Native acceptance remains an isolated factory-startup Blender check; upgrading the owner's loaded add-on requires a session boundary.
 

@@ -29,7 +29,7 @@ If inventory is incomplete or malformed, that participant receives GPU_PRIOR_INV
 - Global coordination is separate from each family's existing FIFO mutex. Local ping/status/cancel and TTL-family handling remain available during global I/O.
 - Shared mode is implemented for the reviewed synchronous routes. Raw Python, unintegrated async descendants, Comfy/CV submits and foreign queues are not admitted into the shared scheduler.
 - Portable Phase B coverage: 218 tests, 0 failures/errors, 2 existing skips, including deterministic cancel/grant interleaving and archive-first receipt recovery. This is not sufficient by itself for native acceptance.
-- S3 write leases and public cross-project authorization/recovery interfaces are not implemented by this slice.
+- The shared GPU scheduler remains independent of per-launch principal authentication and host write leases; see [S3 authority](S3_AUTHORITY.md).
 
 ## Scoped native acceptance (2026-11-05)
 

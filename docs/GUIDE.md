@@ -13,8 +13,9 @@ to them instead of duplicating every field.
 ## 1. What the system is
 
 - A free GPL-3.0-or-later Blender add-on runs a **localhost HTTP bridge**.
-- A stdlib-only **stdio MCP proxy** exposes 134 add-on tools and 6 connection/status tools to the client.
+- A stdlib-only **stdio MCP proxy** exposes 139 add-on tools and 6 connection/status tools to the client.
 - Optional shared GPU coordination is available only to participating Bridge runtimes configured with the same explicit persistent root; it does not control manual or foreign GPU work. See [Shared GPU admission](SHARED_GPU.md).
+- Live writes require an authenticated per-launch principal and a host write lease; default local discovery is admin, while owner-granted credential files can select explicit roles. Raw Python remains admin-only and lease-gated. See [S3 authority](S3_AUTHORITY.md).
 - The add-on executes tools on Blender's **main thread** and returns an Agent Eyes
   envelope with a canonical observation, registry and image content.
 - Neural analysis is optional and local: **ComfyUI** on loopback for MoGe depth /
@@ -29,7 +30,7 @@ The quick start is in the [README](../README.md). In short:
 
 ```bash
 python package_extension.py
-# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.86.zip
+# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.87.zip
 # or: python install.py --blender-version 5.2
 ```
 
@@ -163,6 +164,12 @@ without a requested channel; otherwise expect `CHANNEL_UNAVAILABLE`.
   ranked file/line snippets from `docs/*.md` and the project README.
 
 ### Mutate
+
+Before any live write, call `observe_write_context` and acquire a lease for that
+scene id and revision. Typed writes use a writer principal; renew between operations
+and release when finished. Raw Python and opaque operator/API calls require admin plus
+a lease even when `read_only=true`. A blocked call prevents renewal over the same proxy
+channel, so choose a TTL that covers the synchronous operation. See [S3 authority](S3_AUTHORITY.md).
 
 Use `execute_bpy_script` with a `label` and `diff_scope`, or
 `call_addon_operator` after `inspect_addon`. Prefer the data API over `bpy.ops`.
@@ -342,16 +349,11 @@ to the bridge temp checkpoint folder, with scene, frame, object count, size,
 SHA-256, source file and an optional note. It does **not** save or replace the open
 file; the current filepath stays unchanged. `list_checkpoints` lists those copies.
 
-`restore_checkpoint` requires `confirm=true` and creates a safety checkpoint by
-default, then schedules `open_mainfile` after the response (0.75 s). The response is
-`partial` with `restore_scheduled`, `scene_state_changed` and
-`bridge_restart_expected=false`; the current filepath becomes the checkpoint copy.
-The headless E2E test invokes the scheduled callback and verifies a clean target,
-the restored marker and the same bridge instance still serving. Re-read scene state
-with `list_scenes`/`inspect_scene` before claiming success; rediscover only if the
-connection actually dropped. The previous state is preserved in the safety
-checkpoint. The GUI callback path is the same, but no GUI restore session is
-exercised by tests.
+The S3 guard rejects `restore_checkpoint` with `LEASE_UNSUPPORTED_DEFERRED_EFFECT`
+before scheduling document replacement. If a restore is needed, the owner opens the
+chosen checkpoint in Blender. Then call `observe_write_context` for the new document
+and acquire a fresh lease before resuming Bridge edits. The previous lease does not
+carry across the document change. See [S3 authority](S3_AUTHORITY.md).
 
 ## 8g. Durable render jobs
 
@@ -448,13 +450,11 @@ displacement, moved vertices and bounds. It restores frame and pose_position; it
 evidence, not a weight-quality or artistic verdict.
 
 `list_recent_projects` reads Blender's `recent-files.txt` and reports path, existence,
-size, mtime and current/dirty state. It is read-only. `open_recent_project` requires
-`confirm=true`; a dirty file is refused unless `unsaved` is explicitly `save` or
-`discard`. Discard creates a safety checkpoint. Opening is scheduled after the
-response and returns `partial` with `scene_state_changed`; the bridge is expected
-to keep serving on the same instance (verified end-to-end by
-`tests/project_open_e2e.py`). Re-read `list_scenes`/`inspect_scene` before claiming
-the project opened; rediscover only if the connection dropped.
+size, mtime and current/dirty state. It is read-only. The S3 guard rejects
+`open_recent_project` with `LEASE_UNSUPPORTED_DEFERRED_EFFECT` before scheduling a
+project open. The owner opens the chosen project in Blender, then the agent obtains
+fresh context with `observe_write_context` and acquires a new lease before continuing.
+See [S3 authority](S3_AUTHORITY.md).
 
 Every successful or failed mutating bridge call is appended to a local JSONL log:
 tool name, status, request id, duration, scene revision, affected object names,
@@ -510,6 +510,7 @@ Video is not streamed, and there is no generation or cloud moodboard.
 | Materials | `inspect_material`, `inspect_paint_channels`, `inspect_paint_layer_stack`, `create_layered_material`, `create_procedural_material`, `set_paint_layer`, `remove_paint_layer` |
 | Proxy / instances | `bridge_list_instances`, `bridge_select_instance`, `bridge_release_instance`, `bridge_pin_scene`, `bridge_release_scene` |
 | ComfyUI | `analyze_reference`, `segment_reference`, `comfy_queue`, `submit_comfy_workflow`, `get_comfy_job`, `cancel_comfy_job`, `list_comfy_templates`, `submit_comfy_template` |
+| Authority | `observe_write_context`, `write_lease_acquire`, `write_lease_renew`, `write_lease_release`, `write_lease_status` |
 | Export | `export_scene` |
 
 The [README tool table](../README.md#tools) is the quick human reference; the
