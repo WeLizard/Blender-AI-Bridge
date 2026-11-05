@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import bpy
 import addon_utils
 
@@ -18,7 +19,22 @@ from shared_gpu_mcp_e2e import validate_native_run
 def atomic(path, payload):
     temporary = path.with_suffix('.writing')
     temporary.write_text(json.dumps(payload, indent=2), encoding='utf-8')
-    temporary.replace(path)
+    # A Windows reader can briefly deny replacement of the old marker.
+    # Keep the same complete temporary file and retry only its publication.
+    deadline = time.monotonic() + 1.0
+    while True:
+        try:
+            temporary.replace(path)
+            return
+        except PermissionError as error:
+            if os.name != 'nt' or getattr(error, 'winerror', None) != 5:
+                raise
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise
+            time.sleep(min(0.005, remaining))
+            if time.monotonic() >= deadline:
+                raise
 
 
 def write_pass_marker(path,identity,counter,stopped=False):

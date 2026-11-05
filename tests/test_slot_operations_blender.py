@@ -36,6 +36,204 @@ class Typed(unittest.TestCase):
         json.dumps(result, allow_nan=False)
         return result
 
+    def pose_rig(self):
+        bpy.ops.object.armature_add()
+        rig = bpy.context.object
+        bone = rig.pose.bones[0]
+        bone.name = 'Leg"\\Left'
+        bone.rotation_mode = "QUATERNION"
+        return rig, bone
+
+    def pose(self, rig, bone, **channels):
+        return self.run_op(
+            "set_pose", object_name=rig.name, space="LOCAL", mode="ABSOLUTE",
+            bones=[{"name": bone.name, **channels}],
+        )
+
+    def test_pose_unrelated_constraint_driver_does_not_block_quaternion(self):
+        rig, bone = self.pose_rig()
+        constraint = bone.constraints.new("COPY_LOCATION")
+        constraint.mute = True
+        driver = constraint.driver_add("influence")
+        driver.driver.expression = "0.5"
+        self.pose(rig, bone, rotation_quaternion=[0.5, 0.5, 0.5, 0.5])
+        self.assertEqual(list(bone.rotation_quaternion), [0.5] * 4)
+        self.assertEqual(len(rig.animation_data.drivers), 1)
+        self.assertTrue(constraint.mute)
+
+    def test_pose_target_driver_blocks_whole_batch_but_unrelated_property_is_allowed(self):
+        rig, bone = self.pose_rig()
+        driver = bone.driver_add("rotation_quaternion", 2)
+        driver.driver.expression = "0.25"
+        driver.mute = True
+        self.pose(rig, bone, location=[1, 2, 3])
+        self.assertEqual(list(bone.location), [1, 2, 3])
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            self.pose(rig, bone, location=[9, 9, 9], rotation_quaternion=[1, 0, 0, 0])
+        self.assertEqual(list(bone.location), [1, 2, 3])
+
+    def test_shape_unrelated_key_driver_and_action_do_not_block_requested_key(self):
+        self.source.shape_key_add(name="Basis")
+        driven = self.source.shape_key_add(name="Driven")
+        requested = self.source.shape_key_add(name='Smile"\\Left')
+        driven.driver_add("value").driver.expression = "0.25"
+        driven.keyframe_insert(data_path="value", frame=1)
+        self.run_op("set_shape_keys", object_name="Source", values={requested.name: 0.75})
+        self.assertAlmostEqual(requested.value, 0.75)
+        self.assertEqual(len(self.source.data.shape_keys.animation_data.drivers), 1)
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            self.run_op("set_shape_keys", object_name="Source", values={requested.name: 0.5, driven.name: 0.5})
+        self.assertAlmostEqual(requested.value, 0.75)
+
+    def test_pose_unrelated_action_and_nla_allow_location_but_target_refuses(self):
+        rig, bone = self.pose_rig()
+        bone.keyframe_insert(data_path="scale", index=1, frame=1)
+        action = rig.animation_data.action
+        slot = rig.animation_data.action_slot
+        self.pose(rig, bone, location=[1, 2, 3])
+        bone.keyframe_insert(data_path="location", index=2, frame=1)
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            self.pose(rig, bone, location=[9, 9, 9])
+        rig.animation_data.action = None
+        track = rig.animation_data.nla_tracks.new()
+        strip = track.strips.new("Typed NLA", 1, action)
+        strip.action_slot = slot
+        track.mute = True
+        strip.influence = 0
+        self.pose(rig, bone, rotation_quaternion=[0.5, 0.5, 0.5, 0.5])
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            self.pose(rig, bone, location=[9, 9, 9])
+
+    def test_pose_rotation_conversion_refuses_driven_previous_representation(self):
+        rig, bone = self.pose_rig()
+        bone.rotation_mode = "XYZ"
+        bone.driver_add("rotation_euler", 0).driver.expression = "0.25"
+        before = (bone.rotation_mode, list(bone.rotation_quaternion))
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            self.pose(rig, bone, rotation_quaternion=[0.5, 0.5, 0.5, 0.5])
+        self.assertEqual((bone.rotation_mode, list(bone.rotation_quaternion)), before)
+        self.pose(rig, bone, location=[1, 2, 3])
+        self.assertEqual(list(bone.location), [1, 2, 3])
+
+    def test_location_rollback_does_not_write_unrequested_rotation_or_scale(self):
+        from unittest.mock import patch
+
+        rig, bone = self.pose_rig()
+        bone.driver_add("rotation_quaternion", 0).driver.expression = "1.0"
+        writes = []
+
+        class BoneProxy:
+            def __getattr__(self, name):
+                return getattr(bone, name)
+
+            def __setattr__(self, name, value):
+                writes.append(name)
+                setattr(bone, name, value)
+
+        rig_proxy = types.SimpleNamespace(
+            name=rig.name, is_editable=True, animation_data=rig.animation_data,
+            pose=types.SimpleNamespace(bones={bone.name: BoneProxy()}),
+        )
+        updates = []
+
+        def update():
+            updates.append(True)
+            if len(updates) == 1:
+                raise RuntimeError("injected location update failure")
+            bpy.context.view_layer.update()
+
+        bpy_proxy = types.SimpleNamespace(context=types.SimpleNamespace(
+            view_layer=types.SimpleNamespace(update=update),
+        ))
+        before = list(bone.location)
+        with patch.object(op, "_object", return_value=rig_proxy), patch.object(op, "bpy", bpy_proxy):
+            with self.assertRaisesRegex(RuntimeError, "injected location"):
+                self.pose(rig, bone, location=[9, 8, 7])
+        self.assertEqual(list(bone.location), before)
+        self.assertEqual(writes, ["location", "location"])
+
+    def test_layered_action_only_assigned_slot_owns_requested_channels(self):
+        rig, bone = self.pose_rig()
+        bone.keyframe_insert(data_path="scale", index=0, frame=1)
+        action = rig.animation_data.action
+        assigned = rig.animation_data.action_slot
+        bpy.ops.object.armature_add()
+        other = bpy.context.object
+        other_bone = other.pose.bones[0]
+        other_bone.name = bone.name
+        foreign_slot = action.slots.new(id_type="OBJECT", name="Other")
+        other.animation_data_create().action = action
+        other.animation_data.action_slot = foreign_slot
+        other_bone.keyframe_insert(data_path="location", index=1, frame=1)
+        self.assertNotEqual(assigned.handle, foreign_slot.handle)
+        self.pose(rig, bone, location=[1, 2, 3])
+        self.assertEqual(list(bone.location), [1, 2, 3])
+        rig.animation_data.action_slot = foreign_slot
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            self.pose(rig, bone, location=[9, 9, 9])
+        self.assertEqual(list(bone.location), [1, 2, 3])
+
+    def test_ambiguous_animation_metadata_and_nested_meta_fail_closed(self):
+        rig, bone = self.pose_rig()
+        path = bone.path_from_id("location")
+        animation = types.SimpleNamespace(
+            use_tweak_mode=False, drivers=[], action=None, nla_tracks=[],
+        )
+        block = types.SimpleNamespace(animation_data=animation)
+        for index in (-1, 3, "0", None, True):
+            animation.drivers = [types.SimpleNamespace(data_path=path, array_index=index)]
+            with self.subTest(index=index), self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+                op._animation_conflict(block, {path: {0, 1, 2}})
+        animation.drivers = []
+        animation.use_tweak_mode = True
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            op._animation_conflict(block, {path: {0, 1, 2}})
+        animation.use_tweak_mode = False
+        bone.keyframe_insert(data_path="location", index=0, frame=1)
+        action = rig.animation_data.action
+        assigned = rig.animation_data.action_slot
+        clip = types.SimpleNamespace(type="CLIP", action=action, action_slot=assigned, action_slot_handle=assigned.handle)
+        meta = types.SimpleNamespace(type="META", strips=[clip])
+        animation.nla_tracks = [types.SimpleNamespace(strips=[meta])]
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            op._animation_conflict(block, {path: {0, 1, 2}})
+        clip.action_slot = None
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            op._animation_conflict(block, {bone.path_from_id("scale"): {0, 1, 2}})
+
+    def test_shape_update_failure_restores_every_requested_value(self):
+        from unittest.mock import patch
+
+        self.source.shape_key_add(name="Basis")
+        first = self.source.shape_key_add(name="First")
+        second = self.source.shape_key_add(name="Second")
+        first.value, second.value = 0.2, 0.3
+        before = (first.value, second.value)
+        updates = []
+
+        def update():
+            updates.append(True)
+            if len(updates) == 1:
+                raise RuntimeError("injected shape update failure")
+            bpy.context.view_layer.update()
+
+        proxy = types.SimpleNamespace(context=types.SimpleNamespace(
+            scene=bpy.context.scene, view_layer=types.SimpleNamespace(update=update),
+        ))
+        with patch.object(op, "bpy", proxy), self.assertRaisesRegex(RuntimeError, "injected shape"):
+            self.run_op("set_shape_keys", object_name="Source", values={"First": 0.8, "Second": 0.9})
+        self.assertEqual((first.value, second.value), before)
+
+    def test_rotation_mode_driver_and_active_constraints_still_refuse_pose(self):
+        rig, bone = self.pose_rig()
+        bone.driver_add("rotation_mode").driver.expression = "0"
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            self.pose(rig, bone, rotation_quaternion=[0.5, 0.5, 0.5, 0.5])
+        bone.driver_remove("rotation_mode")
+        bone.constraints.new("COPY_LOCATION")
+        with self.assertRaisesRegex(ValueError, "ANIMATED_CHANNEL_CONFLICT"):
+            self.pose(rig, bone, location=[1, 2, 3])
+
     def test_child_and_invalid_atomic(self):
         slots.CHILD = None
         with self.assertRaisesRegex(ValueError, "SLOT_REQUIRED"):

@@ -146,12 +146,89 @@ def _validate_bounds(value, rule):
             _validate_bounds(item, rule.get("items", {}))
 
 
-def _animation_conflict(block):
-    animation = block.animation_data
-    if animation and (animation.action or animation.drivers or animation.nla_tracks):
+def _animation_conflict(block, channels):
+    """Prove the complete typed write set is free of animation ownership.
+
+    Muting, influence and frame ranges do not remove ownership. Unknown action
+    layouts or slot assignments fail closed; no animation state is modified.
+    Each requested property currently writes its complete scalar/vector value.
+    """
+    def conflict():
         raise ValueError(
-            "ANIMATED_CHANNEL_CONFLICT: Action, NLA or drivers can overwrite typed values"
+            "ANIMATED_CHANNEL_CONFLICT: Requested channels are animated or ambiguous"
         )
+
+    def check(curves):
+        for curve in curves:
+            path = curve.data_path
+            if not isinstance(path, str):
+                conflict()
+            if path in channels:
+                index = curve.array_index
+                # An out-of-domain index on the same RNA path is malformed,
+                # rather than evidence that a complete-property write is safe.
+                if type(index) is not int or index not in channels[path]:
+                    conflict()
+                conflict()
+
+    def action_curves(action, owner):
+        if action is None:
+            return
+        if action.is_action_layered:
+            layers, slots = action.layers, action.slots
+            if not layers and not slots and action.is_empty:
+                return
+            slot = owner.action_slot
+            handle = owner.action_slot_handle
+            if (
+                slot is None or type(handle) is not int or handle <= 0
+                or slot.handle != handle
+                or not any(candidate.handle == handle for candidate in slots)
+            ):
+                conflict()
+            for layer in layers:
+                for strip in layer.strips:
+                    if strip.type != "KEYFRAME":
+                        conflict()
+                    for bag in strip.channelbags:
+                        if type(bag.slot_handle) is not int or not any(
+                            candidate.handle == bag.slot_handle for candidate in slots
+                        ):
+                            conflict()
+                        if bag.slot_handle == handle:
+                            check(bag.fcurves)
+        elif action.is_action_legacy:
+            check(action.fcurves)
+        else:
+            conflict()
+
+    try:
+        animation = block.animation_data
+        if animation is None or not channels:
+            return
+        if animation.use_tweak_mode:
+            conflict()
+        check(animation.drivers)
+        action_curves(animation.action, animation)
+        pending = [strip for track in animation.nla_tracks for strip in track.strips]
+        visited = 0
+        while pending:
+            strip = pending.pop()
+            visited += 1
+            if visited > 16384:
+                conflict()
+            if strip.type == "CLIP":
+                if strip.action is None:
+                    conflict()
+                action_curves(strip.action, strip)
+            elif strip.type == "META":
+                pending.extend(strip.strips)
+            elif strip.type != "TRANSITION":
+                conflict()
+    except Exception as exc:
+        raise ValueError(
+            "ANIMATED_CHANNEL_CONFLICT: Requested channels are animated or ambiguous"
+        ) from exc
 
 
 def _visibility_conflict(obj, paths):
@@ -205,8 +282,8 @@ def _editable(obj):
 def _pose(p):
     obj = _object(p["object_name"], "ARMATURE")
     _editable(obj)
-    _animation_conflict(obj)
     plan = []
+    channels = {}
     seen = set()
     for item in p["bones"]:
         name = item["name"]
@@ -221,38 +298,52 @@ def _pose(p):
             and Vector(item["rotation_quaternion"]).length < 1e-12
         ):
             raise ValueError("INVALID_INPUT: Zero quaternion")
-        plan.append((bone, item))
-    old = [
-        (
-            b,
-            b.location.copy(),
-            b.rotation_mode,
-            b.rotation_quaternion.copy(),
-            b.rotation_euler.copy(),
-            tuple(b.rotation_axis_angle),
-            b.scale.copy(),
-        )
-        for b, _ in plan
-    ]
+        properties = {key: 3 for key in ("location", "scale") if key in item}
+        convert = "rotation_quaternion" in item and bone.rotation_mode != "QUATERNION"
+        if "rotation_quaternion" in item:
+            properties.update(rotation_quaternion=4, rotation_mode=1)
+            if convert:
+                properties.update(rotation_euler=3, rotation_axis_angle=4)
+        for key, size in properties.items():
+            channels[bone.path_from_id(key)] = set(range(size))
+        plan.append((bone, item, convert))
+    _animation_conflict(obj, channels)
+    old = []
+    for bone, item, convert in plan:
+        properties = set(item) - {"name"}
+        if convert:
+            properties.update(("rotation_mode", "rotation_euler", "rotation_axis_angle"))
+        previous = {}
+        for key in properties:
+            value = getattr(bone, key)
+            previous[key] = value if key == "rotation_mode" else tuple(value)
+        old.append(previous)
+    touched = []
     try:
-        for bone, item in plan:
+        for (bone, item, convert), previous in zip(plan, old):
+            written = {}
+            touched.append((bone, written))
             for key in ("location", "scale"):
                 if key in item:
+                    written[key] = previous[key]
                     setattr(bone, key, item[key])
             if "rotation_quaternion" in item:
-                bone.rotation_mode = "QUATERNION"
+                if convert:
+                    for key in ("rotation_mode", "rotation_quaternion", "rotation_euler", "rotation_axis_angle"):
+                        written[key] = previous[key]
+                    bone.rotation_mode = "QUATERNION"
+                written["rotation_quaternion"] = previous["rotation_quaternion"]
                 bone.rotation_quaternion = item["rotation_quaternion"]
         bpy.context.view_layer.update()
     except Exception:
-        for bone, loc, mode, quat, euler, axis_angle, scale in old:
-            # Changing rotation mode converts active channels. Restore the mode
-            # first, then every stored representation, including inactive ones.
-            bone.rotation_mode = mode
-            bone.location = loc
-            bone.rotation_quaternion = quat
-            bone.rotation_euler = euler
-            bone.rotation_axis_angle = axis_angle
-            bone.scale = scale
+        for bone, written in reversed(touched):
+            # Restoring a changed mode converts channels again. Restore mode
+            # first, then all saved representations; unrelated channels stay put.
+            if "rotation_mode" in written:
+                bone.rotation_mode = written["rotation_mode"]
+            for key, value in written.items():
+                if key != "rotation_mode":
+                    setattr(bone, key, value)
         bpy.context.view_layer.update()
         raise
     return {
@@ -271,7 +362,6 @@ def _shape(p):
     keys = obj.data.shape_keys
     if keys is None or not keys.use_relative or not keys.is_editable:
         raise ValueError("INVALID_INPUT: Editable relative shape keys required")
-    _animation_conflict(keys)
     values = p["values"]
     if not 1 <= len(values) <= 512:
         raise ValueError("INVALID_INPUT: Expected 1..512 values")
@@ -291,6 +381,7 @@ def _shape(p):
                 "INVALID_INPUT: Unknown key or value outside slider range: " + str(name)
             )
         plan.append((key, value, key.value))
+    _animation_conflict(keys, {key.path_from_id("value"): {0} for key, _, _ in plan})
     try:
         for key, value, _ in plan:
             key.value = value

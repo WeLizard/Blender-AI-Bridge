@@ -449,9 +449,19 @@ raw execution, or treat numeric evidence as artistic acceptance.
 
 Use a unique stable proxy client key only when restart recovery is needed. Equal human names do not share a namespace; equal configured keys deliberately do. `bridge_clients({})` reports observed requests, declared pins and lease labels, not connection liveness or permissions. Legacy shared pins are not inherited. `set_operation_lease` affects only future operations by the caller; history supports `client_key` filters and nested `by_client_lease` grouping. A receipt's creator remains its original actor across status/cancel/retry calls. S1 describes client identity; S2 adds isolated managed slots; S3 principal and write-lease admission is documented in [S3 authority](../../docs/S3_AUTHORITY.md). See [client context reference](references/client-context.md).
 
+In the 0.4.89 candidate, a known no-effect preflight rejection from `observe_scene`,
+`capture_views`, `render_viewport` or `render_scene_image` may leave the current lease intact. If an
+error occurs after execution may have begun, refresh `observe_write_context` and acquire a new lease
+before the next write; do not blindly retry a mutation. See [S3
+authority](../../docs/S3_AUTHORITY.md).
+
 ## Managed agent slots (S2)
 
-For independent scene-copy workers use [managed slot workflow](references/agent-slots.md). The whole managed family uses a strict typed subset and a shared FIFO GPU queue; raw scripts, async descendants and nested slots refuse. Poll readiness and terminal cancellation, verify publication hashes, and preserve ownership_unknown receipts.
+For independent scene-copy workers use [managed slot workflow](references/agent-slots.md). The whole
+managed family uses a strict typed subset and a shared FIFO GPU queue; raw scripts, async
+descendants and nested slots refuse. Poll readiness and terminal cancellation, verify publication
+hashes, and preserve ownership_unknown receipts. See [managed slot
+limits](../../docs/AGENT_SLOTS.md) for channel-level pose/shape checks and rollback limits.
 
 
 ## Retained recovery recipe

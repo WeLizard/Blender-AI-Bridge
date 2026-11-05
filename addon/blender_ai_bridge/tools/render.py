@@ -147,7 +147,8 @@ def _revision_shape_keys(mesh, max_points):
         digest = hashlib.blake2b(digest_size=8)
         for index in range(0, count, step):
             offset = index * 3
-            digest.update(str(tuple(round(float(v), 5) for v in coordinates[offset:offset + 3])).encode())
+            digest.update(str((round(coordinates[offset], 5), round(coordinates[offset + 1], 5),
+                               round(coordinates[offset + 2], 5))).encode())
         rows.append((key.name, round(float(key.value), 5), bool(key.mute),
                      key.relative_key.name if key.relative_key else None,
                      key.vertex_group, key.interpolation, count, digest.hexdigest()))
@@ -282,7 +283,7 @@ def _hash_world(digest, numbers, world):
         numbers(world.color)
 
 
-def _scene_revision(_scene_identity=None):
+def _scene_revision(_scene_identity=None, _standard_revision=None):
     """Bounded change evidence, not a complete scene-content hash.
 
     Mesh/UV/shape-key coordinates are quantized to 1e-5 and sampled above
@@ -292,6 +293,11 @@ def _scene_revision(_scene_identity=None):
     digest = hashlib.blake2b(digest_size=12)
 
     def numbers(values):
+        if isinstance(values, array) and values.typecode == "f":
+            items = [int(round(value * 100000)) for value in values]
+            if items:
+                _hash_quantized(digest, items)
+            return
         items = []
         for value in values:
             if isinstance(value, (int, float)):
@@ -310,6 +316,18 @@ def _scene_revision(_scene_identity=None):
     active_name = getattr(view_layer.objects.active, "name", None) if view_layer else None
     selected_names = tuple(sorted(obj.name for obj in view_layer.objects if obj.select_get())) if view_layer else ()
     _hash_string(digest, scene.name if _scene_identity is None else _scene_identity)
+    standard = None
+    if _standard_revision is not None:
+        standard = hashlib.blake2b(digest_size=12)
+        _hash_string(standard, scene.name)
+        primary = digest
+        class BothDigests:
+            def update(self, value):
+                primary.update(value)
+                standard.update(value)
+            def hexdigest(self):
+                return primary.hexdigest()
+        digest = BothDigests()
     _hash_string(digest, render.engine)
     _hash_string(
         digest,
@@ -352,6 +370,8 @@ def _scene_revision(_scene_identity=None):
         if obj.name == PREVIEW_CAMERA:
             continue
         _hash_object(digest, numbers, obj)
+    if standard is not None:
+        _standard_revision["scene_revision"] = standard.hexdigest()[:16]
     return digest.hexdigest()[:16]
 
 
@@ -612,12 +632,37 @@ def _drop_preview_camera(obj, created, saved):
             bpy.data.cameras.remove(data)
 
 
+def _preflight_empty_compositor(engine):
+    """Blender 5.2 Cycles: enabled empty group finishes without writing an image."""
+    scene = bpy.context.scene
+    requested = str(engine or "auto").lower()
+    known_cycles = requested == "cycles" or (requested == "auto" and scene.render.engine == "CYCLES")
+    tree = getattr(scene, "compositing_node_group", None)
+    if known_cycles and scene.render.use_compositing and tree is not None and len(tree.nodes) == 0:
+        raise ToolError("The enabled compositor group is empty and cannot write an image; disable compositing or configure the group.")
+
+
+def _preflight_render_viewport(width=1024, height=768, view="camera", quality="fast", engine="auto", frame_objects=None):
+    if view not in {"camera", "current", *VIEW_DIRECTIONS}:
+        raise ToolError("Unknown view preset")
+    if quality not in {"fast", "final"}:
+        raise ToolError("quality must be 'fast' or 'final'")
+    scene = bpy.context.scene
+    if view == "camera" and scene.camera is None:
+        raise ToolError("No active camera. Create one with place_camera first.")
+    if quality == "final" and view not in VIEW_DIRECTIONS and scene.camera is None:
+        raise ToolError("No active camera. Create one with place_camera first.")
+    if quality == "final" and view not in VIEW_DIRECTIONS:
+        _preflight_empty_compositor(engine)
+
+
 def render_viewport(width=1024, height=768, view="camera", quality="fast", engine="auto", frame_objects=None):
     if view not in {"camera", "current", *VIEW_DIRECTIONS}:
         raise ToolError("Unknown view preset")
     if quality not in {"fast", "final"}:
         raise ToolError("quality must be 'fast' or 'final'")
     scene = bpy.context.scene
+    _preflight_render_viewport(width, height, view, quality, engine, frame_objects)
     path = _unique_path("viewport")
     if view in VIEW_DIRECTIONS:
         objects = _frame_objects(frame_objects or [])
@@ -662,7 +707,14 @@ def render_viewport(width=1024, height=768, view="camera", quality="fast", engin
     )
 
 
+def _preflight_render_scene_image(engine="auto", samples=0, width=0, height=0):
+    if bpy.context.scene.camera is None:
+        raise ToolError("No active camera. Create one with place_camera first.")
+    _preflight_empty_compositor(engine)
+
+
 def render_scene_image(engine="auto", samples=0, width=0, height=0):
+    _preflight_render_scene_image(engine, samples, width, height)
     if bpy.context.scene.camera is None:
         raise ToolError("No active camera. Create one with place_camera first.")
     path = _unique_path("render")

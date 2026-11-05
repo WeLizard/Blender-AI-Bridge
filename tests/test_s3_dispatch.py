@@ -32,6 +32,8 @@ class Dispatch(unittest.TestCase):
         nodes=[n for n in source.body if isinstance(n,ast.FunctionDef) and n.name in {'call_tool','_text'}]
         contract=types.SimpleNamespace(_error=lambda code,*args:{'isError':True,'code':code})
         self.namespace={'authority_guard':self.guard,'TOOLS':{name:{'fn':effect,'inputSchema':{}} for name in ('scene_overview','execute_bpy_script','capture_views','create_scene')},
+            'nullcontext':nullcontext,'contract_extra':types.SimpleNamespace(_preflight_capture_views=lambda **k:None),
+            'render':types.SimpleNamespace(_preflight_render_viewport=lambda **k:None,_preflight_render_scene_image=lambda **k:None),
             'contract':contract,'CONTRACT_TOOLS':set(),'schema':types.SimpleNamespace(validate=lambda *a:[]),
             'slots':types.SimpleNamespace(initialize=lambda:None,admission=lambda *a:nullcontext()),
             'ToolError':type('ToolError',(Exception,),{}),'time':time,'json':json,'traceback':__import__('traceback'),

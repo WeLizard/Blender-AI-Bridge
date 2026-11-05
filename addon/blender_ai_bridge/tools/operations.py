@@ -105,7 +105,10 @@ def _objects_from_result(result):
     return sorted(set(objects))
 
 
-def record_operation(name, arguments, result, started):
+_REVISION_MISSING = object()
+
+
+def record_operation(name, arguments, result, started, *, scene_revision=_REVISION_MISSING):
     if name not in MUTATING:
         return None
     is_error = bool(result.get("isError")) if isinstance(result, dict) else True
@@ -134,7 +137,7 @@ def record_operation(name, arguments, result, started):
         "error": None,
     }
     try:
-        record["scene_revision"] = _scene_revision()
+        record["scene_revision"] = _scene_revision() if scene_revision is _REVISION_MISSING else scene_revision
     except Exception:
         pass
     if isinstance(envelope_data, dict) and envelope_data.get("errors"):

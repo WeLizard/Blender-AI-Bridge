@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.88 (development) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | Retained recovery is implemented; qualification binds to each exact archive/run, with normal-profile activation separate |
+| Legacy Blender AI Bridge 0.4.89 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 141 add-on + 6 proxy tools; 30-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -58,7 +58,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.88.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.89.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -504,10 +504,10 @@ Independent background Blender copies support typed pose/shape/visibility edits,
 
 ## Release preparation and qualification
 
-The 0.4.88 candidate declares 141 add-on tools plus six proxy tools (147 total), with 91 runtime package entries. [Retained recovery](docs/RECOVERY.md) adds authenticated preview/apply controls that preserve original records and artifacts. Qualification belongs to the exact source/archive and run reports; implementation or a build filename alone does not establish native acceptance, publication or normal-profile activation.
+The 0.4.89 development candidate declares 141 add-on tools plus six proxy tools (147 total), with 91 runtime package entries and 17 documentation entries. The public portable runner has 30 explicit modules (24 core + 6 extras). [Retained recovery](docs/RECOVERY.md) adds authenticated preview/apply controls that preserve original records and artifacts. Qualification is recorded per exact source/archive/run; implementation alone is not qualification. Native acceptance, publication and normal-profile activation remain separate.
 
 Historical Phase C qualification for 0.4.87 recorded 271 tests run: 269 passed and two skipped, plus 15 separate conformance-harness tests run and passed. Its owned main Blender/MCP run passed 17 scenarios. Separate conformance checked all 12 schema declarations but exercised seven contract tool names live, with 16 checks; it did not exercise all 12 tools live. Native evidence binds to the tested archive, not later source edits.
 
-The public portable runner is `python tests/run_portable.py --report-file <fresh-report.json> --temp-root F:\Temp`; its 28-module allowlist includes conformance-harness and recovery regressions. Read actual run/passed/skipped/failure/error/expected-failure fields from the result; the module count is not a passed-test count. The public native entry point is `tests/run_native.py`, with explicit frozen-archive and window flags documented in [development](docs/DEVELOPMENT.md#current-candidate-and-separate-qualification-commands).
+The public portable runner is `python tests/run_portable.py --report-file <fresh-report.json> --temp-root F:\Temp`; it uses a 30-module allowlist (24 core + 6 extras), including S3 preflight and revision-receipt regressions. Read actual run/passed/skipped/failure/error/expected-failure fields from the result; the module count is not a passed-test count. The public native entry point is `tests/run_native.py`, with explicit frozen-archive and window flags documented in [development](docs/DEVELOPMENT.md#current-candidate-and-separate-qualification-commands).
 
 See [release criteria](docs/RELEASE_CRITERIA.md) for proposed 0.5/1.0 gates and [development](docs/DEVELOPMENT.md) for separate portable/native commands. Owner-profile activation and public publication are separate owner actions.

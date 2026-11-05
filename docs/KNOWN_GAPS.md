@@ -3,13 +3,20 @@
 This file is the truthful status board. If a feature is not listed as implemented,
 do not describe it as working in the guide, skill or chat.
 
-**Development candidate:** 0.4.88. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
+**Development candidate:** 0.4.89. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
 
 ## Implemented and verified
 
 - Localhost MCP bridge with bearer auth, discovery, stdio proxy, legacy and
   MCP 2026-07-28 discovery, stale-port recovery.
-- The 0.4.88 development registry declares 147 tools: 141 add-on tools plus six proxy tools. This count is not a claim of native coverage; supported recovery and its evidence limits are documented in [RECOVERY](RECOVERY.md).
+- The 0.4.89 development registry declares 147 tools: 141 add-on tools plus six proxy tools. This count is not a claim of native coverage; supported recovery and its evidence limits are documented in [RECOVERY](RECOVERY.md).
+- 0.4.89 candidate P1 corrections: known no-effect observation/render rejections may preserve a
+  lease; any failure once execution has begun or may have begun closes/drains the lease. Typed slot pose/shape writes check
+  requested RNA channels and fail closed on ambiguity; active pose constraints remain blocked.
+  Rollback is limited to requested channels: pose tracks attempted writes, while shape-key writes
+  restore saved requested values. See [S3 authority](S3_AUTHORITY.md) and [managed
+  slots](AGENT_SLOTS.md). Qualification is recorded per exact source/archive/run; implementation
+  alone is not qualification.
 - Strict input schemas, nested validation, `INVALID_INPUT` envelopes.
 - Sessions and `SESSION_NOT_FOUND`; `get_capabilities` with channels/modes/
   delivery/coordinates/limits/session.

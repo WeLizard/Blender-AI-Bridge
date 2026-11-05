@@ -49,6 +49,8 @@ EXTRA_MODULES = (
     "test_portable_runner",
     "test_recovery_callbacks",
     "test_recovery",
+    "test_s3_preflight",
+    "test_revision_receipt",
 )
 ALLOWED_MODULES = CORE_MODULES + EXTRA_MODULES
 

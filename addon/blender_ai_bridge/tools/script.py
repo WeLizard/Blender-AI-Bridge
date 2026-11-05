@@ -43,7 +43,9 @@ def _shape_keys_fingerprint(mesh, max_points=MAX_HASH_VERTS):
         digest = hashlib.blake2b(digest_size=8)
         for index in range(0, count, step):
             # Python ints avoid int32 overflow for large scene coordinates.
-            digest.update(str(tuple(round(float(v), 5) for v in key.data[index].co)).encode())
+            co = key.data[index].co
+            digest.update(str((round(float(co[0]), 5), round(float(co[1]), 5),
+                               round(float(co[2]), 5))).encode())
         rows.append((key.name, round(float(key.value), 5), bool(key.mute),
                      key.relative_key.name if key.relative_key else None,
                      key.vertex_group, key.interpolation, count, digest.hexdigest()))

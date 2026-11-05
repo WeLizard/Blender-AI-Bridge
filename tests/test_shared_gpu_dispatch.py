@@ -26,7 +26,7 @@ class Dispatch(unittest.TestCase):
         source=ast.parse((_ROOT/'__init__.py').read_text())
         nodes=[n for n in source.body if isinstance(n,ast.FunctionDef) and n.name in {'call_tool','_text'}]
         from s3_test_support import WRAPPING_AUTHORITY
-        namespace={'authority_guard':authority or WRAPPING_AUTHORITY,'__package__':self.slots.__package__,'json':json,'time':time,'traceback':traceback,
+        namespace={'nullcontext':nullcontext,'authority_guard':authority or WRAPPING_AUTHORITY,'__package__':self.slots.__package__,'json':json,'time':time,'traceback':traceback,
             'ToolError':type('ToolError',(Exception,),{}),'schema':types.SimpleNamespace(validate=lambda *a:[]),
             'CONTRACT_TOOLS':set(),'contract':types.SimpleNamespace(_error=lambda code,*args:{'isError':True,'code':code}),
             'TOOLS':{name:{'fn':lambda **kw:self.effects.append(name),'inputSchema':{}}},'_log_operation':lambda *a:None,

@@ -226,7 +226,8 @@ class LegacyRenderCancellation(unittest.TestCase):
 
     def test_fast_viewport_forwards_dimensions_without_final_fallback(self):
         tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
-        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "render_viewport")
+        functions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in
+                     {"render_viewport", "_preflight_render_viewport", "_preflight_empty_compositor"}]
         calls = []
         scene = Attrs(camera=object(), render=Attrs(engine="BLENDER_EEVEE_NEXT"))
         namespace = {
@@ -237,7 +238,7 @@ class LegacyRenderCancellation(unittest.TestCase):
             "_render_final": lambda *args: self.fail("unexpected final fallback"),
             "_image_result": lambda path, metadata: (path, metadata),
         }
-        exec(compile(ast.Module(body=[function], type_ignores=[]), str(SOURCE), "exec"), namespace)
+        exec(compile(ast.Module(body=functions, type_ignores=[]), str(SOURCE), "exec"), namespace)
         namespace["render_viewport"](width=256, height=256, view="current", quality="fast")
         self.assertEqual(calls, [(Path("unused.png"), "current", 256, 256)])
 

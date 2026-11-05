@@ -1168,16 +1168,17 @@ class RegistryGuards(unittest.TestCase):
         from test_agent_slots import Lifecycle
         Lifecycle.setUp(self)
         import ast, json, time, traceback, types
+        from contextlib import nullcontext
         package=self.slots.__package__.rsplit('.',1)[0]
         self.guard=importlib.import_module(package+'.authority_guard')
         self.recovery=importlib.import_module(self.slots.__package__+'.recovery')
         self.effects=[];self.logs=[]
         source=ast.parse((_ROOT/'__init__.py').read_text())
-        nodes=[node for node in source.body if isinstance(node,ast.FunctionDef) and node.name in {'call_tool','_text'}]
-        self.ns={'authority_guard':self.guard,'json':json,'time':time,'traceback':traceback,
+        nodes=[node for node in source.body if isinstance(node,ast.FunctionDef) and node.name in {'call_tool','_text','_log_operation'}]
+        self.ns={'nullcontext':nullcontext,'authority_guard':self.guard,'json':json,'time':time,'traceback':traceback,
                  'ToolError':type('ToolError',(Exception,),{}),'schema':types.SimpleNamespace(validate=lambda *args:[]),
                  'CONTRACT_TOOLS':set(),'contract':types.SimpleNamespace(_error=lambda code,*args:{'isError':True,'code':code}),
-                 'TOOLS':{},'_log_operation':lambda *args:self.logs.append(args[0]),'slots':self.slots}
+                 'TOOLS':{},'operations':types.SimpleNamespace(record_operation=lambda name,*args,**kwargs:self.logs.append(name)),'slots':self.slots}
         exec(compile(ast.Module(body=nodes,type_ignores=[]),'actual_D_registry','exec'),self.ns)
         self.addCleanup(patch.stopall)
         patch.object(self.slots,'INITIALIZATION_ERROR','fixture prior failure').start()

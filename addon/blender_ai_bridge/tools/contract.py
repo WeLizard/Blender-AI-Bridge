@@ -91,7 +91,7 @@ def get_capabilities(session_id=SESSION_DEFAULT, client_profile_id=""):
     return _result(envelope(request_id, "complete", data, []))
 
 
-def observe_scene(
+def _prepare_observe_scene(
     session_id=SESSION_DEFAULT,
     view=None,
     channels=None,
@@ -177,6 +177,35 @@ def observe_scene(
         camera = scene.objects.get(camera_id)
         if camera is None or camera.type != "CAMERA":
             return _error("OBJECT_NOT_FOUND", f"Camera '{camera_id}' not found", {"camera_id": camera_id}, request_id)
+    return (request_id, delivery, channels, unsupported, mode, internal_view, camera_id, extra, focus_objects, width, height)
+
+
+def _preflight_observe_scene(**arguments):
+    """Trusted scene-no-effect validation; existing session metadata may be touched."""
+    prepared = _prepare_observe_scene(**arguments)
+    return prepared if isinstance(prepared, dict) else None
+
+
+def observe_scene(
+    session_id=SESSION_DEFAULT,
+    view=None,
+    channels=None,
+    consistency="live_revision_guarded",
+    allow_partial=True,
+    delivery=None,
+    scope=None,
+    mode=None,
+    frame=None,
+    focus_objects=None,
+    width=1024,
+    height=768,
+    engine="auto",
+    samples=16,
+):
+    prepared = _prepare_observe_scene(**locals())
+    if isinstance(prepared, dict):
+        return prepared
+    request_id, delivery, channels, unsupported, mode, internal_view, camera_id, extra, focus_objects, width, height = prepared
     legacy_result = vision.observe_scene(
         mode=mode,
         view=internal_view,

@@ -9,8 +9,9 @@ TRACKER=None
 MAX_SCENES=256
 
 class RevisionTracker:
-    def __init__(self,host_epoch,scenes,fingerprint):
+    def __init__(self,host_epoch,scenes,fingerprint,fingerprint_with_receipt=None):
         self.host_epoch=host_epoch;self.scenes=scenes;self.fingerprint=fingerprint
+        self.fingerprint_with_receipt=fingerprint_with_receipt
         self.document_epoch=uuid.uuid4().hex;self._rows={};self._own=0
 
     def invalidate(self):
@@ -34,14 +35,16 @@ class RevisionTracker:
         if not scenes:raise ValueError('SCENE_NOT_FOUND')
         return scenes[0]
 
-    def observe(self,scene_id=None,force_own_change=False):
+    def observe(self,scene_id=None,force_own_change=False,receipt=None):
         scene=self.resolve(scene_id)
         row=next((row for row in self._rows.values() if row['uid']==scene.session_uid),None)
         if row is None:
             scene_id=uuid.uuid4().hex
             row={'scene_id':scene_id,'uid':scene.session_uid,'epoch':0,'fingerprint':None,'dirty':False}
             self._rows[scene_id]=row
-        fingerprint=self.fingerprint(scene)
+        fingerprint=(self.fingerprint_with_receipt(scene,receipt)
+                     if receipt is not None and self.fingerprint_with_receipt is not None
+                     else self.fingerprint(scene))
         if force_own_change or row['dirty'] or (row['fingerprint'] is not None and fingerprint!=row['fingerprint']):row['epoch']+=1
         row['fingerprint']=fingerprint;row['dirty']=False
         revision=blake2b(json.dumps([self.document_epoch,row['scene_id'],row['epoch'],fingerprint],separators=(',',':')).encode(),digest_size=16).hexdigest()
@@ -53,8 +56,8 @@ class RevisionTracker:
         for row in self._rows.values():row['dirty']=True
 
     def begin_own(self):self._own+=1
-    def finish_own(self,scene_id,success=True):
-        try:return self.observe(scene_id,force_own_change=success)
+    def finish_own(self,scene_id,success=True,receipt=None):
+        try:return self.observe(scene_id,force_own_change=success,receipt=receipt)
         finally:self._own=max(0,self._own-1)
 
 
@@ -65,21 +68,37 @@ def _bounded(value,depth=0):
     try:return [_bounded(item,depth+1) for item in islice(iter(value),16)]
     except TypeError:return type(value).__name__
 
-def _fingerprint(scene):
+def _fingerprint(scene,receipt=None):
     import bpy
     from .tools import render
     if len(scene.objects)>10000:raise ValueError('REVISION_OBJECT_LIMIT')
+    # Reuse only when the canonical lease context is exactly the caller context.
+    # A different layer/scene retains the legacy logging traversal.
+    def context_key():
+        layer=bpy.context.view_layer
+        return (bpy.context.scene.session_uid,layer,bpy.context.mode,
+                getattr(layer.objects.active,'name',None),
+                tuple(sorted(obj.name for obj in layer.objects if obj.select_get())))
+    before=context_key() if receipt is not None else None
+    eligible=(receipt is not None and bpy.context.scene.session_uid==scene.session_uid
+              and bpy.context.view_layer==scene.view_layers[0])
+    standard={} if eligible else None
     with bpy.context.temp_override(scene=scene,view_layer=scene.view_layers[0]):
-        digest=blake2b(render._scene_revision(_scene_identity=str(scene.session_uid)).encode(),digest_size=16)
+        revision=(render._scene_revision(_scene_identity=str(scene.session_uid),_standard_revision=standard)
+                  if eligible else render._scene_revision(_scene_identity=str(scene.session_uid)))
+        digest=blake2b(revision.encode(),digest_size=16)
         # Additional bounded evidence; never stringify/evaluate scene strings as code.
         for obj in islice(iter(scene.objects),256):
             for key in islice(iter(obj.keys()),32):
                 digest.update(json.dumps([key,_bounded(obj.get(key))],sort_keys=True,default=str).encode())
         for image in islice(iter(bpy.data.images),32):
             pixels=image.pixels;count=len(pixels)
-            sample=[float(pixels[index]) for index in range(0,count,max(1,count//16))][:16] if count else []
+            step=max(1,count//16)
+            sample=[float(value) for value in pixels[0:min(count,16*step):step]] if count else []
             digest.update(json.dumps([image.name,tuple(image.size),count,sample]).encode())
-        return digest.hexdigest()
+    if eligible and context_key()==before:
+        receipt.update(standard)
+    return digest.hexdigest()
 
 def initialize(host_epoch):
     global TRACKER
@@ -89,7 +108,7 @@ def initialize(host_epoch):
         yield current
         for scene in bpy.data.scenes:
             if scene!=current:yield scene
-    TRACKER=RevisionTracker(host_epoch,scenes,_fingerprint)
+    TRACKER=RevisionTracker(host_epoch,scenes,_fingerprint,_fingerprint)
     return TRACKER
 
 def observe(scene_id=None):

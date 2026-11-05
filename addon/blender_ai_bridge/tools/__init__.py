@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 import time
 import traceback
 
@@ -136,26 +137,50 @@ def call_tool(name, arguments):
             )
         return _text({"error": "Arguments do not match inputSchema", "violations": violations[:20]}, is_error=True)
     started = time.monotonic()
+    authority = None
+    # Trusted callbacks only: these stop before any live-scene effect. Holding
+    # actual slot admission here preserves managed/owner/GPU policy precedence.
+    early = name in {"observe_scene", "capture_views", "render_viewport", "render_scene_image"}
     try:
-        with authority_guard.admit(name,arguments) as authority:
-            if name not in {"recovery_preview", "recovery_apply"}:
-                slots.initialize()
-            with slots.admission(name):
-                result = spec["fn"](**arguments)
-            result = result if isinstance(result, dict) and "content" in result else _text(result, is_error=isinstance(result, dict) and result.get("success") is False)
-            authority['success'] = not result.get('isError',False)
+        if early:
+            slots.initialize()
+        with slots.admission(name) if early else nullcontext():
+            preflight = None
+            if name == "observe_scene":
+                preflight = contract._preflight_observe_scene(**arguments)
+            elif name == "capture_views":
+                preflight = contract_extra._preflight_capture_views(**arguments)
+            elif name == "render_viewport":
+                preflight = render._preflight_render_viewport(**arguments)
+            elif name == "render_scene_image":
+                preflight = render._preflight_render_scene_image(**arguments)
+            if preflight is not None:
+                authority_guard.fast_check(name, arguments)
+                return preflight
+            with authority_guard.admit(name,arguments) as authority:
+                if not early and name not in {"recovery_preview", "recovery_apply"}:
+                    slots.initialize()
+                with nullcontext() if early else slots.admission(name):
+                    result = spec["fn"](**arguments)
+                result = result if isinstance(result, dict) and "content" in result else _text(result, is_error=isinstance(result, dict) and result.get("success") is False)
+                authority['success'] = not result.get('isError',False)
     except ToolError as exc:
+        if early and authority is None:
+            try:
+                authority_guard.fast_check(name, arguments)
+            except ValueError as denied:
+                return contract._error(str(denied).split(":", 1)[0], str(denied))
         if name in CONTRACT_TOOLS:
             response = contract._error("INVALID_INPUT", str(exc), {"error_type": "invalid_request"})
         else:
             response = _text({"error": str(exc), "error_type": "invalid_request"}, is_error=True)
         if name != "recovery_preview":
-            _log_operation(name, arguments, response, started)
+            _log_operation(name, arguments, response, started, authority)
         return response
     except ValueError as exc:
         response = contract._error(str(exc).split(":", 1)[0], str(exc))
         if name != "recovery_preview":
-            _log_operation(name, arguments, response, started)
+            _log_operation(name, arguments, response, started, authority)
         return response
     except Exception as exc:
         response = _text(
@@ -167,17 +192,20 @@ def call_tool(name, arguments):
             is_error=True,
         )
         if name != "recovery_preview":
-            _log_operation(name, arguments, response, started)
+            _log_operation(name, arguments, response, started, authority)
         return response
     response = result if isinstance(result, dict) and "content" in result else _text(result, is_error=isinstance(result, dict) and result.get("success") is False)
     if name != "recovery_preview":
-        _log_operation(name, arguments, response, started)
+        _log_operation(name, arguments, response, started, authority)
     return response
 
 
-def _log_operation(name, arguments, result, started):
+def _log_operation(name, arguments, result, started, authority=None):
     try:
-        operations.record_operation(name, arguments, result, started)
+        if authority is not None and "_standard_revision" in authority:
+            operations.record_operation(name, arguments, result, started, scene_revision=authority["_standard_revision"])
+        else:
+            operations.record_operation(name, arguments, result, started)
     except Exception:
         pass
 

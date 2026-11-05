@@ -46,6 +46,38 @@ The authority controls only participating calls to this Bridge host. It is not a
 See [architecture](ARCHITECTURE.md), [development and release](DEVELOPMENT.md), and [known gaps](KNOWN_GAPS.md).
 
 
+## Stage 5 P1 corrections (0.4.89 candidate)
+
+For `observe_scene`, `capture_views`, `render_viewport` and `render_scene_image`, trusted-scene
+no-effect preflights run after authentication, schema validation and managed/GPU admission, but
+before full lease/revision-conflict admission. A known early rejection preserves the current lease
+ID, deadline and expected revision; session/cache metadata may still be touched. These checks make
+managed/GPU admission rejections precede the full lease-revision conflict for these four tools.
+Authentication, schema validation and trusted effect guards remain in force.
+
+With normal fallback enabled, the handler records and checks staleness before effects; a stale
+failure after begin still closes/drains the lease. With fallback disabled, the early prefix
+preserves `STALE_OBSERVATION` precedence over `CAPABILITY_UNAVAILABLE` and retains the lease on a
+known no-effect rejection. Unknown runtime failures, partial effects and failed restoration
+close/drain; expired or revoked leases are never renewed. Do not infer safe no-effect behavior
+from a generic error code or equal bounded hashes.
+
+For final rendering via `render_viewport`, this preflight applies only to `camera` or `current`
+views without direction or framing presets. For `render_scene_image`, it applies to explicit
+`CYCLES` or `auto` when the current engine is `CYCLES`. In either path, an enabled compositor with
+an empty node group returns a clear preflight error. Fast viewport renders, a disabled compositor,
+a compositor set to `None`, and unknown engines are not preempted.
+
+On successful completion only, revision logging may reuse the exact standard post-revision receipt
+when the current context is the canonical first view layer and its matching revision header is
+present. Otherwise it uses the legacy hash fallback. Full pre/post fingerprints and update
+notifications remain; there is no TTL or dirty-only cache, and scene sampling bounds are
+unchanged.
+
+These are 0.4.89 candidate behaviors with focused regressions in `tests/test_s3_preflight.py` and
+`tests/test_revision_receipt.py`. Broad package/native qualification remains tied to the exact
+final source, archive and run.
+
 ## Evidence-based recovery controls
 
 `recovery_preview` and `recovery_apply` require the current validated **unscoped admin** principal and refuse managed-child local admin. They need no live-scene lease because their trusted effect target is recovery storage. This narrow exception does not extend raw/admin scripts or private child capabilities. The preview token carries an opaque canonical JSON string inside its signed envelope; copy it verbatim rather than rebuilding it from the public display snapshot. The preview performs existing-only reads and skips manager bootstrap and operation-audit writes; apply rechecks authority immediately before a type-specific metadata commit. A signed `resolved_retained` receipt preserves originals and never grants deletion, publication, process adoption or a force override. See [recovery evidence, compatibility and limits](RECOVERY.md).

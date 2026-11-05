@@ -30,7 +30,7 @@ def admit(name,arguments=None):
         yield state
     finally:
         if receipt is not None:
-            after=None
+            after=None;post_revision={}
             original_error=__import__('sys').exc_info()[0]
             try:
                 try:
@@ -38,13 +38,16 @@ def admit(name,arguments=None):
                     try:
                         bpy.context.view_layer.update()
                     finally:
-                        observed=revision_context.TRACKER.finish_own(target['scene_id'],success=state['success'])
+                        observed=revision_context.TRACKER.finish_own(target['scene_id'],success=state['success'],receipt=post_revision)
                     if state['success'] and bpy.context.scene.session_uid==revision_context.TRACKER.resolve(target['scene_id']).session_uid:
                         after=observed
                 except BaseException:
                     # Cleanup uncertainty closes the lease; never attributes an event.
                     pass
             finally:
-                try:write_leases.MANAGER.finish(receipt,after)
+                try:
+                    write_leases.MANAGER.finish(receipt,after)
+                    if after is not None and "scene_revision" in post_revision:
+                        state["_standard_revision"] = post_revision["scene_revision"]
                 except BaseException:
                     if original_error is None:raise

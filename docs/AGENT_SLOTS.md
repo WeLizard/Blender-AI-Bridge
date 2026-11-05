@@ -60,12 +60,19 @@ slot's TTL; heartbeat and close require the cooperative creator key.
 
 ## Supported scene data and image ownership
 
-Native local meshes, armatures, shape keys, material nodes, and animation
-datablocks are preserved. Dependency-graph evaluation is not frozen: opening a
-copy reevaluates animation and drivers at its saved frame. Typed pose/shape edits
-refuse influencing animation or constraints rather than claiming values that a
-render would reset. Visibility writes and render visibility also refuse relevant
-animated or driven channels.
+Native local meshes, armatures, shape keys, material nodes, and animation datablocks are
+preserved. Opening a copy reevaluates animation and drivers at its saved frame.
+
+`slot_set_pose` and `slot_set_shape_keys` validate the complete requested write set against RNA
+paths and component indices before writing. A driver or assigned Action/NLA curve on a requested
+channel blocks the whole batch regardless of mute state or frame; unrelated channels and drivers
+or constraints on other bones do not. Ambiguous action slots/channelbags, unknown NLA layouts and
+tweak mode fail closed. Active pose constraints on an edited bone remain blocked.
+
+Quaternion mode conversion checks all affected rotation channels. Rollback is limited to requested
+channels: pose tracks attempted writes, while shape-key writes restore the saved requested values;
+the tools do not mute animation, disable constraints, or add a raw-Python route. Visibility writes
+and render visibility separately refuse relevant animated or driven channels.
 
 Ordinary local FILE images are copied into bounded private resources with
 before/after size, timestamp, and SHA-256 checks. The child remaps only its own

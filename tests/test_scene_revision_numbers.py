@@ -1,5 +1,6 @@
 """Real numeric revision encoder handles the complete finite Blender float32 range."""
 import ast
+from array import array
 import hashlib
 from pathlib import Path
 import struct
@@ -16,7 +17,7 @@ class NumericRevisionTests(unittest.TestCase):
         numbers = next(n for n in revision.body if isinstance(n, ast.FunctionDef) and n.name == "numbers")
         string = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_hash_string")
         digest = hashlib.blake2b(digest_size=12)
-        namespace = {"digest": digest, "struct": struct}
+        namespace = {"digest": digest, "struct": struct, "array": array}
         helper = SOURCE.parent.parent / "quantized_hash.py"
         exec(compile(helper.read_text(), str(helper), "exec"), namespace)
         exec(compile(ast.Module(body=[string, numbers], type_ignores=[]), str(SOURCE), "exec"), namespace)

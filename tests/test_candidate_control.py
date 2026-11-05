@@ -473,7 +473,7 @@ class RegistryTests(Fixture):
                  {"call_tool", "list_tools", "_log_operation", "_text"} or
                  isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "CONTRACT_TOOLS" for t in n.targets)]
         from s3_test_support import WRAPPING_AUTHORITY
-        self.ns = {"authority_guard":WRAPPING_AUTHORITY,"json": json, "time": time, "traceback": traceback, "schema": schema,
+        self.ns = {"nullcontext":nullcontext,"authority_guard":WRAPPING_AUTHORITY,"json": json, "time": time, "traceback": traceback, "schema": schema,
                    "TOOLS": self.tasks.TOOLS, "ToolError": type("ToolError", (ValueError,), {}),
                    "contract": types.SimpleNamespace(_error=lambda code, msg, details=None: {"error": code, "details": details}),
                    "operations": types.SimpleNamespace(record_operation=lambda *_: None),

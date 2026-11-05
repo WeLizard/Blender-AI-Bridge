@@ -189,7 +189,7 @@ def inspect_rig(observation, rig_id, states=None, fields=None, mesh_ids=None, re
     return _result(envelope(request_id, "complete", data, []))
 
 
-def capture_views(observation, views, channels=None, delivery=None, allow_render_fallback=True, frames=None, isolation=None):
+def _prepare_capture_views(observation, delivery=None, allow_render_fallback=True):
     request_id = _request()
     try:
         observation_id, base = _record(observation)
@@ -204,6 +204,25 @@ def capture_views(observation, views, channels=None, delivery=None, allow_render
         return _error("CAPABILITY_UNAVAILABLE", "verified_client_resource delivery is not implemented", {"delivery": delivery}, request_id)
     if not allow_render_fallback:
         return _error("CAPABILITY_UNAVAILABLE", "Viewport capture is not implemented; allow render fallback", {}, request_id)
+    return request_id, observation_id, base, delivery
+
+
+def _preflight_capture_views(observation, delivery=None, allow_render_fallback=True, **_arguments):
+    """Retain observation/stale precedence before no-effect capability refusal."""
+    # Only an explicit unsupported request needs the early rejection path.
+    # Normal capture still calls _prepare_capture_views in its handler below,
+    # unconditionally checking _record then _stale before capture effects.
+    if allow_render_fallback and (delivery or {}).get("image_delivery") != "verified_client_resource":
+        return None
+    prepared = _prepare_capture_views(observation, delivery, allow_render_fallback)
+    return prepared if isinstance(prepared, dict) else None
+
+
+def capture_views(observation, views, channels=None, delivery=None, allow_render_fallback=True, frames=None, isolation=None):
+    prepared = _prepare_capture_views(observation, delivery, allow_render_fallback)
+    if isinstance(prepared, dict):
+        return prepared
+    request_id, observation_id, base, delivery = prepared
     channels = list(channels or ["rgb"])
     unsupported = [channel for channel in channels if channel not in {"rgb", "object_id"}]
     if unsupported:

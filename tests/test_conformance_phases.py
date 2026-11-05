@@ -285,4 +285,101 @@ class ReportIO(unittest.TestCase):
             self.assertIn('CONFORMANCE_REPORT_WRITE_FAILED',stderr.getvalue())
             self.assertFalse(m._REPORT_FILE.exists())
 
+class MarkerAtomicPublication(unittest.TestCase):
+    def setUp(self):
+        import sys
+        from types import ModuleType
+
+        spec=importlib.util.spec_from_file_location('owned_conformance_host',ROOT/'tests/contract_conformance_host.py')
+        self.host=importlib.util.module_from_spec(spec)
+        with patch.object(sys,'path',sys.path.copy()), \
+             patch.dict(sys.modules,{'bpy':ModuleType('bpy'),'addon_utils':ModuleType('addon_utils')}):
+            spec.loader.exec_module(self.host)
+        directory=tempfile.TemporaryDirectory(dir=r'F:\Temp')
+        self.addCleanup(directory.cleanup)
+        self.path=Path(directory.name)/'fixture-pass.json'
+        self.path.write_text('{"counter": 1}',encoding='utf-8')
+
+    @unittest.skipUnless(os.name=='nt','Windows replacement contention')
+    def test_actual_win5_then_reader_close_publishes_same_temporary(self):
+        from threading import Event, Thread
+
+        failed=Event()
+        errors=[]
+        attempts=[]
+        real_replace=Path.replace
+        def observe_replace(temporary,target):
+            attempts.append(temporary)
+            try:
+                return real_replace(temporary,target)
+            except PermissionError as error:
+                if error.winerror==5:
+                    failed.set()
+                raise
+
+        def publish():
+            try:
+                self.host.atomic(self.path,{'counter':2})
+            except BaseException as error:
+                errors.append(error)
+
+        worker=Thread(target=publish)
+        with patch.object(Path,'replace',observe_replace), \
+             patch.object(Path,'write_text',autospec=True,side_effect=Path.write_text) as write, \
+             patch.object(self.host.json,'dumps',wraps=self.host.json.dumps) as serialize:
+            with self.path.open('rb') as reader:
+                worker.start()
+                try:
+                    self.assertTrue(failed.wait(2),'Expected an actual WinError 5 while reader holds the target')
+                    self.assertEqual(json.loads(reader.read())['counter'],1)
+                finally:
+                    reader.close()
+                    worker.join(3)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(errors,[])
+            serialize.assert_called_once()
+            write.assert_called_once()
+        self.assertGreaterEqual(len(attempts),2)
+        self.assertEqual(set(attempts),{self.path.with_suffix('.writing')})
+        self.assertEqual(json.loads(self.path.read_text(encoding='utf-8'))['counter'],2)
+
+    @unittest.skipUnless(os.name=='nt','Windows replacement contention')
+    def test_actual_persistent_reader_raises_win5_after_deadline(self):
+        import time
+
+        started=time.monotonic()
+        with self.path.open('rb') as reader:
+            with self.assertRaises(PermissionError) as caught:
+                self.host.atomic(self.path,{'counter':2})
+            self.assertEqual(caught.exception.winerror,5)
+            self.assertEqual(json.loads(reader.read())['counter'],1)
+        self.assertGreaterEqual(time.monotonic()-started,0.95)
+        self.assertEqual(json.loads(self.path.read_text(encoding='utf-8'))['counter'],1)
+        temporary=self.path.with_suffix('.writing')
+        self.assertEqual(json.loads(temporary.read_text(encoding='utf-8'))['counter'],2)
+
+    def test_other_errors_raise_original_after_one_attempt(self):
+        from types import SimpleNamespace
+
+        denied=PermissionError('non-Windows Win5')
+        denied.winerror=5
+        other=PermissionError('another Windows error')
+        other.winerror=32
+        for name,error in [('nt',other),('nt',OSError('other IO failure')),('posix',denied)]:
+            with self.subTest(name=name,error=error), \
+                 patch.object(self.host,'os',SimpleNamespace(name=name)), \
+                 patch.object(Path,'replace',side_effect=error) as replace:
+                with self.assertRaises(OSError) as caught:
+                    self.host.atomic(self.path,{'counter':2})
+                self.assertIs(caught.exception,error)
+                replace.assert_called_once_with(self.path)
+        self.assertEqual(json.loads(self.path.read_text(encoding='utf-8'))['counter'],1)
+
+    def test_uncontended_replace_succeeds_in_one_attempt(self):
+        with patch.object(Path,'replace',autospec=True,side_effect=Path.replace) as replace:
+            self.host.atomic(self.path,{'counter':2})
+        replace.assert_called_once_with(self.path.with_suffix('.writing'),self.path)
+        self.assertEqual(json.loads(self.path.read_text(encoding='utf-8'))['counter'],2)
+
+
 if __name__=='__main__':unittest.main()
