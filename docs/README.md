@@ -19,7 +19,7 @@ Current public portable runner: 30 explicit modules (24 core + 6 extra); see [DE
 | Operate the bridge as an agent | [SKILL.md](../skills/blender-ai-bridge/SKILL.md) | [tools](../skills/blender-ai-bridge/references/tools.md), [errors](../skills/blender-ai-bridge/references/errors.md), [workflows](../skills/blender-ai-bridge/references/workflows.md) |
 | Change the add-on | [AGENTS.md](../AGENTS.md) | [DEVELOPMENT](DEVELOPMENT.md), [ARCHITECTURE](ARCHITECTURE.md) |
 | Verify the contract | `tools/contract_schemas.py` + `tools_contract.json` | [conformance test](../tests/contract_conformance.py) |
-| Decide what to build next | [KNOWN_GAPS](KNOWN_GAPS.md) | [PARITY](PARITY.md), `docs/agent_eyes_package/` |
+| Decide what to build next | [TASKS](TASKS.md) | [KNOWN_GAPS](KNOWN_GAPS.md), [PARITY](PARITY.md), `docs/agent_eyes_package/` |
 | Compare with Mixar/Loopcut | [PARITY](PARITY.md) | [KNOWN_GAPS](KNOWN_GAPS.md) |
 
 ## One system, four layers
@@ -90,6 +90,7 @@ behavior or status changes. Bump the version and release with
 - [ARCHITECTURE](ARCHITECTURE.md) — components, request/observation lifecycle, trust.
 - [DEVELOPMENT](DEVELOPMENT.md) — build, test, live reload, release, contract changes.
 - [KNOWN_GAPS](KNOWN_GAPS.md) — current limits and the R0–R7 roadmap.
+- [TASKS](TASKS.md) — the work queue with statuses; KNOWN_GAPS stays the status board.
 - [RELEASE_CRITERIA](RELEASE_CRITERIA.md) — proposed 0.5/1.0 engineering gates and evidence limits.
 - [RECOVERY](RECOVERY.md) — authenticated retained preview/apply, technical evidence and compatibility limits.
 - [Qualification commands](DEVELOPMENT.md#current-candidate-and-separate-qualification-commands) — explicit portable allowlist and serial S3/recovery/conformance native runner.

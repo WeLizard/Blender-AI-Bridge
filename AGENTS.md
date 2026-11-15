@@ -67,6 +67,7 @@ docs/GUIDE.md                  human/agent usage guide
 docs/ARCHITECTURE.md           components and lifecycle
 docs/DEVELOPMENT.md            build, test, release
 docs/KNOWN_GAPS.md             current limits and roadmap
+docs/TASKS.md                  work queue with statuses (the only one)
 docs/agent_eyes_package/       research contract, schemas and evaluation cases
 .qoder/repowiki/wiki_plan.yaml Repo Wiki page whitelist
 dist/                          built extension ZIPs
@@ -179,3 +180,4 @@ The single entry point is `docs/README.md`. Keep these layers consistent:
 Any tool/behavior change must update the schema, tests, skill and docs together.
 Run `tests/docs_check.py` after changing links, titles or the wiki plan. Do not move
 an item to "implemented" in `docs/KNOWN_GAPS.md` without code + test + docs.
+Take work from `docs/TASKS.md` and close it there in the same change.
