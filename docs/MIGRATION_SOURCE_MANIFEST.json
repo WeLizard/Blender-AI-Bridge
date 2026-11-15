@@ -133,7 +133,7 @@
       "source": "bridge/host_extension/blender_manifest.toml",
       "destination": "observer/host_extension/blender_manifest.toml",
       "original_blob_sha256": "d2f2d3a9bbd116a148f5ba8759d724532bf2ba50dfbbd568a36f9cf5f7e92076",
-      "final_sha256": "d2f2d3a9bbd116a148f5ba8759d724532bf2ba50dfbbd568a36f9cf5f7e92076"
+      "final_sha256": "b7cc7715e0af3b7dcab475e775ff9ec817bfcd321d8e186b49893d40e4cfa032"
     },
     {
       "pr": 14,

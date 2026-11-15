@@ -10,4 +10,4 @@ license = ["SPDX:GPL-3.0-or-later"]
 
 [permissions]
 network = "Accept authenticated observer requests on IPv4 loopback only"
-files = "Write and remove the local connection credential in Blender config"
+files = "Write and remove the local connection credential in config"

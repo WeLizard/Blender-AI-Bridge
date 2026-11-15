@@ -34,8 +34,9 @@ PR5 and PR13 are already ancestors of the corresponding preserved later tips.
 [Machine-readable transfer manifest](MIGRATION_SOURCE_MANIFEST.json) records every
 source blob's SHA256, final file SHA256, original full commit and destination.
 All 250 transferred files are materialized directly from binary `git show commit:path`
-output; archive/check-out newline conversion is not used. Source bytes remain unchanged except for the documented Skill Lab test-fixture
-cleanup correction below (its `experiments` import works from root).
+output; archive/check-out newline conversion is not used. Source bytes remain unchanged except for two documented
+corrections below: the Skill Lab test-fixture cleanup (its `experiments` import works from root) and the
+Observer host manifest permission text.
 Historical documents retain original branch links and status/path wording; this map defines current
 locations and supersedes any old claim that `Rig-Studio/bridge/` is canonical.
 
@@ -93,6 +94,15 @@ is removed. This is a test-fixture lifecycle fix; SkillStore runtime and SQLite
 transaction context managers are unchanged. The exception record in the transfer
 manifest includes original/final SHA256; the original remains in PR4 history.
 
+## Observer host manifest correction (2026-11-15)
+
+Blender 5.3 `extension validate` rejected `observer/host_extension/blender_manifest.toml`:
+`permissions.files` was 66 characters long, and the manifest schema allows at most 64.
+Blender does not build or install a package whose manifest fails validation. The text is now
+"Write and remove the local connection credential in config" (58 characters); the declared
+permission and every other byte are unchanged. The transfer manifest records the new final
+SHA256; the original remains in PR14 history.
+
 ## Consolidation validation results
 
 - Rig Studio full suite after the preserved-development commit: **534 tests, OK**.
@@ -127,5 +137,6 @@ allowlisted files were separately verified against their initial committed blobs
 The first cloud transfer used `git archive` under Rig Studio's newline conversion;
 review found that its hashes described archive CRLF bytes rather than source blobs.
 The follow-up restoration reads each original blob directly and stores exact bytes,
-with only the explicit one-line Skill Lab fixture exception. The transfer manifest's
+with only the explicit one-line Skill Lab fixture exception and the later one-line Observer
+manifest correction. The transfer manifest's
 `original_blob_sha256` and `final_sha256` state this distinction unambiguously.
