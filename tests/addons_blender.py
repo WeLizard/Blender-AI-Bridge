@@ -96,6 +96,13 @@ def main():
             checks[name] = False
         except Exception:
             checks[name] = True
+    # the bridge's own trust settings (workspace folder, co-editing) are the owner's
+    from blender_ai_bridge import prefs as bridge_prefs
+    try:
+        addons.set_addon_preferences(module=bridge_prefs.PACKAGE, values={"live_coedit": True}, confirm=True)
+        checks["bridge_own_prefs_refused"] = False
+    except Exception as exc:
+        checks["bridge_own_prefs_refused"] = "owner" in str(exc)
 
     out = addons.call_addon_operator("bab_fake.add_empty", {"name": "FakeEmptyA"}, label="fake add")
     checks["operator_finished"] = out["result"] == ["FINISHED"]

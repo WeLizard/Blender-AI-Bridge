@@ -105,7 +105,7 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   persisting between calls. `overlay_draw`/`overlay_clear`/`overlay_list` draw agent proposals
   (mesh edges by index, segments, points, labels) without touching scene data or selection.
   `edit_journal` reports Edit Mode edge-selection and seam diffs polled once per second.
-  Headless `tests/agent_desk_blender.py`: 21/21 checks. Native 5.3 GUI check 2026-11-20: points
+  Headless `tests/agent_desk_blender.py`: 21/21 checks (32/32 with BAB-34/39 additions). Native 5.3 GUI check 2026-11-20: points
   and Cyrillic labels drawn over the owner's viewport (`screen.screenshot_area`), cleared after.
   Note: a plain add-on disable/enable reloads only the top module; submodules stay stale until
   they are dropped from `sys.modules` or Blender restarts.
@@ -117,6 +117,22 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   returns the bounded diff. `entry.module` is a string in 5.x, so names/versions/paths now come
   from `sys.modules`. Headless `tests/addons_blender.py` 16/16 (throwaway add-on in a temporary
   `BLENDER_USER_SCRIPTS`). Real Ctrl+Z after an add-on call is GUI-only and not tested headless.
+- [x] **BAB-38 Co-editing lease** (2026-11-20, 0.4.92). Every depsgraph event (any click in
+  Edit Mode) changes the scene revision, and undo/redo opened a new document epoch, so while the
+  owner worked an agent's lease failed with `STALE_OBSERVATION`/`LEASE_TARGET_CHANGED` almost
+  every time. New owner preference `live_coedit` (default off): the lease holder's revision is
+  rebased to the live one at acquire and before each write (`coedit_rebases` in the lease
+  status), Ctrl+Z only marks the scene changed. Exclusivity between agents, credentials, expiry
+  and document/scene targets are unchanged; file load still invalidates. Agents cannot change
+  the bridge's own preferences through `set_addon_preferences`. Portable tests in
+  `tests/test_s3_authority.py` (28/28), `tests/addons_blender.py` 17/17.
+- [x] **BAB-39 Built-in ws_lib** (2026-11-20, 0.4.92). `addon/blender_ai_bridge/ws_lib/` ships
+  modules that `ws.load(name)` falls back to when the workspace folder has no file of that name
+  (`ws.modules()` lists both). `seams`: islands with boundary-loop count (disk check),
+  `asymmetric`/`mark_mirror` seam symmetry, `show`/`show_islands`, non-blocking `trial` unwrap in a
+  background Blender (`unwrap_job`) with per-island area/conformal/flip metrics, and `heatmap`
+  through `overlay_draw` faces. Headless `tests/agent_desk_blender.py` 32/32 including a real
+  background unwrap. Used live on a 9856-face suit (81 islands, 10 non-disks found).
 - [ ] **BAB-29 Agent UX:** `outputSchema`, progressive tool discovery, actionable `remediation`,
   prompt-injection labeling, a benchmark suite, UI wait/receipts.
 

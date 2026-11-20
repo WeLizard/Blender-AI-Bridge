@@ -410,8 +410,8 @@ class _Server(http.server.ThreadingHTTPServer):
 
 def _install_revision_handlers():
     from bpy.app.handlers import persistent
-    for name, callback in (("load_pre",revision_context.invalidate),("undo_post",revision_context.invalidate),
-                           ("redo_post",revision_context.invalidate),("depsgraph_update_post",revision_context.notify)):
+    for name, callback in (("load_pre",revision_context.invalidate),("undo_post",revision_context.undo_changed),
+                           ("redo_post",revision_context.undo_changed),("depsgraph_update_post",revision_context.notify)):
         handlers=getattr(bpy.app.handlers,name)
         if callback not in handlers:handlers.append(persistent(callback))
 
@@ -485,6 +485,7 @@ def start():
     write_leases.MANAGER = write_leases.LeaseManager(principal_auth.AUTHORITY.validate)
     revision_context.initialize(principal_auth.AUTHORITY.host_epoch)
     _install_revision_handlers()
+    prefs.sync_runtime()
     thread = threading.Thread(target=server.serve_forever, name="blender-ai-bridge", daemon=True)
     thread.start()
     STATE["thread"] = thread
@@ -558,8 +559,8 @@ def unregister():
     stop()
     execution.clear()
     client_context.clear()
-    for name, callback in (("load_pre",revision_context.invalidate),("undo_post",revision_context.invalidate),
-                           ("redo_post",revision_context.invalidate),("depsgraph_update_post",revision_context.notify)):
+    for name, callback in (("load_pre",revision_context.invalidate),("undo_post",revision_context.undo_changed),
+                           ("redo_post",revision_context.undo_changed),("depsgraph_update_post",revision_context.notify)):
         handlers=getattr(bpy.app.handlers,name)
         if callback in handlers:handlers.remove(callback)
     if _TIMER is not None:

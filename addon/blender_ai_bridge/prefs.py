@@ -35,6 +35,17 @@ def _shared_gpu_set(_self,value):
     gpu_config.set_root(value)
 
 
+def _coedit_update(self, _context):
+    from . import write_leases
+    write_leases.set_coedit(self.live_coedit)
+
+
+def sync_runtime():
+    """Push preference values that pure modules read (no bpy there)."""
+    from . import write_leases
+    write_leases.set_coedit(bool(get("live_coedit", False)))
+
+
 class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
     bl_idname = PACKAGE
 
@@ -75,6 +86,16 @@ class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
         default="",
     )
 
+    live_coedit: BoolProperty(
+        name="Co-editing with agents",
+        description=(
+            "Keep working while an agent holds the write lease: your edits and Ctrl+Z no longer cancel its "
+            "lease, the agent writes on top of the live state. Agents still need a lease and cannot share it"
+        ),
+        default=False,
+        update=_coedit_update,
+    )
+
     candidate_storage_root: StringProperty(
         name="Candidate storage directory",
         description="Persistent candidate files; finish all jobs before changing, then restart Blender",
@@ -99,6 +120,9 @@ class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
         layout.prop(self, "agent_workspace_dir")
         if self.agent_workspace_dir:
             layout.label(text="Modules in the agent folder run unsandboxed in this Blender.", icon="ERROR")
+        layout.prop(self, "live_coedit")
+        if self.live_coedit:
+            layout.label(text="Agents write over your live edits; save copies of important files.", icon="INFO")
         from .tools import candidate_config
         try:
             candidate_config.get_root()

@@ -112,6 +112,45 @@ def main():
     agent_desk.journal_tick()
     checks["journal_idle_outside_edit"] = agent_desk.edit_journal()["watching"] is None
 
+    # ---- built-in ws_lib: seams module (islands, symmetry, trial unwrap, heatmap)
+    ws = agent_desk.WORKSPACE
+    checks["ws_lib_listed"] = "seams" in ws.modules()["builtin"]
+    s = ws.load("seams")
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=4, y_subdivisions=4, size=2, location=(0, 0, 0))
+    grid = bpy.context.active_object
+    grid.name = "SeamGrid"
+    checks["seams_plane_is_disk"] = [(r["faces"], r["disk"]) for r in s.islands("SeamGrid")] == [(16, True)]
+    me = grid.data
+    across = [e.index for e in me.edges
+              if all(abs(me.vertices[v].co.y) < 1e-6 for v in e.vertices)]
+    rows = s.islands("SeamGrid", cut=across)
+    checks["seams_cut_splits_in_two_disks"] = [(r["faces"], r["disk"]) for r in rows] == [(8, True), (8, True)]
+    one = next(e for e in me.edges if all(me.vertices[v].co.y < -0.1 for v in e.vertices))
+    one.use_seam = True
+    asym = s.asymmetric("SeamGrid")
+    checks["seams_asymmetric_found"] = asym["minus"] == [one.index] and asym["plus"] == [] and asym["no_partner"] == 0
+    marked = s.mark_mirror("SeamGrid")
+    after = s.asymmetric("SeamGrid")
+    checks["seams_mark_mirror"] = marked["count"] == 1 and after["minus"] == [] and after["plus"] == []
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, end_fill_type="NOTHING", location=(0, 4, 0))
+    bpy.context.active_object.name = "SeamTube"
+    tube = s.islands("SeamTube")
+    checks["seams_tube_not_disk"] = len(tube) == 1 and tube[0]["borders"] == 2 and not tube[0]["disk"]
+    job = s.trial("SeamGrid", cut=across)["job"]
+    import time as _time
+    deadline = _time.time() + 240
+    res = s.trial_result(job)
+    while res.get("running") and _time.time() < deadline:
+        _time.sleep(1)
+        res = s.trial_result(job)
+    checks["seams_trial_unwraps"] = (res.get("islands") == 2 and res.get("failed") == []
+                                     and all(r.get("area", 9) < 1.05 for r in res.get("rows", [])))
+    if not checks["seams_trial_unwraps"]:
+        print("AGENT_DESK_DEBUG trial", json.dumps(res)[:1500])
+    heat = s.heatmap(job, "SeamGrid")
+    checks["seams_heatmap_faces"] = heat["triangles"] == 32
+    agent_desk.overlay_clear()
+
     print("AGENT_DESK_CHECKS " + json.dumps(checks, sort_keys=True))
     failed = [name for name, ok in checks.items() if not ok]
     if failed:

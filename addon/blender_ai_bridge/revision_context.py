@@ -120,5 +120,12 @@ def invalidate(*_args):
     if TRACKER is not None:TRACKER.invalidate()
     if write_leases.MANAGER is not None:write_leases.MANAGER.invalidate()
 
+def undo_changed(*_args):
+    """Undo/redo: a new document epoch closes leases, except in owner-enabled co-editing,
+    where the owner's Ctrl+Z only marks the scene changed (the next write rebases)."""
+    from . import write_leases
+    if write_leases.COEDIT:notify()
+    else:invalidate()
+
 def notify(*_args):
     if TRACKER is not None:TRACKER.notify()

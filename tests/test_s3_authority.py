@@ -216,6 +216,26 @@ class LeaseCore(unittest.TestCase):
             self.manager.begin(self.a,context,{**self.target,'revision':'manual'})
         self.now[0]+=10
         with self.assertRaisesRegex(ValueError,'LEASE_EXPIRED'):self.manager.begin(self.a,context,self.target)
+    def test_coedit_rebases_owner_edits_but_keeps_exclusivity_and_targets(self):
+        self.mod.set_coedit(True)
+        try:
+            public=self.manager.acquire(self.a,{**self.target,'revision':'owner-moved'},'revision',5,'nonce')
+            self.assertEqual(public['coedit_rebases'],1)
+            context=self.context()
+            receipt=self.manager.begin(self.a,context,{**self.target,'revision':'owner-again'})
+            self.manager.finish(receipt,{**self.target,'revision':'after-agent'})
+            self.manager.begin(self.a,context,{**self.target,'revision':'owner-third'})
+            self.assertEqual(self.manager.status()['coedit_rebases'],3)
+            with self.assertRaisesRegex(ValueError,'LEASE_HELD'):self.acquire(self.b,'other')
+            with self.assertRaisesRegex(ValueError,'LEASE_TARGET_CHANGED'):
+                self.manager.begin(self.a,context,{**self.target,'document_epoch':'reloaded'})
+            with self.assertRaisesRegex(ValueError,'LEASE'):self.manager.begin(self.b,context,self.target)
+        finally:
+            self.mod.set_coedit(False)
+    def test_coedit_off_by_default(self):
+        self.assertFalse(self.mod.COEDIT)
+        with self.assertRaisesRegex(ValueError,'STALE_OBSERVATION'):
+            self.manager.acquire(self.a,{**self.target,'revision':'owner-moved'},'revision',5,'nonce')
 
 class PrivateSecrets(unittest.TestCase):
     def test_private_adapter_never_places_secret_in_public_result_or_proxy_output(self):

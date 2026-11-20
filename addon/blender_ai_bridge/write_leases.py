@@ -13,6 +13,14 @@ META_KEY='blender_ai_bridge/write_context'
 _CONTEXT=ContextVar('bridge_write_context',default=None)
 _NONCE=ContextVar('bridge_acquire_nonce',default=None)
 MANAGER=None
+# Owner opt-in (preference live_coedit): the human keeps editing while an agent holds the
+# lease. Human edits then rebase the lease revision instead of failing as STALE_OBSERVATION;
+# exclusivity between agents, credentials, expiry and scene/document targets stay enforced.
+COEDIT=False
+
+def set_coedit(value):
+    global COEDIT
+    COEDIT=bool(value)
 
 @contextmanager
 def scope(context,nonce=None):
@@ -50,7 +58,9 @@ class LeaseManager:
         if item['closed'] and not item['inflight']:self._lease=None
 
     def _public(self,item):
-        return {key:item[key] for key in ('lease_id','principal_id','host_epoch','document_epoch','scene_id','revision','deadline')}
+        public={key:item[key] for key in ('lease_id','principal_id','host_epoch','document_epoch','scene_id','revision','deadline')}
+        if item.get('rebases'):public['coedit_rebases']=item['rebases']
+        return public
 
     def acquire(self,principal,target,expected_revision,ttl_seconds,nonce):
         ttl=self._ttl(ttl_seconds)
@@ -68,10 +78,13 @@ class LeaseManager:
             if self._lease is not None:raise ValueError('LEASE_HELD')
             if len(self._receipts)>=128:raise ValueError('LEASE_RECEIPT_CAPACITY')
             if target['host_epoch']!=principal['host_epoch']:raise ValueError('LEASE_HOST_CHANGED')
-            if target['revision']!=expected_revision:raise ValueError('STALE_OBSERVATION')
+            rebases=0
+            if target['revision']!=expected_revision:
+                if not COEDIT:raise ValueError('STALE_OBSERVATION')
+                rebases=1
             item={**target,'principal':dict(principal),'principal_id':principal['principal_id'],
                   'lease_id':uuid.uuid4().hex,'token':secrets.token_urlsafe(32),'deadline':self.clock()+ttl,
-                  'inflight':0,'closed':False}
+                  'inflight':0,'closed':False,'rebases':rebases}
             self._lease=item
             public=self._public(item)
             self._receipts[key]={'signature':signature,'public':dict(public),'item':item}
@@ -108,7 +121,9 @@ class LeaseManager:
             if self._lease is not item:raise ValueError('LEASE_EXPIRED')
             if any(target.get(key)!=item[key] for key in ('host_epoch','document_epoch','scene_id')):raise ValueError('LEASE_TARGET_CHANGED')
             if target['revision']!=item['revision'] or context.get('expected_revision')!=item['revision']:
-                raise ValueError('STALE_OBSERVATION')
+                if not COEDIT:raise ValueError('STALE_OBSERVATION')
+                # Co-editing: the change came from the owner (the lease is exclusive among agents).
+                item['revision']=target['revision'];item['rebases']=item.get('rebases',0)+1
             if len(self._inflight)>=64:raise ValueError('LEASE_INFLIGHT_CAPACITY')
             receipt=object();self._inflight[receipt]=item;item['inflight']+=1
             return receipt

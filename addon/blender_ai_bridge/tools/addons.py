@@ -302,7 +302,13 @@ def inspect_addon(module="", query="", limit=80):
 
 def set_addon_preferences(module, values, confirm=False):
     """Write add-on preference values. Refuses without confirm=true; secrets cannot be written."""
+    from .. import prefs as bridge_prefs
+    own = bridge_prefs.PACKAGE
+    if str(module or "") in (own, own.rsplit(".", 1)[-1]):
+        raise ToolError("The bridge's own preferences are the owner's trust settings; ask the owner to change them")
     resolved = _resolve_module(module, "")
+    if resolved == own:
+        raise ToolError("The bridge's own preferences are the owner's trust settings; ask the owner to change them")
     entry = bpy.context.preferences.addons.get(resolved)
     prefs = entry.preferences if entry is not None else None
     if prefs is None:

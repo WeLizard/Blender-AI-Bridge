@@ -190,6 +190,18 @@ lines (1752 segments) and per-face fills (17008 triangles, UV stretch heatmap) w
 drawing correctly over an 9856-face mesh in Edit Mode, depth-tested. Do not claim the workspace is a sandbox: enabling a
 folder is the owner's trust decision.
 
+## Co-editing lease and ws_lib (0.4.92)
+
+`live_coedit` is an owner preference, off by default. When on, the owner's edits and Ctrl+Z no
+longer cancel an agent's lease: the revision is rebased before each write and counted in
+`coedit_rebases`. The agent therefore writes over whatever the owner did a moment ago; scripts
+must read live data inside the script, not reuse an earlier observation. Verified by portable
+lease tests and live use; a simultaneous owner drag during an agent write is not tested.
+Built-in `ws_lib/seams` needs the workspace folder (jobs are written there); its trial unwrap
+starts a background Blender with the owner's user preferences, so other add-ons print their
+own start-up errors into the job log. Mirror matching uses local coordinates with 1e-4 tolerance
+and reports seams with no mirror edge as `no_partner` instead of guessing.
+
 ## Shared GPU admission (0.4.86)
 
 Opt-in family coordination is implemented for participating Bridge workers and verified by portable scheduler, worker, recovery and admission tests. The scoped isolated synthetic native acceptance passed; normal-profile activation remains an owner action. This is not machine-wide GPU exclusion: manual UI, foreign processes and unintegrated async/Comfy/CV submit paths are not coordinated; those unintegrated paths are denied by the configured worker-admission guard. Shared roots require explicit configuration and restart after change. Prior work without owned technical completion proof remains a blocker; local incomplete inventory cannot invent a family-wide job. Running/unknown work has no TTL release, and archives are retained without automatic GC. Details and bounds: [SHARED_GPU](SHARED_GPU.md). Phase C principal and write-lease rules are specified in [S3 authority](S3_AUTHORITY.md); portable coverage does not establish GUI interaction or owner-profile activation.

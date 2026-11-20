@@ -285,7 +285,7 @@ scripts get `ws`. Keep your helper library as `.py` files in that folder and sen
 short calls instead of pasting the library into every script:
 
 ```json
-{"name": "execute_bpy_script", "arguments": {"code": "t = ws.load('seams')\nresult = t.check_islands('Suit')", "no_undo": true}}
+{"name": "execute_bpy_script", "arguments": {"code": "s = ws.load('seams')\nresult = s.islands('Suit')", "no_undo": true}}
 ```
 
 - `ws.load(name)` imports `<folder>/<name>.py` with full Python (not sandboxed),
@@ -295,6 +295,17 @@ short calls instead of pasting the library into every script:
   between calls until the add-on reloads.
 - Without the folder `ws` is absent; do not ask the owner to enable it silently —
   it is a trust decision.
+- Built-in modules from the add-on's `ws_lib` load when the folder has no file of that
+  name; `ws.modules()` lists both. `seams` (all functions take `obj`, default active):
+  `islands(obj, cut=None)` → rows with `faces`, `borders`, `disk` (not a disk = cut more);
+  `asymmetric(obj, axis=1)` → one-sided seams; `mark_mirror(obj)` writes their mirror
+  seams (only on the owner's word); `show(ids, obj)`; `trial(obj)` → `{"job"}` at once,
+  then `trial_result(job)` (`running` until done; island `area` stretch, `conf`, `bad2`,
+  `flipped`, `worst`) and `heatmap(job, obj)` (red stretched, blue squashed).
+- Co-editing: if the owner enabled **Co-editing with agents** (`live_coedit`), their
+  edits do not cancel your lease; read live data inside the script. Without it a
+  `STALE_OBSERVATION` while the owner works means: observe and acquire again. You
+  cannot change the bridge's own preferences; ask the owner.
 
 Show proposals without overwriting the owner's selection:
 

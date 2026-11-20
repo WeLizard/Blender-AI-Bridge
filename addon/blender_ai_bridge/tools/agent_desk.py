@@ -7,6 +7,8 @@ Workspace — the owner points the add-on at one folder (preference
 file changes), ``ws.read_json/write_json/read_text/write_text`` stay inside the
 folder, and ``ws.state`` persists between calls until the add-on reloads. Workspace
 modules are NOT sandboxed: enabling the folder is the owner's trust decision.
+Modules shipped in the add-on's ``ws_lib`` folder (``seams``: islands, symmetry, trial
+unwrap, stretch heatmap) load the same way when the workspace has no file of that name.
 
 Overlay — agent proposals drawn over the 3D viewport (lines, points, labels).
 Drawing does not touch scene data, selection, undo or the saved file.
@@ -38,6 +40,7 @@ MAX_TEXT_BYTES = 8 * 1024 * 1024
 JOURNAL_SIZE = 400
 JOURNAL_IDS = 4000
 JOURNAL_MAX_EDGES = 300000
+LIB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ws_lib")
 
 
 # ---------------------------------------------------------------- workspace
@@ -73,22 +76,37 @@ class Workspace:
             raise ValueError("AGENT_WORKSPACE_PATH: path escapes the workspace")
         return full
 
-    def load(self, name):
+    def module_file(self, name):
+        """<workspace>/<name>.py, else the add-on's built-in ws_lib/<name>.py."""
         name = str(name)
         if not name.replace("_", "").isalnum():
             raise ValueError("AGENT_WORKSPACE_MODULE: module name must be [A-Za-z0-9_]")
         file = self.path(name + ".py")
-        if not os.path.isfile(file):
-            raise FileNotFoundError("AGENT_WORKSPACE_MODULE: no " + name + ".py in the workspace")
+        if os.path.isfile(file):
+            return file
+        builtin = os.path.join(LIB_DIR, name + ".py")
+        if os.path.isfile(builtin):
+            return builtin
+        raise FileNotFoundError("AGENT_WORKSPACE_MODULE: no " + name + ".py in the workspace or ws_lib")
+
+    def modules(self):
+        """Loadable module names: workspace files first, then built-in ws_lib."""
+        own = sorted(f[:-3] for f in os.listdir(self.root()) if f.endswith(".py"))
+        lib = sorted(f[:-3] for f in os.listdir(LIB_DIR) if f.endswith(".py")) if os.path.isdir(LIB_DIR) else []
+        return {"workspace": own, "builtin": [n for n in lib if n not in own]}
+
+    def load(self, name):
+        name = str(name)
+        file = self.module_file(name)
         mtime = os.path.getmtime(file)
         cached = self._modules.get(name)
-        if cached and cached[0] == mtime:
+        if cached and cached[0] == (file, mtime):
             return cached[1]
         spec = importlib.util.spec_from_file_location("bab_ws_" + name, file)
         module = importlib.util.module_from_spec(spec)
         module.ws = self
         spec.loader.exec_module(module)
-        self._modules[name] = (mtime, module)
+        self._modules[name] = ((file, mtime), module)
         return module
 
     def read_text(self, rel):

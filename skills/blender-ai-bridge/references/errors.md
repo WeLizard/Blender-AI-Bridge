@@ -22,7 +22,7 @@ different fix.
 | `INVALID_INPUT` | Schema or argument violation | Read `details.violations`; fix the field path, remove extra keys, use the strict shape. |
 | `SESSION_NOT_FOUND` | `observe_scene` used an unregistered session | Call `get_capabilities` with the same `session_id`, then retry once. |
 | `OBSERVATION_NOT_FOUND` | Unknown or evicted observation id | Re-observe; do not synthesize an id. |
-| `STALE_OBSERVATION` | Scene revision changed after capture | Re-observe. Never pass `allow_stale` for exact claims unless the user explicitly wants it. |
+| `STALE_OBSERVATION` | Scene revision changed after capture | Re-observe. Never pass `allow_stale` for exact claims unless the user explicitly wants it. For a write lease while the owner keeps editing, retry observe+acquire, or ask the owner to enable `live_coedit`. |
 | `SNAPSHOT_GEOMETRY_UNAVAILABLE` | Exact query needs frozen geometry, but this observation has none or exceeded the capture bound | Capture a new `immutable_snapshot` observation, or use live mode and state the limitation. |
 | `OBJECT_NOT_FOUND` | Name/uid is absent in the observation scene | Re-list objects; names can gain `.001` suffixes. Prefer stable ids. |
 | `MATERIAL_NOT_FOUND` | Material name is absent | List material slots with `inspect_material(object_id=...)`; use the exact name. |
