@@ -133,6 +133,15 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   background Blender (`unwrap_job`) with per-island area/conformal/flip metrics, and `heatmap`
   through `overlay_draw` faces. Headless `tests/agent_desk_blender.py` 32/32 including a real
   background unwrap. Used live on a 9856-face suit (81 islands, 10 non-disks found).
+- [x] **BAB-40 UI stalls while the owner edits** (2026-11-20, 0.4.93). The presence record was
+  refreshed after depsgraph events (at most once per second) and computed a full scene
+  fingerprint each time: 814 ms on a 10-object scene with three 4K maps, so Blender froze about
+  every second during Edit Mode work. Presence now reports the last computed revision plus
+  `scene_changed_since_revision` without fingerprinting (`RevisionTracker.peek`). The fingerprint
+  reads pixels only of dirty, generated or packed images (reading `image.pixels` copies the
+  whole buffer, ~60 ms per 4K map). Tests: presence_blender (fingerprint call counter),
+  slot_dirty_images_blender, agent_desk, test_s3_authority. Remaining cost: mesh hashing in
+  `render._scene_revision` (~600 ms on that scene) still runs once per agent write.
 - [ ] **BAB-29 Agent UX:** `outputSchema`, progressive tool discovery, actionable `remediation`,
   prompt-injection labeling, a benchmark suite, UI wait/receipts.
 

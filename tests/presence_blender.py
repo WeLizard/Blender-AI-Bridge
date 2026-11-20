@@ -48,15 +48,24 @@ def main():
     bpy.ops.mesh.primitive_cube_add()
     cube = bpy.context.active_object
     cube.name = "PresenceCube"
+    # presence must never fingerprint the scene itself (it runs after every depsgraph event)
+    calls = []
+    real_fp = revision_context.TRACKER.fingerprint
+    revision_context.TRACKER.fingerprint = lambda scene: calls.append(1) or real_fp(scene)
+    settle(presence)
+    checks["no_revision_before_observe"] = read()["scene_revision"] is None
+    observed = revision_context.observe()["revision"]
+    calls.clear()
     settle(presence)
     data = read()
+    checks["presence_does_not_fingerprint"] = calls == []
     checks["no_token"] = "token" not in data
     checks["pid_port_fields"] = data["pid"] == os.getpid() and "port" in data
     checks["mode_object"] = data["mode"] == "OBJECT"
     checks["active_object"] = data["active_object"] == {"name": "PresenceCube", "type": "MESH"}
     checks["selected"] = data["selected"] == ["PresenceCube"] and data["selected_count"] == 1
     checks["scene_frame"] = data["scene"] == bpy.context.scene.name and data["frame"] == bpy.context.scene.frame_current
-    checks["revision_string"] = isinstance(data["scene_revision"], str) and len(data["scene_revision"]) > 0
+    checks["revision_is_last_observed"] = data["scene_revision"] == observed and data["scene_changed_since_revision"] is False
     checks["lease_free"] = data["lease"] is None or data["lease"].get("state") == "free"
     checks["running_jobs_shape"] = set(data["running_jobs"]) == {"render", "comfy"}
     checks["dirty_images_empty"] = data["dirty_images"] == []
@@ -87,10 +96,13 @@ def main():
     checks["dirty_false_after_save"] = data["dirty"] is False
 
     cube.location.x += 1.0
+    revision_context.notify()  # the server installs this as a depsgraph_update_post handler
     settle(presence)
     # Background Blender never maintains bpy.data.is_dirty (probed: add/rename/mesh edit all leave it False);
     # the GUI session is authoritative for this field, so headless can only assert platform equality.
     checks["dirty_matches_platform"] = read()["dirty"] == bool(bpy.data.is_dirty)
+    checks["changed_flag_after_edit"] = read()["scene_changed_since_revision"] is True
+    checks["still_no_fingerprint"] = calls == []
 
     stamp = presence_path().stat().st_mtime_ns
     presence.request_update()

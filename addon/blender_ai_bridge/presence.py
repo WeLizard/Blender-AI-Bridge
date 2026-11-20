@@ -74,10 +74,12 @@ def snapshot():
     active = bpy.context.active_object
     selected = bpy.context.selected_objects
     filepath = bpy.data.filepath
+    # Never fingerprint here: this runs after depsgraph events (every click while the owner
+    # edits) and a full fingerprint stalls the UI for up to a second on heavy scenes.
     try:
-        revision = revision_context.observe()["revision"]
+        revision, changed = revision_context.TRACKER.peek()
     except Exception:
-        revision = None
+        revision, changed = None, True
     manager = write_leases.MANAGER
     return {
         "updated_at": time.time(),
@@ -96,6 +98,7 @@ def snapshot():
         "selected_count": len(selected),
         "edited_objects": _names(bpy.context.objects_in_mode)[:MAX_NAMES],
         "scene_revision": revision,
+        "scene_changed_since_revision": changed,
         "lease": manager.status() if manager is not None else None,
         "running_jobs": _running_jobs(),
         "dirty_images": [image.name for image in bpy.data.images if image.is_dirty][:MAX_NAMES],

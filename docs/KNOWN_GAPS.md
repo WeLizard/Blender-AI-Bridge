@@ -202,6 +202,15 @@ starts a background Blender with the owner's user preferences, so other add-ons 
 own start-up errors into the job log. Mirror matching uses local coordinates with 1e-4 tolerance
 and reports seams with no mirror edge as `no_partner` instead of guessing.
 
+## Scene fingerprint cost (0.4.93)
+
+Presence no longer fingerprints; its `scene_revision` is the last one an agent call computed and
+may be `null` before the first call, with `scene_changed_since_revision` as a hint only. The write
+fingerprint skips pixel sampling for clean file-backed images (path, size, source and flags only);
+a change made while an image was dirty and then saved between two agent calls is caught only by
+the depsgraph epoch, not by pixels. Mesh coordinate hashing still costs ~0.6 s per agent write on
+a 10k-face character scene; it is not on the owner's editing path.
+
 ## Shared GPU admission (0.4.86)
 
 Opt-in family coordination is implemented for participating Bridge workers and verified by portable scheduler, worker, recovery and admission tests. The scoped isolated synthetic native acceptance passed; normal-profile activation remains an owner action. This is not machine-wide GPU exclusion: manual UI, foreign processes and unintegrated async/Comfy/CV submit paths are not coordinated; those unintegrated paths are denied by the configured worker-admission guard. Shared roots require explicit configuration and restart after change. Prior work without owned technical completion proof remains a blocker; local incomplete inventory cannot invent a family-wide job. Running/unknown work has no TTL release, and archives are retained without automatic GC. Details and bounds: [SHARED_GPU](SHARED_GPU.md). Phase C principal and write-lease rules are specified in [S3 authority](S3_AUTHORITY.md); portable coverage does not establish GUI interaction or owner-profile activation.

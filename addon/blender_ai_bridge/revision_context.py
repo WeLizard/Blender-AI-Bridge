@@ -48,7 +48,17 @@ class RevisionTracker:
         if force_own_change or row['dirty'] or (row['fingerprint'] is not None and fingerprint!=row['fingerprint']):row['epoch']+=1
         row['fingerprint']=fingerprint;row['dirty']=False
         revision=blake2b(json.dumps([self.document_epoch,row['scene_id'],row['epoch'],fingerprint],separators=(',',':')).encode(),digest_size=16).hexdigest()
+        row['revision']=revision
         return {'host_epoch':self.host_epoch,'document_epoch':self.document_epoch,'scene_id':row['scene_id'],'revision':revision}
+
+    def peek(self,scene_id=None):
+        """Last computed revision without fingerprinting (which costs ~1 s on heavy scenes).
+        Returns (revision or None, changed_since): changed_since means a depsgraph event or
+        epoch change happened after that revision, so it is only a hint, never write evidence."""
+        scene=self.resolve(scene_id)
+        row=next((row for row in self._rows.values() if row['uid']==scene.session_uid),None)
+        if row is None or 'revision' not in row:return None,True
+        return row['revision'],bool(row['dirty'])
 
     def notify(self):
         # Depsgraph events have no trustworthy author. Even equal bounded
@@ -92,10 +102,17 @@ def _fingerprint(scene,receipt=None):
             for key in islice(iter(obj.keys()),32):
                 digest.update(json.dumps([key,_bounded(obj.get(key))],sort_keys=True,default=str).encode())
         for image in islice(iter(bpy.data.images),32):
-            pixels=image.pixels;count=len(pixels)
-            step=max(1,count//16)
-            sample=[float(value) for value in pixels[0:min(count,16*step):step]] if count else []
-            digest.update(json.dumps([image.name,tuple(image.size),count,sample]).encode())
+            # Reading image.pixels copies the whole buffer (~60 ms per 4K map), so pixels are
+            # sampled only for images edited in memory (dirty) or generated/packed ones; clean
+            # file-backed images contribute path, size and flags. Depsgraph events still bump
+            # the epoch independently of this fingerprint.
+            evidence=[image.name,tuple(image.size),image.source,image.filepath_raw,bool(image.is_dirty),
+                      image.packed_file is not None]
+            if image.is_dirty or image.source=='GENERATED' or image.packed_file is not None:
+                pixels=image.pixels;count=len(pixels)
+                step=max(1,count//16)
+                evidence.append([float(value) for value in pixels[0:min(count,16*step):step]] if count else [])
+            digest.update(json.dumps(evidence).encode())
     if eligible and context_key()==before:
         receipt.update(standard)
     return digest.hexdigest()
