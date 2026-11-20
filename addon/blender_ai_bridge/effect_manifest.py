@@ -39,6 +39,8 @@ _declare('slot_measure',('live_read',),('reader','writer','admin'),target='manag
 _declare('''set_operation_lease write_lease_acquire write_lease_renew write_lease_release''',('authority_control',))
 _declare('recovery_preview recovery_apply',('authority_control',),('admin',),target='recovery_storage')
 _declare('write_lease_status',('authority_control',),('reader','writer','admin'))
+_declare('overlay_list edit_journal',('live_read',),('reader','writer','admin'))
+_declare('overlay_draw overlay_clear',('transient_live_write',))
 MANIFEST=MappingProxyType(_ROWS)
 CHILD_ALLOWED=frozenset('''get_capabilities scene_overview scene_hierarchy get_object_details list_scene_meshes inspect_object inspect_rig inspect_geometry inspect_animation inspect_deformation inspect_assembly
 inspect_spatial_constraints measure_groups scene_graph_query inspect_evaluated_mesh inspect_uv_map inspect_mesh_seams inspect_uv_metrics inspect_uv_overlap inspect_material inspect_node_tree

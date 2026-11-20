@@ -75,6 +75,7 @@ orient -> observe -> inspect -> plan -> mutate (small) -> diff -> re-observe -> 
 | Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations` |
 | Observation | `observe_scene`, `capture_views`, `crop_observation`, `transform_observation`, `pick_surface`, `compare_observations`, `plan_next_view`, `validate_task_result` |
 | Editing | `execute_bpy_script`, `call_addon_operator`, `list_addons`, `inspect_addon`, `move_groups` |
+| Agent desk | `ws` in scripts (owner-enabled folder), `overlay_draw`, `overlay_clear`, `overlay_list`, `edit_journal` — see [tools](references/tools.md#agent-desk) |
 | Visual | `render_viewport`, `render_scene_image`, `view_image`, `place_camera` |
 | GUI viewport | `viewport_state`, `viewport_frame`, `viewport_navigate` |
 | Semantic UI | `ui_context`, `ui_observe`, `ui_act`, `ui_call_status` |

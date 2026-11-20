@@ -165,6 +165,18 @@ items is queued in [TASKS](TASKS.md).
   `SCENE_NOT_FOUND`. Operator-heavy tools may still use the window scene. Blender UI
   instance/session/release binding is still not implemented.
 
+## Agent desk (BAB-31, headless-verified)
+
+Implemented and verified headless (`tests/agent_desk_blender.py`, 21/21): the
+`agent_workspace_dir` preference gives `execute_bpy_script` a `ws` object (modules from
+that folder run with full, unsandboxed Python; `ws` file I/O is confined to the folder;
+`ws.state` persists until the add-on reloads); `overlay_draw`/`overlay_clear`/`overlay_list`
+store agent drawing layers without scene, selection or undo changes; `edit_journal`
+returns Edit Mode edge-selection and seam diffs polled once per second (meshes above
+300k edges are skipped; changes inside one second merge). Not yet verified: the GPU draw
+handler in a native GUI session. Do not claim the workspace is a sandbox: enabling a
+folder is the owner's trust decision.
+
 ## Shared GPU admission (0.4.86)
 
 Opt-in family coordination is implemented for participating Bridge workers and verified by portable scheduler, worker, recovery and admission tests. The scoped isolated synthetic native acceptance passed; normal-profile activation remains an owner action. This is not machine-wide GPU exclusion: manual UI, foreign processes and unintegrated async/Comfy/CV submit paths are not coordinated; those unintegrated paths are denied by the configured worker-admission guard. Shared roots require explicit configuration and restart after change. Prior work without owned technical completion proof remains a blocker; local incomplete inventory cannot invent a family-wide job. Running/unknown work has no TTL release, and archives are retained without automatic GC. Details and bounds: [SHARED_GPU](SHARED_GPU.md). Phase C principal and write-lease rules are specified in [S3 authority](S3_AUTHORITY.md); portable coverage does not establish GUI interaction or owner-profile activation.

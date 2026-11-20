@@ -278,6 +278,39 @@ Missing evidence returns `unverified` / partial.
   and destructive `wm` operators. It is an accident guard, not a sandbox.
 - Prefer the data API. If an operator is required, check its poll/context first.
 
+## Agent desk
+
+Only when the owner set **Agent workspace folder** in the add-on preferences,
+scripts get `ws`. Keep your helper library as `.py` files in that folder and send
+short calls instead of pasting the library into every script:
+
+```json
+{"name": "execute_bpy_script", "arguments": {"code": "t = ws.load('seams')\nresult = t.check_islands('Suit')", "no_undo": true}}
+```
+
+- `ws.load(name)` imports `<folder>/<name>.py` with full Python (not sandboxed),
+  cached until the file changes; the module sees `ws` as a global.
+- `ws.read_json/write_json/read_text/write_text(rel)` work only inside the folder
+  (absolute paths and `..` are refused, 8 MB limit). `ws.state` is a dict kept
+  between calls until the add-on reloads.
+- Without the folder `ws` is absent; do not ask the owner to enable it silently —
+  it is a trust decision.
+
+Show proposals without overwriting the owner's selection:
+
+```json
+{"name": "overlay_draw", "arguments": {"layer": "proposed_seams", "object": "Suit", "edges": [12, 13, 14], "color": [1, 0.4, 0.1], "labels": [{"at": [0, 0.1, 0.5], "text": "island 7: stretch 3.2"}]}}
+{"name": "overlay_clear", "arguments": {"layer": "proposed_seams"}}
+{"name": "edit_journal", "arguments": {"since": 0}}
+```
+
+- `overlay_draw` resolves edge indices from live Edit Mode data, lifts lines along
+  normals (`lift`, metres) and depth-tests unless `xray`. UI only: no scene, selection
+  or undo change; layers disappear when the add-on reloads. Needs a write lease.
+- `edit_journal` lists what changed in Edit Mode since `since`: edge selection and seam
+  `added`/`removed` indices with world bounding boxes. It polls once per second, so
+  quick changes merge; keep `last_seq` and pass it next time.
+
 ## GUI viewport
 
 ```json

@@ -310,7 +310,9 @@ def _run_one(code, index):
     error_traceback = None
     result = None
     try:
-        namespace = sandbox.run(code, capture_print, max_bytes=prefs.max_script_bytes())
+        from . import agent_desk
+        namespace = sandbox.run(code, capture_print, max_bytes=prefs.max_script_bytes(),
+                                extra_globals=agent_desk.script_globals())
         if "result" in namespace:
             result = _json_safe(namespace["result"])
     except sandbox.SandboxError as exc:

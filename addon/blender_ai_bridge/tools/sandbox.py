@@ -110,8 +110,10 @@ def safe_builtins(print_fn):
     return namespace
 
 
-def run(code, print_fn, max_bytes=32 * 1024):
+def run(code, print_fn, max_bytes=32 * 1024, extra_globals=None):
     tree = validate(code, max_bytes=max_bytes)
     globals_dict = {"__builtins__": safe_builtins(print_fn), "__name__": "__agent__"}
+    # Owner-enabled trusted helpers (e.g. agent_desk ``ws``); their own code is not gated.
+    globals_dict.update(extra_globals or {})
     exec(compile(tree, "<agent>", "exec"), globals_dict)
     return globals_dict

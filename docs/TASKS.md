@@ -83,5 +83,13 @@ roadmap stage is in brackets. Order inside a section is not a priority.
 - [ ] **BAB-27 One script for all portable tests and conformance** (CI-like), with run counts.
 - [ ] **BAB-28 0.5/1.0 release criteria and packaging** — proposed gates are in
   [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
+- [~] **BAB-31 Agent desk** (`tools/agent_desk.py`, 2026-11-20). Owner-trusted workspace folder
+  (`agent_workspace_dir` preference) gives `execute_bpy_script` a `ws` object: full-Python modules
+  loaded from that folder and cached until they change, file I/O confined to it, `ws.state`
+  persisting between calls. `overlay_draw`/`overlay_clear`/`overlay_list` draw agent proposals
+  (mesh edges by index, segments, points, labels) without touching scene data or selection.
+  `edit_journal` reports Edit Mode edge-selection and seam diffs polled once per second.
+  Headless `tests/agent_desk_blender.py`: 21/21 checks. Open: native check of the GPU draw
+  handler in a GUI session.
 - [ ] **BAB-29 Agent UX:** `outputSchema`, progressive tool discovery, actionable `remediation`,
   prompt-injection labeling, a benchmark suite, UI wait/receipts.

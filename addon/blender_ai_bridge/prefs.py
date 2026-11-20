@@ -65,6 +65,16 @@ class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
         max=256,
     )
 
+    agent_workspace_dir: StringProperty(
+        name="Agent workspace folder",
+        description=(
+            "Trusted folder: execute_bpy_script gets `ws`, which imports .py modules from here with full Python "
+            "and reads/writes files only inside it. Empty disables it. Only point it at a folder you trust"
+        ),
+        subtype="DIR_PATH",
+        default="",
+    )
+
     candidate_storage_root: StringProperty(
         name="Candidate storage directory",
         description="Persistent candidate files; finish all jobs before changing, then restart Blender",
@@ -86,6 +96,9 @@ class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
         layout.prop(self, "preferred_port")
         layout.prop(self, "request_timeout")
         layout.prop(self, "max_script_kb")
+        layout.prop(self, "agent_workspace_dir")
+        if self.agent_workspace_dir:
+            layout.label(text="Modules in the agent folder run unsandboxed in this Blender.", icon="ERROR")
         from .tools import candidate_config
         try:
             candidate_config.get_root()
