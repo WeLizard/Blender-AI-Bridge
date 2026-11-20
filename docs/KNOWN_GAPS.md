@@ -165,7 +165,7 @@ items is queued in [TASKS](TASKS.md).
   `SCENE_NOT_FOUND`. Operator-heavy tools may still use the window scene. Blender UI
   instance/session/release binding is still not implemented.
 
-## Agent desk (BAB-31, headless-verified)
+## Agent desk (BAB-31)
 
 Implemented and verified headless (`tests/agent_desk_blender.py`, 21/21): the
 `agent_workspace_dir` preference gives `execute_bpy_script` a `ws` object (modules from
@@ -173,8 +173,9 @@ that folder run with full, unsandboxed Python; `ws` file I/O is confined to the 
 `ws.state` persists until the add-on reloads); `overlay_draw`/`overlay_clear`/`overlay_list`
 store agent drawing layers without scene, selection or undo changes; `edit_journal`
 returns Edit Mode edge-selection and seam diffs polled once per second (meshes above
-300k edges are skipped; changes inside one second merge). Not yet verified: the GPU draw
-handler in a native GUI session. Do not claim the workspace is a sandbox: enabling a
+300k edges are skipped; changes inside one second merge). The GPU draw handler was seen
+working once in a native Blender 5.3 GUI session (points and labels); line drawing
+was not visually checked natively yet. Do not claim the workspace is a sandbox: enabling a
 folder is the owner's trust decision.
 
 ## Shared GPU admission (0.4.86)
