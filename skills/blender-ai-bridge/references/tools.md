@@ -771,10 +771,22 @@ model-estimated and must not be called native geometry.
 ```json
 {"name": "search_documentation", "arguments": {"query": "MCP tasks", "limit": 5}}
 {"name": "inspect_api", "arguments": {"kind": "operator", "name": "object.vertex_group_smooth"}}
-{"name": "list_addons", "arguments": {"query": "rig"}}
+{"name": "list_addons", "arguments": {"query": "rig", "include_disabled": true}}
 {"name": "inspect_addon", "arguments": {"module": "bl_ext.blender_org.rigify"}}
-{"name": "call_addon_operator", "arguments": {"operator": "rigify.generate", "arguments": {}}}
+{"name": "set_addon_preferences", "arguments": {"module": "bl_ext.blender_org.rigify", "values": {"show_expanded": true}}}
+{"name": "call_addon_operator", "arguments": {"operator": "rigify.generate", "arguments": {}, "label": "generate rig"}}
 ```
+
+- `list_addons(include_disabled=true)` also lists installed but disabled add-ons
+  (`enabled: false`). Enabling one is the owner's decision; ask, do not toggle it.
+- `inspect_addon` returns `preference_values` (keys that look like key/token/secret/password
+  are `{"redacted": true}`) and `docs`: module docstring, bl_info/manifest texts and a
+  bounded README. Read them before guessing how an add-on is used.
+- `set_addon_preferences` without `confirm: true` writes nothing and shows current vs
+  requested values — show that to the owner, then repeat with `confirm: true`. Secret and
+  read-only keys are refused. Values persist only when Blender saves user preferences.
+- `call_addon_operator` pushes an undo checkpoint (`label`, or `no_undo: true` to skip) and
+  returns `diff`/`changes_detected` like `execute_bpy_script`; it is recorded in operation history.
 
 `search_documentation` searches the bundled release docs by keyword and returns
 ranked file/line snippets with an all-terms-first, any-term fallback mode. It is

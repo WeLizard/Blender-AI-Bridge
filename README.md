@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.89 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 141 add-on + 6 proxy tools; 30-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
+| Legacy Blender AI Bridge 0.4.90 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 148 add-on + 6 proxy tools; 30-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -58,7 +58,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.89.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.90.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -128,9 +128,12 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `list_scene_meshes` | Stable mesh names, dimensions and face counts |
 | `inspect_api` | Live Blender 5.2 RNA: operator arguments, type properties/functions, 5.2 notes |
 | `search_documentation` | Local keyword search over bundled release docs with ranked file/line snippets |
-| `list_addons` | Enabled add-ons/extensions: modules, preference keys, operator prefixes |
-| `inspect_addon` | One add-on's operators, declared properties, required arguments |
-| `call_addon_operator` | Call an add-on operator with declared arguments and an optional editor context |
+| `list_addons` | Add-ons/extensions: modules, enabled flag, preference keys, operator prefixes; `include_disabled` for installed but disabled ones |
+| `inspect_addon` | One add-on's operators, declared properties, required arguments, preference values (secrets redacted) and bounded docs/README |
+| `set_addon_preferences` | Write add-on preference values only with `confirm=true`; secret and read-only keys refused |
+| `call_addon_operator` | Call an add-on operator with declared arguments and an optional editor context; undo checkpoint and bounded diff |
+| `overlay_draw` / `overlay_clear` / `overlay_list` | Agent drawing layers over the 3D viewport (edges, segments, points, labels); UI only |
+| `edit_journal` | Edit Mode edge-selection and seam changes, polled once per second |
 | `execute_bpy_script` | bpy execution with an accident guard, optional undo checkpoint and bounded diff; arbitrary Python can mutate even when `read_only=true` |
 | `rig_studio_command` | RigStudio's public versioned JSON API, including complete result/error and its own revision tokens |
 | `bridge_call_status` | Retrieve the outcome of a timed-out call without submitting its mutation again |
@@ -441,6 +444,8 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/operations_blender.py   # operation history
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/rules_blender.py        # local rules store
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/moodboard_blender.py    # local moodboard
+blender --background --disable-autoexec --python-exit-code 1 --python tests/agent_desk_blender.py  # workspace ws, overlay, edit journal
+BLENDER_USER_SCRIPTS=<tmp> blender --background --disable-autoexec --python-exit-code 1 --python tests/addons_blender.py  # disabled add-ons, prefs, docs, operator undo+diff
 # Historical/manual diagnostics only; S3 rejects deferred restore/open.
 # These are not current release gates:
 # python tests/restore_e2e.py

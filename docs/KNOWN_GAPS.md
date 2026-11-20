@@ -165,6 +165,16 @@ items is queued in [TASKS](TASKS.md).
   `SCENE_NOT_FOUND`. Operator-heavy tools may still use the window scene. Blender UI
   instance/session/release binding is still not implemented.
 
+## Add-on access (BAB-32, 0.4.90)
+
+Implemented and verified headless (`tests/addons_blender.py`, 16/16, throwaway add-on in a
+temporary `BLENDER_USER_SCRIPTS`): disabled installed add-ons are listed with `enabled=false`;
+`inspect_addon` returns preference values with secret-looking keys redacted and bounded
+docs (docstring, bl_info/manifest texts, README); `set_addon_preferences` writes only with
+`confirm=true` and refuses secret/read-only keys; `call_addon_operator` pushes an undo
+checkpoint and returns the bounded diff. Not verified: real Ctrl+Z after an add-on call
+(`ed.undo` cannot run headless). Enabling/disabling add-ons is not exposed.
+
 ## Agent desk (BAB-31)
 
 Implemented and verified headless (`tests/agent_desk_blender.py`, 21/21): the

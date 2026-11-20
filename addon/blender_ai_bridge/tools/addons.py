@@ -27,11 +27,118 @@ def _manifest(module):
         return None
 
 
+SECRET_WORDS = ("key", "token", "secret", "password", "passwd", "credential", "auth")
+MAX_DOC_CHARS = 6000
+MAX_PREF_STRING = 400
+MAX_PREF_VALUES = 120
+
+
+def _installed_modules():
+    """Every installed add-on/extension module (enabled or not) as {module name: module}."""
+    import addon_utils
+    found = {}
+    try:
+        for module in addon_utils.modules(refresh=False):
+            found[module.__name__] = module
+    except Exception:
+        pass
+    return found
+
+
+def _installed_info(module_name, module):
+    bl_info = getattr(module, "bl_info", None) or {}
+    manifest = _manifest(module)
+    return {
+        "module": module_name,
+        "name": bl_info.get("name") or (manifest or {}).get("name") or module_name.split(".")[-1],
+        "version": bl_info.get("version") or (manifest or {}).get("version"),
+        "path": str(getattr(module, "__file__", "") or ""),
+        "enabled": False,
+        "preferences": [],
+        "preferences_count": 0,
+    }
+
+
+def _is_secret(prop):
+    name = prop.identifier.lower()
+    return getattr(prop, "subtype", "") == "PASSWORD" or any(word in name for word in SECRET_WORDS)
+
+
+def _pref_value(prefs, prop):
+    if _is_secret(prop):
+        return {"redacted": True, "set": bool(getattr(prefs, prop.identifier, None))}
+    value = getattr(prefs, prop.identifier)
+    if prop.type in {"BOOLEAN", "INT", "FLOAT"} and getattr(prop, "array_length", 0):
+        return [round(v, 6) if isinstance(v, float) else v for v in value]
+    if prop.type == "FLOAT":
+        return round(float(value), 6)
+    if prop.type in {"BOOLEAN", "INT"}:
+        return value
+    if prop.type == "STRING":
+        text = str(value)
+        return text if len(text) <= MAX_PREF_STRING else text[:MAX_PREF_STRING] + "…"
+    if prop.type == "ENUM":
+        return sorted(value) if isinstance(value, (set, frozenset)) else value
+    if prop.type == "POINTER":
+        return None if value is None else getattr(value, "name", str(type(value)))
+    if prop.type == "COLLECTION":
+        return {"count": len(value)}
+    return str(value)[:MAX_PREF_STRING]
+
+
+def _preference_values(entry):
+    prefs = entry.preferences
+    if prefs is None:
+        return {}
+    values = {}
+    for prop in prefs.bl_rna.properties:
+        if prop.identifier == "rna_type" or len(values) >= MAX_PREF_VALUES:
+            continue
+        try:
+            values[prop.identifier] = _pref_value(prefs, prop)
+        except Exception as exc:
+            values[prop.identifier] = {"unreadable": type(exc).__name__}
+    return values
+
+
+def _docs(module):
+    """Bounded docs for an add-on: module docstring, bl_info/manifest texts, README next to the package."""
+    out = {}
+    doc = (getattr(module, "__doc__", None) or "").strip()
+    if doc:
+        out["docstring"] = doc[:2000]
+    bl_info = getattr(module, "bl_info", None) or {}
+    manifest = _manifest(module) or {}
+    for key in ("description", "doc_url", "wiki_url", "tracker_url", "location"):
+        if bl_info.get(key):
+            out[key] = str(bl_info[key])[:400]
+    for key in ("tagline", "website"):
+        if manifest.get(key):
+            out[key] = str(manifest[key])[:400]
+    path = getattr(module, "__path__", None)
+    base = Path(path[0]) if path else Path(getattr(module, "__file__", "") or ".").parent
+    for name in ("README.md", "README.rst", "README.txt", "README", "readme.md", "Readme.md"):
+        candidate = base / name
+        if candidate.is_file():
+            try:
+                text = candidate.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            out["readme_file"] = name
+            out["readme"] = text[:MAX_DOC_CHARS]
+            out["readme_truncated"] = len(text) > MAX_DOC_CHARS
+            break
+    return out
+
+
 def _info(module_name):
     entry = bpy.context.preferences.addons.get(module_name)
     if entry is None:
         return None
     module = entry.module
+    if isinstance(module, str):
+        import sys
+        module = sys.modules.get(module_name)
     bl_info = getattr(module, "bl_info", None) or {}
     manifest = _manifest(module)
     name = bl_info.get("name") or (manifest or {}).get("name") or module_name.split(".")[-1]
@@ -48,6 +155,7 @@ def _info(module_name):
         "name": name,
         "version": version,
         "path": str(getattr(module, "__file__", "") or ""),
+        "enabled": True,
         "preferences": preferences,
         "preferences_count": len(preferences),
     }
@@ -133,12 +241,17 @@ def _resolve_module(module, query):
     return matches[0]
 
 
-def list_addons(query="", include_operators=False, limit=60):
+def list_addons(query="", include_operators=False, limit=60, include_disabled=False):
     needle = str(query or "").strip().lower()
     operator_map = _operators_by_module() if include_operators else {}
     addons = []
-    for module_name in sorted(bpy.context.preferences.addons.keys()):
-        info = _info(module_name)
+    enabled = set(bpy.context.preferences.addons.keys())
+    installed = _installed_modules() if include_disabled else {}
+    for module_name in sorted(enabled | set(installed)):
+        if module_name in enabled:
+            info = _info(module_name)
+        else:
+            info = _installed_info(module_name, installed[module_name])
         if info is None:
             continue
         operators = _operators_for(module_name, operator_map) if include_operators else []
@@ -171,13 +284,50 @@ def inspect_addon(module="", query="", limit=80):
         if rna is not None:
             details.append(_operator_summary(idname, rna))
     details = details[: max(1, min(int(limit), 120))]
+    import sys
+    entry = bpy.context.preferences.addons.get(resolved)
     return {
         **info,
+        "preference_values": _preference_values(entry) if entry is not None else {},
+        "docs": _docs(sys.modules.get(resolved)) if sys.modules.get(resolved) else {},
         "operator_count": len(operators),
         "operators": details,
         "truncated": len(operators) > len(details),
-        "note": "Call inspect_addon before changing anything; call_addon_operator passes only declared properties.",
+        "note": (
+            "Call inspect_addon before changing anything; call_addon_operator passes only declared properties. "
+            "Preference values whose name looks like a key/token/secret/password are redacted."
+        ),
     }
+
+
+def set_addon_preferences(module, values, confirm=False):
+    """Write add-on preference values. Refuses without confirm=true; secrets cannot be written."""
+    resolved = _resolve_module(module, "")
+    entry = bpy.context.preferences.addons.get(resolved)
+    prefs = entry.preferences if entry is not None else None
+    if prefs is None:
+        raise ToolError(f"Add-on '{resolved}' has no preferences")
+    if not isinstance(values, dict) or not values:
+        raise ToolError("values must be a non-empty object")
+    props = {prop.identifier: prop for prop in prefs.bl_rna.properties if prop.identifier != "rna_type"}
+    unknown = sorted(set(values) - set(props))
+    if unknown:
+        raise ToolError(f"Unknown preference keys {unknown}; declared: {sorted(props)[:80]}")
+    blocked = sorted(key for key in values if props[key].is_readonly or _is_secret(props[key]))
+    if blocked:
+        raise ToolError(f"Preferences {blocked} are read-only or secret; ask the owner to set them in the UI")
+    before = {key: _pref_value(prefs, props[key]) for key in values}
+    if not confirm:
+        return {"module": resolved, "applied": False, "confirm_required": True, "current": before,
+                "requested": values, "note": "Nothing written. Repeat with confirm=true after the owner agrees."}
+    for key, value in values.items():
+        try:
+            setattr(prefs, key, value)
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise ToolError(f"Cannot set '{key}': {exc}") from exc
+    after = {key: _pref_value(prefs, props[key]) for key in values}
+    return {"module": resolved, "applied": True, "before": before, "after": after,
+            "note": "Preferences change in memory; Blender persists them when it saves user preferences."}
 
 
 @contextlib.contextmanager
@@ -199,7 +349,7 @@ def _area_override(area_type):
         yield
 
 
-def call_addon_operator(operator, arguments=None, area_type=""):
+def call_addon_operator(operator, arguments=None, area_type="", label="", no_undo=False):
     idname = str(operator or "").strip()
     if idname.startswith("bpy.ops."):
         idname = idname[len("bpy.ops."):]
@@ -222,14 +372,24 @@ def call_addon_operator(operator, arguments=None, area_type=""):
     missing = [key for key in required if key not in arguments]
     if missing:
         raise ToolError(f"Missing required arguments: {missing}")
+    from . import script
+    # Same contract as execute_bpy_script: an undo checkpoint before the call and a bounded diff after.
+    undo_pushed = False if no_undo else script._push_undo(label or f"call {idname}")
+    before = script._snapshot()
     with _area_override(area_type):
         result = function(**arguments)
+    diff = script._diff(before, script._snapshot())
     return {
         "operator": idname,
         "result": sorted(result) if isinstance(result, (set, frozenset)) else str(result),
         "arguments": arguments,
         "area_type": area_type or None,
+        "undo_pushed": undo_pushed,
+        "undo_policy": "skip" if no_undo else "checkpoint",
+        "diff": diff,
+        "changes_detected": any(diff[key] for key in ("created_count", "removed_count", "modified_count", "scene_changes")),
         "scene_revision": _revision(),
+        "note": "The diff is bounded (objects, transforms, modifiers, mesh/UV hashes); false is not proof of no change.",
     }
 
 
@@ -246,15 +406,17 @@ TOOLS = {
     "list_addons": {
         "fn": list_addons,
         "description": (
-            "List enabled add-ons and extensions with module ids, names, versions, preference keys and operator "
-            "prefixes. Set include_operators=true for operator ids. Use this before driving an installed add-on "
-            "such as RigStudio or Auto-Rig Pro."
+            "List enabled add-ons and extensions with module ids, names, versions, enabled flag, preference keys "
+            "and operator prefixes. Set include_operators=true for operator ids and include_disabled=true to also "
+            "see installed but disabled add-ons (enabled=false; enabling stays the owner's action). Use this before "
+            "driving an installed add-on such as RigStudio or Auto-Rig Pro."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "default": ""},
                 "include_operators": {"type": "boolean", "default": False},
+                "include_disabled": {"type": "boolean", "default": False},
                 "limit": {"type": "integer", "default": 60, "minimum": 1, "maximum": 200},
             },
         },
@@ -264,7 +426,8 @@ TOOLS = {
         "fn": inspect_addon,
         "description": (
             "Describe one enabled add-on: its registered operators, descriptions, declared properties, required "
-            "arguments and preference keys. Read-only; always call before call_addon_operator."
+            "arguments, current preference values (secret-looking keys redacted) and bounded docs (module "
+            "docstring, bl_info/manifest texts, README). Read-only; always call before call_addon_operator."
         ),
         "inputSchema": {
             "type": "object",
@@ -276,12 +439,33 @@ TOOLS = {
         },
         "annotations": READ_ONLY,
     },
+    "set_addon_preferences": {
+        "fn": set_addon_preferences,
+        "description": (
+            "Change preference values of an enabled add-on. Without confirm=true nothing is written: the reply "
+            "shows current vs requested values for the owner to approve. Read-only and secret-looking keys "
+            "(key/token/secret/password) are refused. Values persist only when Blender saves user preferences."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "module": {"type": "string"},
+                "values": {"type": "object", "additionalProperties": True},
+                "confirm": {"type": "boolean", "default": False},
+            },
+            "required": ["module", "values"],
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+    },
     "call_addon_operator": {
         "fn": call_addon_operator,
         "description": (
             "Call a registered add-on operator with declared arguments only. Optional area_type borrows an open "
-            "editor (VIEW_3D, TEXT_EDITOR, ...) for operators that need that context. The operation is not "
-            "sandboxed and may change the scene; inspect_addon and the user's approval come first."
+            "editor (VIEW_3D, TEXT_EDITOR, ...) for operators that need that context. Pushes an undo checkpoint "
+            "(label; skip with no_undo) and returns the same bounded diff as execute_bpy_script; recorded in "
+            "operation history. The operation is not sandboxed and may change the scene; inspect_addon and the "
+            "user's approval come first."
         ),
         "inputSchema": {
             "type": "object",
@@ -289,6 +473,8 @@ TOOLS = {
                 "operator": {"type": "string"},
                 "arguments": {"type": "object", "additionalProperties": True, "default": {}},
                 "area_type": {"type": "string", "default": ""},
+                "label": {"type": "string", "default": ""},
+                "no_undo": {"type": "boolean", "default": False},
             },
             "required": ["operator"],
         },

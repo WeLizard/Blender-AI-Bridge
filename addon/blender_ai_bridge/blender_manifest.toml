@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "blender_ai_bridge"
-version = "0.4.89"
+version = "0.4.90"
 name = "Blender AI Bridge"
 tagline = "Local MCP bridge for external AI agents"
 maintainer = "Lizard"

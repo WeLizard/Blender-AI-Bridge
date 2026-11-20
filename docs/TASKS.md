@@ -109,5 +109,34 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   and Cyrillic labels drawn over the owner's viewport (`screen.screenshot_area`), cleared after.
   Note: a plain add-on disable/enable reloads only the top module; submodules stay stale until
   they are dropped from `sys.modules` or Blender restarts.
+- [x] **BAB-32 Add-on gaps** (audit 2026-11-20, 0.4.90). `list_addons(include_disabled=true)`
+  shows installed but disabled add-ons with `enabled=false`; `inspect_addon` returns current
+  preference values (secret-looking keys redacted) and bounded docs (docstring, bl_info/manifest
+  texts, README); new `set_addon_preferences` writes only with `confirm=true` and refuses
+  read-only/secret keys; `call_addon_operator` pushes an undo checkpoint (`label`, `no_undo`) and
+  returns the bounded diff. `entry.module` is a string in 5.x, so names/versions/paths now come
+  from `sys.modules`. Headless `tests/addons_blender.py` 16/16 (throwaway add-on in a temporary
+  `BLENDER_USER_SCRIPTS`). Real Ctrl+Z after an add-on call is GUI-only and not tested headless.
 - [ ] **BAB-29 Agent UX:** `outputSchema`, progressive tool discovery, actionable `remediation`,
   prompt-injection labeling, a benchmark suite, UI wait/receipts.
+
+## Vision audit registry (2026-11-20)
+
+Weaknesses found by the code audit plus research (SpatialVLM/SpatialRGPT, Set-of-Mark, glTF
+skin limits, Blender UV/weight/shape-key docs). Plain RGB is not enough for metric reasoning;
+coordinates help only next to visual marks. Closed so far: native metric depth and normals
+(BAB-30), deterministic `verify_geometry`, add-on gaps (BAB-32), agent overlay (BAB-31).
+
+- [ ] **BAB-33 Set-of-Mark labels in observations [P1].** Vertex/edge/face/island ids drawn on
+  rendered views with a paired JSON of positions and neighbours (adjacent verts/edges/faces).
+  `overlay_draw` labels cover the live viewport only.
+- [ ] **BAB-34 Sections and UV artefacts [P1].** `bmesh.ops.bisect_plane` section view on an
+  evaluated copy; UV layout export (PNG/SVG); stretch heatmap; per-island texel-density labels.
+- [ ] **BAB-35 Weight QA [P1].** Weight heatmap renders, posed before/after views; defect
+  signatures: hard 0→1 steps at joints, leak hot spots, unweighted vertices, L/R asymmetry
+  (raw sum/≤4-joint validation already exists in `verify_geometry`).
+- [ ] **BAB-36 Corrective shape-key inspection [P2].** Per-key delta (`key.co - basis.co`):
+  affected set, max/mean displacement, delta bbox and heatmap; isolate-render of one key at its
+  trigger pose (vertex-group mask respected).
+- [ ] **BAB-37 Stronger `measure_geometry` [P1].** Sections, nearest-point, tolerance and
+  uncertainty instead of distance/intersection on the first object of a scope.
