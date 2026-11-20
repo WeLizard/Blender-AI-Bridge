@@ -8,7 +8,9 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "addon"))
 
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
+from blender_ai_bridge import principal_auth  # noqa: E402
 from blender_ai_bridge.tools import call_tool  # noqa: E402
 
 
@@ -86,10 +88,68 @@ def main():
     object_result, object_error = call("inspect_uv_metrics", {"object_id": "NoSuchUVObject"})
     checks["missing_object"] = object_result.get("isError") is True and code(object_error) == "OBJECT_NOT_FOUND"
     checks["unchanged"] = len(bpy.context.scene.objects) == 1 and obj.name in bpy.data.objects
+    linked = bpy.data.objects.new("UVMetricsLinked", mesh)
+    bpy.context.scene.collection.objects.link(linked)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit_mesh = bmesh.from_edit_mesh(mesh)
+    face = next(iter(edit_mesh.faces))
+    uv_slot = edit_mesh.loops.layers.uv["Overlap"]
+    loop = face.loops[0]
+    loop[uv_slot].uv.x += 0.125
+    loop.vert.co.z += 0.5
+    loop.edge.seam = True
+    before_uv = tuple(loop[uv_slot].uv)
+    before_vertex = tuple(loop.vert.co)
+    authored_uv_size = len(mesh.uv_layers["Overlap"].data)
+    authored_vertex = tuple(mesh.vertices[loop.vert.index].co)
+    edit_responses = {}
+    for tool in ("inspect_uv_metrics", "inspect_uv_overlap", "inspect_uv_map", "inspect_mesh_seams"):
+        edit_result, edit_envelope = call(tool, {"object_id": obj.name, "uv_set": "Overlap"})
+        errors = edit_envelope.get("errors") or [{}]
+        details = errors[0].get("details") or {}
+        checks[tool + "_edit_mode"] = (
+            edit_result.get("isError") is True
+            and edit_envelope.get("status") == "error"
+            and code(edit_envelope) == "CAPABILITY_UNAVAILABLE"
+            and details.get("object") == obj.name
+            and details.get("mode") == "EDIT"
+            and "Object Mode" in errors[0].get("reason", "")
+        )
+        edit_responses[tool] = edit_envelope
+    linked_result, linked_error = call("inspect_uv_metrics", {"object_id": linked.name})
+    checks["linked_mesh_edit_mode"] = (
+        linked.mode == "OBJECT"
+        and linked_result.get("isError") is True
+        and code(linked_error) == "CAPABILITY_UNAVAILABLE"
+        and linked_error["errors"][0]["details"] == {"object": linked.name, "mode": "EDIT"}
+    )
+    evaluated_result, evaluated = call(
+        "inspect_evaluated_mesh", {"object_id": obj.name, "uv_set": "Overlap"}
+    )
+    checks["evaluated_edit_mode"] = (
+        not evaluated_result.get("isError")
+        and evaluated.get("evaluated") is True
+        and abs((evaluated.get("uv_stats") or [{}])[0].get("uv_area", 0) - 2.9375) < 1e-6
+    )
+    checks["edit_state_unchanged"] = (
+        obj.mode == "EDIT"
+        and mesh.is_editmode
+        and tuple(loop[uv_slot].uv) == before_uv
+        and tuple(loop.vert.co) == before_vertex
+        and loop.edge.seam
+        and len(mesh.uv_layers["Overlap"].data) == authored_uv_size == 0
+        and tuple(mesh.vertices[loop.vert.index].co) == authored_vertex
+    )
+    print(json.dumps({"edit_mode": edit_responses, "evaluated_uv": evaluated.get("uv_stats")}))
     print(json.dumps({"checks": checks, "overlap": data, "separate": separate_data}, indent=2))
     print("UV_METRICS_OK" if all(checks.values()) else "UV_METRICS_FAIL: assertions")
     return 0 if all(checks.values()) else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    credential = "fixture-local-admin"
+    principal_auth.AUTHORITY = principal_auth.Authority(credential)
+    with principal_auth.scope(principal_auth.AUTHORITY.authenticate(credential)):
+        sys.exit(main())

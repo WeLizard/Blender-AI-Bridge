@@ -254,6 +254,14 @@ Opt-in family coordination is implemented for participating Bridge workers and v
   and decoded video frames/contact sheets are the local equivalents.
 - p50/p95, VRAM, FPS and UI-responsiveness measurements.
 - Approval/step-budget/no-progress guard in the bridge.
+- Diagnostic vision passes (`render_diagnostic_pass`): clay, matcap, wireframe (edge cage),
+  uv_checker, material_id, normal, ao, depth are implemented and verified headless with exact
+  state restore. Normal is world-space encoded as n*0.5+0.5 over black; depth is the native
+  Cycles Z pass remapped over the framed objects' view-axis bounds, with the metric bounds in
+  metres returned in the pass `detail` (the image alone is not a metric measurement).
+  BAB-30 closed: the earlier "compositor bypass under S3 admission" was a misdiagnosis — a
+  marker-group bisect showed plain and admitted renders identical; the flat outputs came from
+  pass-flag/socket ordering, signed normals clamped by PNG, and an unnormalized Z pass.
 
 ## R7 — Acceptance and release
 
@@ -283,6 +291,8 @@ Opt-in family coordination is implemented for participating Bridge workers and v
   `ui_call_status` covers in-process action receipts only.
 - Promptable SAM3 inside `analyze_reference`; use `segment_reference`.
 - That `execute_bpy_script` is a hostile-code sandbox.
+- Absolute metric depth read off the depth image alone; the metric bounds live in the pass
+  `detail`, and AO on an isolated object carries no occlusion information by construction.
 
 ## How to update this file
 

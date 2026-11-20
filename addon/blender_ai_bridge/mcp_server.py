@@ -109,6 +109,10 @@ class CredentialRevoked(RpcError):
     pass
 
 
+class LeaseRequired(RpcError):
+    pass
+
+
 class TransportResult(dict):
     """Private HTTP envelope data never enters JSON/MCP result dictionaries."""
     def __init__(self, public, private=None):
@@ -257,6 +261,8 @@ def forward(record, request):
         message = error.get("message") if isinstance(error, dict) else error
         if str(message).startswith(("CREDENTIAL_REVOKED","CREDENTIAL_EXPIRED","CREDENTIAL_PARENT_UNREACHABLE")):
             raise CredentialRevoked(str(message))
+        if message == "LEASE_REQUIRED":
+            raise LeaseRequired(message)
         raise RpcError(str(message))
     if not isinstance(response, dict) or "result" not in response:
         raise RpcError("Bridge response has no result")
@@ -997,6 +1003,16 @@ class Stdio:
                 str(exc),
                 {"requested": exc.requested, "supported": list(SUPPORTED_VERSIONS)},
             )
+        except LeaseRequired as exc:
+            self.error(request_id, -32000, str(exc), {
+                "hint": (
+                    "For an authorized action, call observe_write_context for the target scene, "
+                    "then call write_lease_acquire with the returned scene_id and revision "
+                    "(pass revision as expected_revision). After acquiring the lease, retry "
+                    "the original call through the same proxy process. For lease-free reads, "
+                    "use viewport_state or ui_context. viewport_frame and ui_observe require a lease."
+                ),
+            })
         except Exception as exc:
             self.error(request_id, -32000, str(exc))
 

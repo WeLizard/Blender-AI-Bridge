@@ -13,6 +13,7 @@ import bpy
 
 from .contract import _error, _request, _result
 from .errors import ToolError
+from .mesh_inspect import _authored_uv_edit_mode_error
 from .vision_contract import envelope
 
 MAX_RESOLUTION = 512
@@ -84,6 +85,9 @@ def inspect_uv_overlap(object_id, uv_set="", resolution=DEFAULT_RESOLUTION, max_
     request_id = _request()
     try:
         obj, mesh = _mesh(object_id)
+        mode_error = _authored_uv_edit_mode_error(obj, mesh, request_id)
+        if mode_error is not None:
+            return mode_error
         layer = mesh.uv_layers.get(uv_set) if uv_set else mesh.uv_layers.active
         if layer is None:
             return _error(

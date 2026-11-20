@@ -14,8 +14,8 @@ inspect_material inspect_paint_channels inspect_paint_layer_stack inspect_mesh_s
 scene_overview scene_hierarchy get_object_details list_scene_meshes list_scenes scene_graph_query inspect_spatial_constraints measure_groups inspect_uv_metrics inspect_uv_overlap
 list_recent_projects list_checkpoints list_operations get_operation operations_for_object operation_history_summary bridge_clients list_rules list_terrain_assets
 list_paint_projects list_moodboard_images viewport_state ui_context list_observations pick_surface vision_pick_surface
-vision_get_capabilities list_comfy_templates rig_studio_contract observe_write_context''',('live_read',),('reader','writer','admin'))
-_declare('''observe_scene capture_views render_viewport render_scene_image ui_observe inspect_character_source inspect_scene inspect_deformation compare_observations vision_compare_observations inspect_moodboard_image''',('live_read','transient_live_write','private_workspace_write'))
+vision_get_capabilities list_comfy_templates rig_studio_contract observe_write_context verify_geometry''',('live_read',),('reader','writer','admin'))
+_declare('''observe_scene capture_views render_viewport render_scene_image render_diagnostic_pass ui_observe inspect_character_source inspect_scene inspect_deformation compare_observations vision_compare_observations inspect_moodboard_image''',('live_read','transient_live_write','private_workspace_write'))
 _declare('''crop_observation transform_observation crop_moodboard_image view_image vision_crop_observation''',('live_read','private_workspace_write'))
 _declare('vision_observe_scene',('live_read','transient_live_write','private_workspace_write'))
 _declare('''append_library_asset import_terrain_asset create_scene switch_scene create_layered_material create_procedural_material set_paint_layer remove_paint_layer

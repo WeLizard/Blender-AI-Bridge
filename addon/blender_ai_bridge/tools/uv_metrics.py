@@ -12,7 +12,7 @@ import math
 import bpy
 
 from .contract import _error, _request, _result
-from .errors import ToolError
+from .mesh_inspect import _authored_uv_edit_mode_error
 from .vision_contract import envelope
 
 MAX_TRIANGLES = 6000
@@ -142,6 +142,9 @@ def inspect_uv_metrics(object_id, uv_set="", texel_resolution=1024, max_pairs=10
     if obj.type != "MESH" or obj.data is None:
         return _error("OBJECT_NOT_FOUND", f"'{obj.name}' is {obj.type}, not a mesh", {}, request_id)
     mesh = obj.data
+    mode_error = _authored_uv_edit_mode_error(obj, mesh, request_id)
+    if mode_error is not None:
+        return mode_error
     layer = mesh.uv_layers.get(uv_set) if uv_set else mesh.uv_layers.active
     if layer is None:
         return _error(

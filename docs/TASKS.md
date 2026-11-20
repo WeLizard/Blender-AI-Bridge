@@ -76,6 +76,22 @@ roadmap stage is in brackets. Order inside a section is not a priority.
 - [ ] **BAB-24 Approval/step-budget/no-progress guard in the bridge.**
 - [ ] **BAB-25 S2 slots remainder:** arbitrary bpy/full tool parity, OS sandboxing, custom
   provider portability, live merge, automatic recovery of lost process ownership.
+- [x] **BAB-30 Diagnostic normal/AO/metric-depth passes on Blender 5.3.** CLOSED 2026-11-20.
+  `render_diagnostic_pass` now ships clay/matcap/wireframe/uv_checker/material_id/normal/ao/depth
+  (verified headless, exact state restore, pixel-level assertions incl. negative-normal face
+  visibility and depth gradient). The earlier "compositor bypassed inside call_tool's S3
+  admission" was a MISDIAGNOSIS: a pure-red marker compositor group rendered identically
+  (red fraction 1.0) through plain script, read-only tool and write tool with full admission,
+  and RenderLayers Image/Normal/Depth sockets matched plain-vs-write exactly (bisect probes,
+  since removed). Real causes of the flat outputs: pass flags must be enabled BEFORE the
+  RenderLayers node is created; Cycles normals are signed and PNG clamps negatives to black
+  (fixed with n*0.5+0.5 remap + alpha mask); the Z pass needs explicit normalization (Map Range
+  over framed view-axis bounds, metric bounds reported in `detail`); film_transparent must be
+  True or alpha=1 keeps the background in the mask. 5.3 names: compositor output NodeGroupOutput
+  (+interface socket), Map Range is ShaderNodeMapRange (output "Result"), Mix is ShaderNodeMixRGB
+  (Factor/Color1/Color2), VecMath ShaderNodeVectorMath, AO socket "AO"/"Ambient Occlusion",
+  scene.node_tree removed; Wireframe modifier evaluates to a cage but renders solid (diagnostic
+  wireframe uses bevelled edge curves instead). No admission or authority change was needed.
 
 ## R7 — acceptance and release
 

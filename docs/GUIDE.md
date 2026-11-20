@@ -293,7 +293,10 @@ different polygons, plus UV/world area and texel density
 It does not count self-overlap within one polygon. `inspect_uv_overlap` estimates UV overlap by sampling a
 bounded UV grid and reports overlap cells, area/fraction and overlapping polygon
 pairs. It is an approximation, not an exact polygon intersection or texel-density
-map. All three tools are read-only and work in background mode.
+map. All three tools are read-only and work in background mode. In Edit Mode,
+`inspect_uv_metrics`, `inspect_uv_overlap`, `inspect_uv_map` and
+`inspect_mesh_seams` return `CAPABILITY_UNAVAILABLE`; the owner must exit Edit
+Mode for authored data, and the tools do not change the mode automatically.
 
 ## 8d. Scene tabs
 

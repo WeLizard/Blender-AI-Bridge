@@ -12,7 +12,7 @@ bl_info = {
 
 import bpy
 
-from . import prefs, server, ui
+from . import prefs, presence, server, ui
 from .tools import agent_desk, candidate_tasks, slots
 from bpy.app.handlers import persistent
 
@@ -30,6 +30,7 @@ def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     server.register()
+    presence.register()
     agent_desk.register()
     bpy.app.handlers.load_post.append(server.on_load_post)
     if _candidate_load_pre not in bpy.app.handlers.load_pre:
@@ -42,6 +43,7 @@ def register():
 
 def unregister():
     agent_desk.unregister()
+    presence.unregister()
     slots.shutdown()
     candidate_tasks.shutdown()
     if _candidate_load_pre in bpy.app.handlers.load_pre:

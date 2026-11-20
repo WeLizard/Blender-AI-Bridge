@@ -13,7 +13,7 @@ from .. import authority_guard, effect_manifest
 from . import lease_tools, recovery
 from . import agent_desk
 from . import slots, slot_jobs, slot_operations, candidate_tasks
-from . import addons, animation, api, assembly, asset_catalogs, assets, character_acceptance, checkpoints, comfy_jobs, comfy_queue, comfy_templates, contract, contract_extra, deformation, documentation, export_scene, geometry, glb_character, inspection, material_layers, materials, mesh_inspect, moodboard, node_trees, observation_transform, operations, paint_projects, projects, render, render_jobs, rig_studio, rules, scene, scene_graph, scenes, schema, script, spatial, terrain, ui, uv_metrics, uv_overlap, viewport, vision
+from . import addons, animation, api, assembly, asset_catalogs, assets, character_acceptance, checkpoints, comfy_jobs, comfy_queue, comfy_templates, contract, contract_extra, deformation, diagnostic, documentation, export_scene, geometry, glb_character, inspection, material_layers, materials, mesh_inspect, moodboard, node_trees, observation_transform, operations, paint_projects, projects, render, render_jobs, rig_studio, rules, scene, scene_graph, scenes, schema, script, spatial, terrain, ui, uv_metrics, uv_overlap, verify, viewport, vision
 
 _GROUPS = (
     lease_tools.TOOLS,
@@ -31,6 +31,8 @@ _GROUPS = (
     scene.TOOLS,
     script.TOOLS,
     render.TOOLS,
+    diagnostic.TOOLS,
+    verify.TOOLS,
     inspection.TOOLS,
     animation.TOOLS,
     node_trees.TOOLS,

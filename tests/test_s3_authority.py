@@ -90,6 +90,51 @@ class ExplicitProxy(unittest.TestCase):
                     self.assertEqual(client.pinned_scene,'Before')
                     self.assertIsNone(client.selected_instance_id)
 
+    def test_stdio_lease_required_adds_only_local_guidance(self):
+        import io
+        import json
+        from unittest.mock import patch
+
+        proxy = load("mcp_server")
+        client = proxy.Stdio(credential={
+            "instance_id": "instance", "host_epoch": "epoch",
+            "credential": "principal.secret", "port": 1234,
+        })
+        request = {
+            "jsonrpc": "2.0", "id": 17, "method": "tools/call",
+            "params": {"name": "viewport_frame", "arguments": {}},
+        }
+        for message in ("LEASE_REQUIRED", "LEASE_REQUIRED: other failure"):
+            with self.subTest(message=message):
+                response = {
+                    "error": {"code": -32000, "message": message, "data": {"secret": "transport-secret"}},
+                    "_bridge_private": {"write_context": {"lease_token": "private-secret"}},
+                }
+                stdout = io.StringIO()
+                with patch.object(proxy, "local_request", return_value=(200, json.dumps(response).encode())) as send, \
+                     patch.object(proxy.sys, "stdout", stdout):
+                    client.handle(request)
+
+                send.assert_called_once()
+                self.assertEqual(send.call_args.args[1:3], ("POST", "/rpc"))
+                self.assertEqual(json.loads(send.call_args.kwargs["body"])["params"]["name"], "viewport_frame")
+                reply = json.loads(stdout.getvalue())
+                self.assertEqual(reply["jsonrpc"], "2.0")
+                self.assertEqual(reply["id"], 17)
+                error = reply["error"]
+                self.assertEqual(error["code"], -32000)
+                self.assertEqual(error["message"], message)
+                self.assertNotIn("secret", stdout.getvalue())
+                self.assertEqual(client.lease_context, {})
+                if message == "LEASE_REQUIRED":
+                    self.assertEqual(set(error["data"]), {"hint"})
+                    hint = error["data"]["hint"]
+                    self.assertLess(hint.index("observe_write_context"), hint.index("write_lease_acquire"))
+                    for text in ("scene_id", "revision", "expected_revision", "same proxy", "authorized"):
+                        self.assertIn(text, hint)
+                else:
+                    self.assertEqual(set(error), {"code", "message"})
+
     def test_lost_acquire_response_reuses_private_nonce_across_new_rpc_id(self):
         from unittest.mock import patch
         proxy=load('mcp_server');client=proxy.Stdio();client.record={'instance_id':'instance','host_epoch':'epoch','token':'admin','port':1}

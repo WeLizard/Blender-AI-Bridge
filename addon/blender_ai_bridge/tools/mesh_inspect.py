@@ -8,6 +8,7 @@ import math
 import bpy
 from mathutils.bvhtree import BVHTree
 
+from .contract import _error
 from .errors import ToolError
 
 READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
@@ -33,6 +34,17 @@ def _mesh(identifier):
     if obj.type != "MESH" or obj.data is None:
         raise ToolError(f"'{obj.name}' is {obj.type}, not a mesh")
     return obj, obj.data
+
+
+def _authored_uv_edit_mode_error(obj, mesh, request_id=None):
+    if obj.mode != "EDIT" and not mesh.is_editmode:
+        return None
+    return _error(
+        "CAPABILITY_UNAVAILABLE",
+        f"Mesh of object '{obj.name}' is in Edit Mode. Exit Edit Mode and retry in Object Mode.",
+        {"object": obj.name, "mode": "EDIT"},
+        request_id,
+    )
 
 
 def _uv_layers(mesh, uv_set):
@@ -150,6 +162,9 @@ def _layer_stats(mesh, layer, tolerance):
 
 def inspect_mesh_seams(object_id, uv_set="", max_edges=200, tolerance=DEFAULT_TOLERANCE):
     obj, mesh = _mesh(object_id)
+    mode_error = _authored_uv_edit_mode_error(obj, mesh)
+    if mode_error is not None:
+        return mode_error
     tolerance = max(1e-9, float(tolerance))
     edge_loops = _edge_loops(mesh)
     layers = _uv_layers(mesh, uv_set)
@@ -348,6 +363,9 @@ def inspect_evaluated_mesh(object_id, uv_set="", max_edges=200, tolerance=DEFAUL
 
 def inspect_uv_map(object_id, uv_set="", tolerance=DEFAULT_TOLERANCE):
     obj, mesh = _mesh(object_id)
+    mode_error = _authored_uv_edit_mode_error(obj, mesh)
+    if mode_error is not None:
+        return mode_error
     tolerance = max(1e-9, float(tolerance))
     layers = _uv_layers(mesh, uv_set)
     if not layers:

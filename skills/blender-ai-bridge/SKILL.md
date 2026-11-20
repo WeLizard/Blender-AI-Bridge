@@ -22,6 +22,20 @@ are never treated as cached success.
 
 Live writes require an authenticated per-launch principal and a mandatory host write lease. Default local discovery is admin; owner-granted credential files can select an explicit role. Use `observe_write_context` to get the current scene revision, then acquire, renew and release with the five `observe_write_context` / `write_lease_*` tools. The proxy keeps lease context private. `execute_bpy_script` remains admin-only and requires a lease even with `read_only=true`; that flag does not restrict arbitrary Python. Do not treat the UI grant as OS sandboxing. See [S3 authority](../../docs/S3_AUTHORITY.md) for exact credential setup, role policy and conservative draining/conflict behavior.
 
+When stdio returns `LEASE_REQUIRED`, acquire a lease only for an action the
+owner authorized and your role permits.
+
+1. Call `observe_write_context` for the target scene and read its `scene_id`
+   and `revision`.
+2. Call `write_lease_acquire` with that `scene_id` and pass `revision` as
+   `expected_revision`.
+3. After acquisition succeeds, retry the original call through the same
+   running proxy process. Release the lease when your authorized work ends.
+
+For read-only viewport or UI inspection, `viewport_state` and `ui_context`
+work without a lease. `viewport_frame` and `ui_observe` currently require
+a lease for their transient effects.
+
 ## Shared GPU coordination (0.4.86)
 
 Shared GPU admission is opt-in. The common root defaults empty; set the same persistent shared_gpu_root in Bridge Preferences or BLENDER_AI_BRIDGE_SHARED_GPU_ROOT for each participating runtime. Configured invalid, empty explicit override, changed, overlapping or unreachable roots fail closed; they never fall back to uncoordinated GPU execution. This coordination covers participating Bridge workers only, not manual Blender UI or foreign applications.
@@ -53,6 +67,19 @@ orient -> observe -> inspect -> plan -> mutate (small) -> diff -> re-observe -> 
   `diff_scope`; prefer the data API over `bpy.ops` unless an operator is required.
 - **Verify:** read the returned diff, then `observe_scene` again and
   `compare_observations`. A clean diff is not proof that the visible result is correct.
+
+## Tester log for project work
+
+If the active project has a Bridge tester log, follow its format. For Neiri use
+`docs/bridge_tester_log.md` relative to the project root. Read the latest relevant
+entries before retrying a known issue. Append one entry for the task stage when a
+missing capability, misleading result or recurring friction changes how you work.
+
+Record the Bridge version, exact tool or missing capability, a minimal reproduction,
+the observed error or limit, the workaround, and whether it was verified. Separate
+a Bridge limitation from an asset defect or an expected permission check. Never
+log credentials, lease secrets or unrelated private data. Preserve existing entries.
+If the project has no established log, report the limitation in the task result.
 
 ## Units, axes and pixels
 
@@ -188,6 +215,9 @@ string `observation`, or extra properties. They return `INVALID_INPUT` with a
   `inspect_uv_overlap` is a sampled grid estimate; `inspect_uv_metrics` gives exact
   triangle-clipping overlap, UV/world area and texel density within a work budget
   (self-overlap within one polygon is not counted).
+  In Edit Mode, `inspect_uv_metrics`, `inspect_uv_overlap`, `inspect_uv_map` and
+  `inspect_mesh_seams` return `CAPABILITY_UNAVAILABLE`; the owner must exit Edit
+  Mode for authored data, and the tools do not change the mode automatically.
 
 ## GUI viewport
 
