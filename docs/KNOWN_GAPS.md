@@ -177,15 +177,17 @@ checkpoint and returns the bounded diff. Not verified: real Ctrl+Z after an add-
 
 ## Agent desk (BAB-31)
 
-Implemented and verified headless (`tests/agent_desk_blender.py`, 21/21): the
+Implemented and verified headless (`tests/agent_desk_blender.py`, 24/24): the
 `agent_workspace_dir` preference gives `execute_bpy_script` a `ws` object (modules from
 that folder run with full, unsandboxed Python; `ws` file I/O is confined to the folder;
 `ws.state` persists until the add-on reloads); `overlay_draw`/`overlay_clear`/`overlay_list`
-store agent drawing layers without scene, selection or undo changes; `edit_journal`
+store agent drawing layers (edges, per-face colored fills, segments, points, labels)
+without scene, selection or undo changes; `edit_journal`
 returns Edit Mode edge-selection and seam diffs polled once per second (meshes above
 300k edges are skipped; changes inside one second merge). The GPU draw handler was seen
-working once in a native Blender 5.3 GUI session (points and labels); line drawing
-was not visually checked natively yet. Do not claim the workspace is a sandbox: enabling a
+working once in a native Blender 5.3 GUI session (points and labels); in 0.4.91 edge
+lines (1752 segments) and per-face fills (17008 triangles, UV stretch heatmap) were seen
+drawing correctly over an 9856-face mesh in Edit Mode, depth-tested. Do not claim the workspace is a sandbox: enabling a
 folder is the owner's trust decision.
 
 ## Shared GPU admission (0.4.86)

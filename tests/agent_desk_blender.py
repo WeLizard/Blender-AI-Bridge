@@ -69,7 +69,18 @@ def main():
         checks["overlay_bad_index_refused"] = False
     except Exception:
         checks["overlay_bad_index_refused"] = True
-    checks["overlay_untouched_scene"] = (len(bpy.data.objects), tuple(cube.location), cube.data.vertices[0].co.copy()) == before
+    # faces: quads fan-triangulated with one color per face, count mismatch refused
+    res = agent_desk.overlay_draw(layer="heat", object="DeskCube", faces=[0, 1],
+                                  face_colors=[[1, 0, 0, 0.5], [0, 0, 1]])
+    heat = agent_desk._LAYERS["heat"]
+    checks["overlay_faces_triangles"] = res["triangles"] == 4 and len(heat["tri_colors"]) == 12
+    checks["overlay_face_colors"] = heat["tri_colors"][0] == (1.0, 0.0, 0.0, 0.5) and heat["tri_colors"][-1] == (0.0, 0.0, 1.0, 1.0)
+    try:
+        agent_desk.overlay_draw(layer="bad", object="DeskCube", faces=[0, 1], face_colors=[[1, 0, 0]])
+        checks["overlay_face_color_count_refused"] = False
+    except Exception:
+        checks["overlay_face_color_count_refused"] = True
+    checks["overlay_untouched_scene"] =(len(bpy.data.objects), tuple(cube.location), cube.data.vertices[0].co.copy()) == before
     agent_desk.overlay_clear()
     checks["overlay_cleared"] = agent_desk.overlay_list()["layers"] == []
 

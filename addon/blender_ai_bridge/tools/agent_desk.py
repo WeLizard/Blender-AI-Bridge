@@ -33,6 +33,7 @@ UI_ONLY = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": Tr
 MAX_SEGMENTS = 60000
 MAX_POINTS = 20000
 MAX_LABELS = 400
+MAX_FACES = 200000
 MAX_TEXT_BYTES = 8 * 1024 * 1024
 JOURNAL_SIZE = 400
 JOURNAL_IDS = 4000
@@ -140,7 +141,7 @@ _HANDLES = []
 
 
 def _mesh_geometry(obj):
-    """(world vertex coords, vertex normals, edge vertex pairs) — live Edit Mode data when editing."""
+    """(world coords, vertex normals, edge vertex pairs, face vertex lists) — live Edit Mode data when editing."""
     mw = obj.matrix_world
     nm = mw.to_3x3().inverted_safe().transposed()
     if obj.mode == "EDIT":
@@ -151,12 +152,14 @@ def _mesh_geometry(obj):
         co = [mw @ v.co for v in bm.verts]
         no = [(nm @ v.normal).normalized() for v in bm.verts]
         ev = [(e.verts[0].index, e.verts[1].index) for e in bm.edges]
+        fv = [[v.index for v in f.verts] for f in bm.faces]
     else:
         me = obj.data
         co = [mw @ v.co for v in me.vertices]
         no = [(nm @ v.normal).normalized() for v in me.vertices]
         ev = [tuple(e.vertices) for e in me.edges]
-    return co, no, ev
+        fv = [list(p.vertices) for p in me.polygons]
+    return co, no, ev, fv
 
 
 def _color(value, default):
@@ -177,15 +180,30 @@ def _tag_redraw():
 
 
 def overlay_draw(layer="agent", object="", edges=None, segments=None, points=None, labels=None,
-                 color=None, point_color=None, width=3.0, point_size=8.0, lift=0.0004, xray=False, replace=True):
+                 color=None, point_color=None, width=3.0, point_size=8.0, lift=0.0004, xray=False, replace=True,
+                 faces=None, face_colors=None, face_color=None):
     layer = str(layer or "agent")
-    seg, pts, lab = [], [], []
-    if edges:
+    seg, pts, lab, tri, tcol = [], [], [], [], []
+    if face_colors is not None and len(face_colors) != len(faces or []):
+        raise ToolError("face_colors must have one color per face")
+    if edges or faces:
         obj = bpy.data.objects.get(object)
         if obj is None or obj.type != "MESH":
-            raise ToolError("edges need an existing mesh object")
-        co, no, ev = _mesh_geometry(obj)
-        for i in edges:
+            raise ToolError("edges and faces need an existing mesh object")
+        co, no, ev, fv = _mesh_geometry(obj)
+        if len(faces or []) > MAX_FACES:
+            raise ToolError(f"overlay limit: {MAX_FACES} faces")
+        base = _color(face_color, (1.0, 0.2, 0.2, 0.45))
+        for k, i in enumerate(faces or []):
+            i = int(i)
+            if not 0 <= i < len(fv):
+                raise ToolError(f"face index {i} out of range 0..{len(fv) - 1}")
+            c = _color(face_colors[k], base) if face_colors is not None else base
+            vs = [tuple(co[j] + no[j] * lift) for j in fv[i]]
+            for t in range(1, len(vs) - 1):
+                tri.extend((vs[0], vs[t], vs[t + 1]))
+                tcol.extend((c, c, c))
+        for i in edges or []:
             i = int(i)
             if not 0 <= i < len(ev):
                 raise ToolError(f"edge index {i} out of range 0..{len(ev) - 1}")
@@ -204,7 +222,9 @@ def overlay_draw(layer="agent", object="", edges=None, segments=None, points=Non
         raise ToolError(f"overlay limits: {MAX_SEGMENTS} segments, {MAX_POINTS} points, {MAX_LABELS} labels")
     entry = _LAYERS.get(layer) if not replace else None
     if entry is None:
-        entry = {"segments": [], "points": [], "labels": [], "batch": None}
+        entry = {"segments": [], "points": [], "labels": [], "tris": [], "tri_colors": [], "batch": None}
+    entry["tris"] += tri
+    entry["tri_colors"] += tcol
     entry["segments"] += seg
     entry["points"] += pts
     entry["labels"] += lab
@@ -214,7 +234,7 @@ def overlay_draw(layer="agent", object="", edges=None, segments=None, points=Non
     _ensure_handlers()
     _tag_redraw()
     return {"layer": layer, "segments": len(entry["segments"]) // 2, "points": len(entry["points"]),
-            "labels": len(entry["labels"]), "layers": sorted(_LAYERS)}
+            "labels": len(entry["labels"]), "triangles": len(entry["tris"]) // 3, "layers": sorted(_LAYERS)}
 
 
 def overlay_clear(layer=""):
@@ -231,7 +251,8 @@ def overlay_clear(layer=""):
 
 def overlay_list():
     return {"layers": [{"layer": k, "segments": len(v["segments"]) // 2, "points": len(v["points"]),
-                        "labels": len(v["labels"]), "xray": v["xray"]} for k, v in sorted(_LAYERS.items())]}
+                        "labels": len(v["labels"]), "triangles": len(v["tris"]) // 3, "xray": v["xray"]}
+                       for k, v in sorted(_LAYERS.items())]}
 
 
 def _draw_view():
@@ -240,6 +261,7 @@ def _draw_view():
     region = bpy.context.region
     line = gpu.shader.from_builtin("POLYLINE_UNIFORM_COLOR")
     dot = gpu.shader.from_builtin("POINT_UNIFORM_COLOR")
+    fill = gpu.shader.from_builtin("SMOOTH_COLOR")
     gpu.state.blend_set("ALPHA")
     for entry in _LAYERS.values():
         gpu.state.depth_test_set("NONE" if entry["xray"] else "LESS_EQUAL")
@@ -247,8 +269,14 @@ def _draw_view():
             entry["batch"] = (
                 batch_for_shader(line, "LINES", {"pos": entry["segments"]}) if entry["segments"] else None,
                 batch_for_shader(dot, "POINTS", {"pos": entry["points"]}) if entry["points"] else None,
+                batch_for_shader(fill, "TRIS", {"pos": entry["tris"], "color": entry["tri_colors"]})
+                if entry["tris"] else None,
             )
-        lines, dots = entry["batch"]
+        lines, dots, tris = entry["batch"]
+        if tris:
+            gpu.state.depth_mask_set(False)
+            tris.draw(fill)
+            gpu.state.depth_mask_set(True)
         if lines:
             line.uniform_float("viewportSize", (region.width, region.height))
             line.uniform_float("lineWidth", entry["width"])
@@ -413,7 +441,8 @@ TOOLS = {
         "fn": overlay_draw,
         "description": (
             "Draw an agent proposal over the 3D viewport: mesh edges by index (live Edit Mode data, lifted along "
-            "normals), world-space segments, points and text labels, grouped in named layers. UI only: scene data, "
+            "normals), mesh faces filled with per-face RGBA colors (heatmaps such as UV stretch), world-space "
+            "segments, points and text labels, grouped in named layers. UI only: scene data, "
             "selection, undo and the file are untouched; layers vanish when the add-on reloads. Use it to show "
             "suggested seams or problem spots next to the owner's own selection instead of overwriting it."
         ),
@@ -423,6 +452,9 @@ TOOLS = {
                 "layer": {"type": "string"},
                 "object": {"type": "string"},
                 "edges": {"type": "array", "items": {"type": "integer", "minimum": 0}, "maxItems": MAX_SEGMENTS},
+                "faces": {"type": "array", "items": {"type": "integer", "minimum": 0}, "maxItems": MAX_FACES},
+                "face_colors": {"type": "array", "items": _RGBA, "maxItems": MAX_FACES},
+                "face_color": _RGBA,
                 "segments": {"type": "array", "items": {"type": "array", "items": _VEC, "minItems": 2, "maxItems": 2},
                              "maxItems": MAX_SEGMENTS},
                 "points": {"type": "array", "items": _VEC, "maxItems": MAX_POINTS},

@@ -132,6 +132,9 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
   `overlay_draw` labels cover the live viewport only.
 - [ ] **BAB-34 Sections and UV artefacts [P1].** `bmesh.ops.bisect_plane` section view on an
   evaluated copy; UV layout export (PNG/SVG); stretch heatmap; per-island texel-density labels.
+  Partial: `overlay_draw` `faces` + `face_colors` paint per-face colors over the live viewport,
+  enough for a stretch heatmap computed by an agent; render-side heatmaps and UV layout export
+  are still open.
 - [ ] **BAB-35 Weight QA [P1].** Weight heatmap renders, posed before/after views; defect
   signatures: hard 0→1 steps at joints, leak hot spots, unweighted vertices, L/R asymmetry
   (raw sum/≤4-joint validation already exists in `verify_geometry`).

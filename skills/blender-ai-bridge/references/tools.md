@@ -300,6 +300,7 @@ Show proposals without overwriting the owner's selection:
 
 ```json
 {"name": "overlay_draw", "arguments": {"layer": "proposed_seams", "object": "Suit", "edges": [12, 13, 14], "color": [1, 0.4, 0.1], "labels": [{"at": [0, 0.1, 0.5], "text": "island 7: stretch 3.2"}]}}
+{"name": "overlay_draw", "arguments": {"layer": "stretch", "object": "Suit", "faces": [40, 41], "face_colors": [[1, 0.3, 0.3, 0.5], [0.3, 0.3, 1, 0.5]]}}
 {"name": "overlay_clear", "arguments": {"layer": "proposed_seams"}}
 {"name": "edit_journal", "arguments": {"since": 0}}
 ```
@@ -307,6 +308,9 @@ Show proposals without overwriting the owner's selection:
 - `overlay_draw` resolves edge indices from live Edit Mode data, lifts lines along
   normals (`lift`, metres) and depth-tests unless `xray`. UI only: no scene, selection
   or undo change; layers disappear when the add-on reloads. Needs a write lease.
+- `faces` fills mesh faces (fan-triangulated, lifted like edges, no depth write) with one
+  RGBA per face from `face_colors`, or `face_color` for all; use it for heatmaps
+  (UV stretch, weights, deltas) computed by the agent. Limit 200000 faces per call.
 - `edit_journal` lists what changed in Edit Mode since `since`: edge selection and seam
   `added`/`removed` indices with world bounding boxes. It polls once per second, so
   quick changes merge; keep `last_seq` and pass it next time.

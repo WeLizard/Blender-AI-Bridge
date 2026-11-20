@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.90 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 148 add-on + 6 proxy tools; 30-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
+| Legacy Blender AI Bridge 0.4.91 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 148 add-on + 6 proxy tools; 30-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -58,7 +58,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.90.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.91.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -132,7 +132,7 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `inspect_addon` | One add-on's operators, declared properties, required arguments, preference values (secrets redacted) and bounded docs/README |
 | `set_addon_preferences` | Write add-on preference values only with `confirm=true`; secret and read-only keys refused |
 | `call_addon_operator` | Call an add-on operator with declared arguments and an optional editor context; undo checkpoint and bounded diff |
-| `overlay_draw` / `overlay_clear` / `overlay_list` | Agent drawing layers over the 3D viewport (edges, segments, points, labels); UI only |
+| `overlay_draw` / `overlay_clear` / `overlay_list` | Agent drawing layers over the 3D viewport (edges, colored faces/heatmaps, segments, points, labels); UI only |
 | `edit_journal` | Edit Mode edge-selection and seam changes, polled once per second |
 | `execute_bpy_script` | bpy execution with an accident guard, optional undo checkpoint and bounded diff; arbitrary Python can mutate even when `read_only=true` |
 | `rig_studio_command` | RigStudio's public versioned JSON API, including complete result/error and its own revision tokens |
