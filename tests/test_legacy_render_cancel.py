@@ -237,10 +237,11 @@ class LegacyRenderCancellation(unittest.TestCase):
             "_render_opengl": lambda *args: calls.append(args) or True,
             "_render_final": lambda *args: self.fail("unexpected final fallback"),
             "_image_result": lambda path, metadata: (path, metadata),
+            "_overlay_snapshot": lambda path, capture=None, camera=None: None,
         }
         exec(compile(ast.Module(body=functions, type_ignores=[]), str(SOURCE), "exec"), namespace)
         namespace["render_viewport"](width=256, height=256, view="current", quality="fast")
-        self.assertEqual(calls, [(Path("unused.png"), "current", 256, 256)])
+        self.assertEqual(calls, [(Path("unused.png"), "current", 256, 256, {})])
 
 
 if __name__ == "__main__":

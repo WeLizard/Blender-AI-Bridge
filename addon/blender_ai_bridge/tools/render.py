@@ -486,7 +486,7 @@ def _render_final(path, width, height, engine, samples):
             scene.cycles.samples = saved_samples[1]
 
 
-def _render_opengl(path, view, width=0, height=0):
+def _render_opengl(path, view, width=0, height=0, capture=None):
     window = getattr(bpy.context, "window", None)
     if window is None:
         return False
@@ -535,6 +535,12 @@ def _render_opengl(path, view, width=0, height=0):
             raise ToolError("Viewport render was cancelled by Blender; no new image was produced")
         if "FINISHED" not in result:
             raise ToolError(f"Viewport render did not finish (operator result: {sorted(result)!r})")
+        if capture is not None and region_3d:
+            # Matrices of the view just rendered, before the region is restored: overlay layers reuse them.
+            capture.update(space=space, region=region, perspective=region_3d.view_perspective,
+                           view_matrix=region_3d.view_matrix.copy(),
+                           window_matrix=region_3d.window_matrix.copy(),
+                           region_size=(int(region.width), int(region.height)))
         return Path(path).is_file()
     finally:
         import sys
@@ -559,6 +565,80 @@ def _render_opengl(path, view, width=0, height=0):
                 restore_error = restore_error or exc
         if restore_error is not None and not active_error:
             raise restore_error
+
+
+def _view3d_space():
+    window = getattr(bpy.context, "window", None)
+    screen = getattr(window, "screen", None)
+    area = next((item for item in getattr(screen, "areas", []) if item.type == "VIEW_3D"), None)
+    if area is None:
+        return None, None
+    region = next((item for item in area.regions if item.type == "WINDOW"), None)
+    return area.spaces.active, region
+
+
+def _region_projection(window_matrix, region_size, out_size):
+    """Viewport projection refitted to the output size (sensor fit AUTO, like render.opengl off-camera)."""
+    projection = window_matrix.copy()
+    rw, rh = region_size
+    width, height = out_size
+    k = projection[0][0] if rw >= rh else projection[1][1]
+    if width >= height:
+        projection[0][0], projection[1][1] = k, k * width / height
+    else:
+        projection[0][0], projection[1][1] = k * height / width, k
+    return projection
+
+
+def _overlay_snapshot(path, capture=None, camera=None):
+    """Draw agent overlay layers (overlay_draw / ws.overlay) onto a finished snapshot PNG.
+
+    Uses the snapshot's own view: a camera (scene, preview or viewport in camera view) or the
+    viewport's view refitted to the output size. Returns metadata, or None when there are no layers.
+    """
+    from . import agent_desk
+    if not agent_desk._LAYERS:
+        return None
+    try:
+        width, height = _png_size(path)
+        if not width or not height:
+            return {"applied": False, "error": "snapshot size unknown"}
+        capture = capture or {}
+        scene = bpy.context.scene
+        if camera is None and capture.get("perspective") == "CAMERA":
+            camera = scene.camera
+        if camera is not None:
+            render = scene.render
+            view_matrix = camera.matrix_world.inverted()
+            projection = camera.calc_matrix_camera(
+                bpy.context.evaluated_depsgraph_get(), x=width, y=height,
+                scale_x=render.pixel_aspect_x, scale_y=render.pixel_aspect_y)
+        elif capture.get("view_matrix") is not None:
+            view_matrix = capture["view_matrix"]
+            projection = _region_projection(capture["window_matrix"], capture["region_size"], (width, height))
+        else:
+            return {"applied": False, "error": "no view matrices for this snapshot"}
+        space, region = capture.get("space"), capture.get("region")
+        if space is None or region is None:
+            space, region = _view3d_space()
+        drawn = agent_desk.snapshot_layers(view_matrix, projection, width, height, space, region)
+        if drawn is None:
+            return None
+        layer, info = drawn
+        import numpy as np
+        from . import vision
+        base = vision._load_pixels(path)
+        if base.shape[:2] != layer.shape[:2]:
+            return {"applied": False, "error": f"size mismatch {base.shape[:2]} vs {layer.shape[:2]}", **info}
+        over = layer.astype(np.float32) / 255.0  # premultiplied: ALPHA blend into a clear target
+        keep = 1.0 - over[..., 3:4]
+        out = np.empty_like(base)
+        out[..., :3] = over[..., :3] + base[..., :3] * keep
+        out[..., 3:] = over[..., 3:] + base[..., 3:] * keep
+        vision._save_array_png(np.clip(out, 0.0, 1.0), Path(path).as_posix())
+        return {"applied": True, "covered_pixels": int((layer[..., 3] > 0).sum()), **info}
+    except Exception as exc:  # the snapshot itself is valid; report the overlay failure instead of losing it
+        return {"applied": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
 
 
 def _frame_objects(names):
@@ -642,7 +722,8 @@ def _preflight_empty_compositor(engine):
         raise ToolError("The enabled compositor group is empty and cannot write an image; disable compositing or configure the group.")
 
 
-def _preflight_render_viewport(width=1024, height=768, view="camera", quality="fast", engine="auto", frame_objects=None):
+def _preflight_render_viewport(width=1024, height=768, view="camera", quality="fast", engine="auto", frame_objects=None,
+                               overlays=True):
     if view not in {"camera", "current", *VIEW_DIRECTIONS}:
         raise ToolError("Unknown view preset")
     if quality not in {"fast", "final"}:
@@ -656,7 +737,8 @@ def _preflight_render_viewport(width=1024, height=768, view="camera", quality="f
         _preflight_empty_compositor(engine)
 
 
-def render_viewport(width=1024, height=768, view="camera", quality="fast", engine="auto", frame_objects=None):
+def render_viewport(width=1024, height=768, view="camera", quality="fast", engine="auto", frame_objects=None,
+                    overlays=True):
     if view not in {"camera", "current", *VIEW_DIRECTIONS}:
         raise ToolError("Unknown view preset")
     if quality not in {"fast", "final"}:
@@ -669,42 +751,47 @@ def render_viewport(width=1024, height=768, view="camera", quality="fast", engin
         camera, created, saved, names = _place_preview_camera(view, objects)
         try:
             _render_final(path, width, height, engine, 16 if quality == "fast" else 0)
+            overlay = _overlay_snapshot(path, camera=camera) if overlays else None
         finally:
             _drop_preview_camera(camera, created, saved)
-        return _image_result(
-            path,
-            {
-                "render_mode": "final",
-                "view": view,
-                "quality": quality,
-                "engine": scene.render.engine,
-                "frame_objects": names,
-                "camera": camera.name if not created else "temporary",
-            },
-        )
+        meta = {
+            "render_mode": "final",
+            "view": view,
+            "quality": quality,
+            "engine": scene.render.engine,
+            "frame_objects": names,
+            "camera": camera.name if not created else "temporary",
+        }
+        if overlay is not None:
+            meta["overlay"] = overlay
+        return _image_result(path, meta)
     if view == "camera" and scene.camera is None:
         raise ToolError("No active camera. Create one with place_camera first.")
     used = "opengl"
+    capture = {}
     if quality == "fast":
-        if not _render_opengl(path, view, width, height):
+        if not _render_opengl(path, view, width, height, capture):
             if scene.camera is None:
                 raise ToolError("No active camera for the final fallback. Create one with place_camera first.")
             used = "final"
+            capture = {"perspective": "CAMERA"}
             _render_final(path, width, height, engine, 16)
     else:
         if scene.camera is None:
             raise ToolError("No active camera. Create one with place_camera first.")
         used = "final"
+        capture = {"perspective": "CAMERA"}
         _render_final(path, width, height, engine, 0)
-    return _image_result(
-        path,
-        {
-            "render_mode": used,
-            "view": view,
-            "quality": quality,
-            "engine": scene.render.engine,
-        },
-    )
+    meta = {
+        "render_mode": used,
+        "view": view,
+        "quality": quality,
+        "engine": scene.render.engine,
+    }
+    overlay = _overlay_snapshot(path, capture) if overlays else None
+    if overlay is not None:
+        meta["overlay"] = overlay
+    return _image_result(path, meta)
 
 
 def _preflight_render_scene_image(engine="auto", samples=0, width=0, height=0):
@@ -812,7 +899,7 @@ VEC3 = {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems":
 TOOLS = {
     "render_viewport": {
         "fn": render_viewport,
-        "description": "Capture a PNG. view='camera' uses the scene camera; 'current' uses the viewport; front/back/left/right/top/bottom/three_quarter/hero create a temporary framed camera around frame_objects (or all visible geometry). quality='fast' uses the viewport when available, otherwise a low-sample final render. Use after visible changes.",
+        "description": "Capture a PNG. view='camera' uses the scene camera; 'current' uses the viewport; front/back/left/right/top/bottom/three_quarter/hero create a temporary framed camera around frame_objects (or all visible geometry). quality='fast' uses the viewport when available, otherwise a low-sample final render. Agent overlay layers (overlay_draw) are drawn into the image with scene depth; overlays=false gives the clean image. For the owner's exact screen with Blender's own overlays use viewport_frame. Use after visible changes.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -826,6 +913,11 @@ TOOLS = {
                 "quality": {"type": "string", "enum": ["fast", "final"], "default": "fast"},
                 "engine": {"type": "string", "default": "auto"},
                 "frame_objects": {"type": "array", "items": {"type": "string"}, "default": []},
+                "overlays": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Draw agent overlay layers (overlay_draw / ws.overlay) into the image with scene depth.",
+                },
             },
         },
         "annotations": READ_ONLY,

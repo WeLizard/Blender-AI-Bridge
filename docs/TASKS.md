@@ -142,6 +142,24 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   whole buffer, ~60 ms per 4K map). Tests: presence_blender (fingerprint call counter),
   slot_dirty_images_blender, agent_desk, test_s3_authority. Remaining cost: mesh hashing in
   `render._scene_revision` (~600 ms on that scene) still runs once per agent write.
+- [x] **BAB-41 Overlay layers in snapshots** (2026-11-21, 0.4.94). `render_viewport` images were
+  made offscreen (`render.opengl` / final render) and never contained `overlay_draw` layers, so
+  agents could not see their own face colouring and the owner had to send screenshots. After the
+  image is written, the layers are drawn into a `GPUOffScreen` with the snapshot's own matrices
+  (scene/preview camera via `calc_matrix_camera`, or the viewport view refitted to the output
+  size) over scene depth from `draw_view3d`, then alpha-composited onto the PNG; works for
+  `camera`, `current` and preset views. Blender's own overlays are switched off for the depth
+  pass only (outline and edit wire wrote depth in front of the surface and cut gaps along
+  edges), then restored. New `overlays` argument (default true); result metadata `overlay`
+  (`applied`, `layers`, `depth`, `covered_pixels`). Labels scale with the image. For the exact
+  owner screen with Blender's own overlays `viewport_frame` (Window.screenshot) already exists.
+  Native GUI `tests/overlay_snapshot_native.py` (isolated `BLENDER_USER_RESOURCES`) 14/14:
+  occlusion behind geometry, no edge gaps in Object and Edit Mode, alignment off-camera, preset
+  final render, clean image with `overlays=false`. Portable runner: 374/379, the 3
+  `test_revision_receipt.ImagePixelFingerprint` errors predate this change (mock images lack
+  `source`, added by BAB-40). Not checked yet: the owner's live Blender (install pending).
+- [ ] **BAB-42 Fix ImagePixelFingerprint test mocks [P2].** `tests/test_revision_receipt.py`
+  mocks lack `image.source`/`filepath_raw`/`is_dirty` used since 0.4.93; 3 portable errors.
 - [ ] **BAB-29 Agent UX:** `outputSchema`, progressive tool discovery, actionable `remediation`,
   prompt-injection labeling, a benchmark suite, UI wait/receipts.
 

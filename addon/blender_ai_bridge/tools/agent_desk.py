@@ -274,9 +274,14 @@ def overlay_list():
 
 
 def _draw_view():
+    region = bpy.context.region
+    _draw_layers((region.width, region.height))
+
+
+def _draw_layers(viewport_size):
+    """Draw every layer with the current GPU matrices: live viewport handler and snapshot offscreen."""
     import gpu
     from gpu_extras.batch import batch_for_shader
-    region = bpy.context.region
     line = gpu.shader.from_builtin("POLYLINE_UNIFORM_COLOR")
     dot = gpu.shader.from_builtin("POINT_UNIFORM_COLOR")
     fill = gpu.shader.from_builtin("SMOOTH_COLOR")
@@ -296,7 +301,7 @@ def _draw_view():
             tris.draw(fill)
             gpu.state.depth_mask_set(True)
         if lines:
-            line.uniform_float("viewportSize", (region.width, region.height))
+            line.uniform_float("viewportSize", tuple(float(v) for v in viewport_size))
             line.uniform_float("lineWidth", entry["width"])
             line.uniform_float("color", entry["color"])
             lines.draw(line)
@@ -309,19 +314,93 @@ def _draw_view():
 
 
 def _draw_pixel():
-    import blf
     from bpy_extras.view3d_utils import location_3d_to_region_2d
     region, rv3d = bpy.context.region, bpy.context.region_data
     if rv3d is None:
         return
-    blf.size(0, 14)
+    _draw_labels(lambda at: location_3d_to_region_2d(region, rv3d, at))
+
+
+def _draw_labels(project, scale=1.0):
+    import blf
+    blf.size(0, 14 * scale)
     for entry in _LAYERS.values():
         blf.color(0, *entry["color"])
         for at, text in entry["labels"]:
-            p = location_3d_to_region_2d(region, rv3d, at)
+            p = project(at)
             if p is not None:
-                blf.position(0, p.x + 6, p.y + 6, 0)
+                blf.position(0, p[0] + 6 * scale, p[1] + 6 * scale, 0)
                 blf.draw(0, text)
+
+
+def snapshot_layers(view_matrix, projection_matrix, width, height, space=None, region=None):
+    """Render all layers offscreen with a snapshot's matrices.
+
+    Returns (rgba uint8 array, bottom-up, premultiplied alpha; info) or None without layers/GPU.
+    Scene depth comes from ``draw_view3d`` with the same matrices (needs a VIEW_3D space and region),
+    so faces and lines stay hidden behind geometry exactly as in the viewport; ``xray`` layers ignore it.
+    """
+    if not _LAYERS or bpy.app.background:
+        return None
+    import gpu
+    import numpy as np
+    from mathutils import Matrix, Vector
+    width, height = int(width), int(height)
+    info = {"layers": sorted(_LAYERS), "depth": False}
+    offscreen = gpu.types.GPUOffScreen(width, height)
+    try:
+        if space is not None and region is not None:
+            # Blender's own overlays (outline, edit-mode wire) write depth slightly in front of the surface
+            # and would cut thin gaps along every edge; draw the depth pass with them off, restore at once.
+            overlay = getattr(space, "overlay", None)
+            shown = getattr(overlay, "show_overlays", None)
+            try:
+                if shown:
+                    overlay.show_overlays = False
+                ctx = bpy.context
+                offscreen.draw_view3d(ctx.scene, ctx.view_layer, space, region, view_matrix, projection_matrix,
+                                      do_color_management=False, draw_background=True)
+                info["depth"] = True
+            except Exception as exc:  # depth is a quality step, the layers still draw
+                info["depth_error"] = f"{type(exc).__name__}: {exc}"[:200]
+            finally:
+                if shown:
+                    overlay.show_overlays = True
+        full = projection_matrix @ view_matrix
+        scale = max(1.0, min(width, height) / 600.0)
+
+        def project(at):
+            p = full @ Vector((at[0], at[1], at[2], 1.0))
+            if p.w <= 1e-9:
+                return None
+            return ((p.x / p.w + 1.0) * 0.5 * width, (p.y / p.w + 1.0) * 0.5 * height)
+
+        with offscreen.bind():
+            fb = gpu.state.active_framebuffer_get()
+            if info["depth"]:
+                fb.clear(color=(0.0, 0.0, 0.0, 0.0))  # keep the scene depth, drop its colour
+            else:
+                fb.clear(color=(0.0, 0.0, 0.0, 0.0), depth=1.0)
+            gpu.state.viewport_set(0, 0, width, height)
+            with gpu.matrix.push_pop(), gpu.matrix.push_pop_projection():
+                gpu.matrix.load_matrix(view_matrix)
+                gpu.matrix.load_projection_matrix(projection_matrix)
+                _draw_layers((width, height))
+                gpu.state.depth_test_set("NONE")
+                gpu.matrix.load_matrix(Matrix.Identity(4))
+                ortho = Matrix.Identity(4)
+                ortho[0][0], ortho[1][1] = 2.0 / width, 2.0 / height
+                ortho[0][3], ortho[1][3] = -1.0, -1.0
+                gpu.matrix.load_projection_matrix(ortho)
+                gpu.state.blend_set("ALPHA")
+                _draw_labels(project, scale)
+                gpu.state.blend_set("NONE")
+            buffer = fb.read_color(0, 0, width, height, 4, 0, "UBYTE")
+        buffer.dimensions = width * height * 4
+        rgba = np.asarray(buffer, dtype=np.uint8).reshape(height, width, 4).copy()
+    finally:
+        offscreen.free()
+    return rgba, info
 
 
 def _ensure_handlers():

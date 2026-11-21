@@ -211,6 +211,18 @@ a change made while an image was dirty and then saved between two agent calls is
 the depsgraph epoch, not by pixels. Mesh coordinate hashing still costs ~0.6 s per agent write on
 a 10k-face character scene; it is not on the owner's editing path.
 
+## Overlay layers in snapshots (0.4.94)
+
+`render_viewport` draws `overlay_draw` layers into its PNG (default `overlays=true`) over scene
+depth taken from `draw_view3d` with the snapshot's matrices. The depth pass uses the viewport's
+current shading (material preview costs one extra viewport draw) and briefly turns that
+viewport's own overlays off; Blender does not redraw in between, the flag is restored in
+`finally`. Without a GUI window there is no depth pass: layers then draw like `xray` (reported
+as `overlay.depth=false`). Off-camera `current` views refit the viewport projection to the output
+size (sensor fit auto); unusual `view_camera_offset`/lens-shift setups outside camera view are
+not tested. Verified in an isolated native 5.3 window (`tests/overlay_snapshot_native.py`);
+`observe_scene` and `capture_views` observations do not include the layers yet.
+
 ## Shared GPU admission (0.4.86)
 
 Opt-in family coordination is implemented for participating Bridge workers and verified by portable scheduler, worker, recovery and admission tests. The scoped isolated synthetic native acceptance passed; normal-profile activation remains an owner action. This is not machine-wide GPU exclusion: manual UI, foreign processes and unintegrated async/Comfy/CV submit paths are not coordinated; those unintegrated paths are denied by the configured worker-admission guard. Shared roots require explicit configuration and restart after change. Prior work without owned technical completion proof remains a blocker; local incomplete inventory cannot invent a family-wide job. Running/unknown work has no TTL release, and archives are retained without automatic GC. Details and bounds: [SHARED_GPU](SHARED_GPU.md). Phase C principal and write-lease rules are specified in [S3 authority](S3_AUTHORITY.md); portable coverage does not establish GUI interaction or owner-profile activation.

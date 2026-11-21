@@ -322,6 +322,9 @@ Show proposals without overwriting the owner's selection:
 - `faces` fills mesh faces (fan-triangulated, lifted like edges, no depth write) with one
   RGBA per face from `face_colors`, or `face_color` for all; use it for heatmaps
   (UV stretch, weights, deltas) computed by the agent. Limit 200000 faces per call.
+- Layers are also drawn into `render_viewport` images (camera, current and preset views) with
+  scene depth, so the agent sees its own colouring without asking the owner for a screenshot;
+  result `overlay.applied/depth/layers`. `overlays=false` gives the clean image.
 - `edit_journal` lists what changed in Edit Mode since `since`: edge selection and seam
   `added`/`removed` indices with world bounding boxes. It polls once per second, so
   quick changes merge; keep `last_seq` and pass it next time.
