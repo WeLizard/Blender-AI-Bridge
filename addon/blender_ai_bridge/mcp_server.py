@@ -27,7 +27,7 @@ DEFAULT_TIMEOUT = 610
 PROTOCOL_VERSION = "2025-03-26"
 MODERN_PROTOCOL_VERSION = "2026-07-28"
 SUPPORTED_VERSIONS = (PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION)
-SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.95"}
+SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.96"}
 TOOLS_TTL_MS = 60000
 TASK_TTL_MS = 3600000
 TASK_POLL_MS = 1000
@@ -1009,8 +1009,9 @@ class Stdio:
                     "For an authorized action, call observe_write_context for the target scene, "
                     "then call write_lease_acquire with the returned scene_id and revision "
                     "(pass revision as expected_revision). After acquiring the lease, retry "
-                    "the original call through the same proxy process. For lease-free reads, "
-                    "use viewport_state or ui_context. viewport_frame and ui_observe require a lease."
+                    "the original call through the same proxy process. Reads need no lease: "
+                    "inspection tools, viewport_state, ui_context and execute_bpy_script with "
+                    "read_only=true. viewport_frame and ui_observe require a lease."
                 ),
             })
         except Exception as exc:

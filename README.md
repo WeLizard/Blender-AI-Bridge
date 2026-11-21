@@ -7,7 +7,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.95 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 152 add-on + 6 proxy tools; 30-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
+| Legacy Blender AI Bridge 0.4.96 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 152 add-on + 6 proxy tools; 30-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -58,7 +58,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.95.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.96.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -415,6 +415,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 python tests/mcp_e2e.py             # legacy handshake + MCP 2026-07-28 discovery
 python tests/contract_conformance.py --portable-only  # 12 schema declarations and pointer helpers only
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/r1_blender.py  # revision, frozen snapshot pick, restore
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/lease_coedit_blender.py  # owner selection/annotation keep the lease; conflicts refused
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/display_transform_blender.py  # resize/pad/rotate pick
 python tests/r2_blender.py  # instance/triangle/barycentric/UV/all-intersections
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/viewport_headless.py  # GUI-only errors

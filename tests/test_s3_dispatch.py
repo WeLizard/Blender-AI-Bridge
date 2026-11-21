@@ -48,12 +48,23 @@ class Dispatch(unittest.TestCase):
     def call(self,principal,name,arguments=None,context=None):
         with self.auth.scope(principal),self.leases.scope(context):return self.namespace['call_tool'](name,arguments or {})
     def test_actual_registry_denies_missing_lease_and_opaque_roles_before_effects(self):
-        for role in ('reader','writer','admin'):
+        for role in ('reader','writer'):
             result=self.call(self.principal(role),'execute_bpy_script',{'read_only':True})
-            self.assertTrue(result['isError'])
+            self.assertEqual(result['code'],'ROLE_FORBIDDEN')
+        self.assertEqual(self.call(self.principal('admin'),'execute_bpy_script',{})['code'],'LEASE_REQUIRED')
         self.assertTrue(self.call(self.principal('admin'),'unknown_alias')['isError'])
         self.assertEqual(self.effects,[])
         self.assertFalse(self.call(self.principal('reader'),'scene_overview')['isError'])
+    def test_read_only_script_needs_no_lease_and_ignores_a_dead_one(self):
+        admin=self.principal('admin')
+        self.assertFalse(self.call(admin,'execute_bpy_script',{'read_only':True})['isError'])
+        target=self.revisions.observe()
+        self.leases.MANAGER.acquire(admin,target,target['revision'],60,'reader-nonce')
+        context=self.leases.MANAGER.private_delivery(admin,'reader-nonce')
+        self.leases.MANAGER.release(admin,context)
+        # A released/expired lease context must not fail an inspection.
+        self.assertFalse(self.call(admin,'execute_bpy_script',{'read_only':True},context)['isError'])
+        self.assertEqual(len(self.effects),2)
     def test_actual_main_guard_advances_own_baseline_and_rejects_manual_change(self):
         principal=self.principal('admin');target=self.revisions.observe()
         self.leases.MANAGER.acquire(principal,target,target['revision'],60,'nonce')

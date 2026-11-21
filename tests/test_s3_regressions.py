@@ -51,14 +51,16 @@ class TrustedResults(unittest.TestCase):
     close=dispatch.Dispatch.close
     principal=dispatch.Dispatch.principal
     call=dispatch.Dispatch.call
-    def test_plain_false_partial_mutation_closes_lease_without_private_baseline(self):
+    def test_plain_false_partial_mutation_keeps_lease_rebased_to_observed_state(self):
         principal=self.principal('admin');target=self.revisions.observe()
         self.leases.MANAGER.acquire(principal,target,target['revision'],60,'failed');context=self.leases.MANAGER.private_delivery(principal,'failed')
         def partial(**arguments):self.scene.value='partial-mutation';return {'success':False,'errors':['expected fixture failure']}
         self.namespace['TOOLS']['create_scene']['fn']=partial
         result=self.call(principal,'create_scene',{},context)
-        self.assertTrue(result['isError']);self.assertEqual(self.leases.MANAGER.status()['state'],'free')
-        self.assertIsNone(self.leases.MANAGER.private_after_write(principal,context))
+        self.assertTrue(result['isError']);self.assertEqual(self.leases.MANAGER.status()['state'],'active')
+        renewed=self.leases.MANAGER.private_after_write(principal,context)
+        self.assertNotEqual(renewed['expected_revision'],context['expected_revision'])
+        self.assertEqual(renewed['expected_revision'],self.leases.MANAGER.status()['revision'])
     def test_true_and_nested_failed_job_status_keep_normal_success_meaning(self):
         for body in ({'success':True},{'job':{'state':'failed','success':False}}):
             principal=self.principal('admin');target=self.revisions.observe()

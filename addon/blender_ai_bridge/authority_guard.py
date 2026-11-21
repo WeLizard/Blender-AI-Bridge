@@ -24,13 +24,15 @@ def admit(name,arguments=None):
         target=revision_context.observe(context.get('scene_id'))
         if bpy.context.scene.session_uid!=revision_context.TRACKER.resolve(target['scene_id']).session_uid:
             raise ValueError('LEASE_TARGET_CHANGED')
-        receipt=write_leases.MANAGER.begin(principal_auth.require(),context,target)
+        receipt=write_leases.MANAGER.begin(principal_auth.require(),context,target,
+                                           changes_since=revision_context.TRACKER.changes_since,
+                                           digest=revision_context.id_digest)
         revision_context.TRACKER.begin_own()
     try:
         yield state
     finally:
         if receipt is not None:
-            after=None;post_revision={}
+            after=None;post_revision={};touched={}
             original_error=__import__('sys').exc_info()[0]
             try:
                 try:
@@ -38,16 +40,19 @@ def admit(name,arguments=None):
                     try:
                         bpy.context.view_layer.update()
                     finally:
+                        touched=revision_context.own_digests(revision_context.TRACKER.take_own_keys())
                         observed=revision_context.TRACKER.finish_own(target['scene_id'],success=state['success'],receipt=post_revision)
-                    if state['success'] and bpy.context.scene.session_uid==revision_context.TRACKER.resolve(target['scene_id']).session_uid:
+                    # A failed call keeps the lease: the main thread was ours for the whole call, so
+                    # the observed state (partial changes included) is the agent's own.
+                    if bpy.context.scene.session_uid==revision_context.TRACKER.resolve(target['scene_id']).session_uid:
                         after=observed
                 except BaseException:
                     # Cleanup uncertainty closes the lease; never attributes an event.
                     pass
             finally:
                 try:
-                    write_leases.MANAGER.finish(receipt,after)
-                    if after is not None and "scene_revision" in post_revision:
+                    write_leases.MANAGER.finish(receipt,after,touched)
+                    if state['success'] and after is not None and "scene_revision" in post_revision:
                         state["_standard_revision"] = post_revision["scene_revision"]
                 except BaseException:
                     if original_error is None:raise

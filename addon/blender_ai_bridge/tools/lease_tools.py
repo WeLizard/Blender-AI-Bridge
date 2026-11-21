@@ -13,7 +13,9 @@ def acquire(scene_id,expected_revision,ttl_seconds=120):
     principal=principal_auth.require()
     nonce=write_leases.acquire_nonce()
     target=observe_write_context(scene_id)
-    return write_leases.MANAGER.acquire(principal,target,expected_revision,ttl_seconds,nonce)
+    return write_leases.MANAGER.acquire(principal,target,expected_revision,ttl_seconds,nonce,
+                                        changes_since=revision_context.TRACKER.changes_since,
+                                        digest=revision_context.id_digest)
 
 def renew(ttl_seconds=120):
     return write_leases.MANAGER.renew(principal_auth.require(),write_leases.context(),ttl_seconds)

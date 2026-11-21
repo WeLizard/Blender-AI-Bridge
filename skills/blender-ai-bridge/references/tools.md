@@ -302,10 +302,13 @@ short calls instead of pasting the library into every script:
   seams (only on the owner's word); `show(ids, obj)`; `trial(obj)` → `{"job"}` at once,
   then `trial_result(job)` (`running` until done; island `area` stretch, `conf`, `bad2`,
   `flipped`, `worst`) and `heatmap(job, obj)` (red stretched, blue squashed).
-- Co-editing: if the owner enabled **Co-editing with agents** (`live_coedit`), their
-  edits do not cancel your lease; read live data inside the script. Without it a
-  `STALE_OBSERVATION` while the owner works means: observe and acquire again. You
-  cannot change the bridge's own preferences; ask the owner.
+- Co-editing: the owner's selection, view, mode switches, frame changes and annotations
+  never cancel your lease. If the owner enabled **Co-editing with agents** (`live_coedit`),
+  their other edits do not either; read live data inside the script. Without it a
+  `STALE_OBSERVATION` after the owner edited something means: observe and acquire again.
+  `LEASE_CONFLICT` (always) means the owner changed an object or material you wrote under
+  this lease. Reads with `read_only=true` need no lease. You cannot change the bridge's own
+  preferences; ask the owner.
 
 Show proposals without overwriting the owner's selection:
 

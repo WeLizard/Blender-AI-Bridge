@@ -43,13 +43,21 @@ class Preflight(unittest.TestCase):
         result=self.call(self.actor,'observe_scene',{'session_id':'missing','view':{'kind':'diagnostic','direction_world':[0,0,1]}},self.context)
         self.assertEqual(result['code'],'SESSION_NOT_FOUND')
         self.assertEqual(self.leases.MANAGER.status(),self.before)
-    def test_same_capability_code_after_mutation_closes_lease_even_with_forged_receipt(self):
+    def test_same_capability_code_after_mutation_keeps_lease_at_observed_not_forged_revision(self):
         def changed(**kwargs):
             self.scene.value='partial'
             return {'content':[],'isError':True,'code':'CAPABILITY_UNAVAILABLE','_preflight':True,'_standard_revision':'forged'}
         self.namespace['TOOLS']['create_scene']['fn']=changed
         result=self.call(self.actor,'create_scene',{},self.context)
-        self.assertTrue(result['isError']);self.assertEqual(self.leases.MANAGER.status()['state'],'free')
+        self.assertTrue(result['isError'])
+        status=self.leases.MANAGER.status()
+        self.assertEqual(status['state'],'active');self.assertEqual(status['lease_id'],self.before['lease_id'])
+        self.assertNotEqual(status['revision'],self.before['revision'])
+        self.assertNotIn('forged',status['revision'])
+        renewed=self.leases.MANAGER.private_after_write(self.actor,self.context)
+        self.assertEqual(renewed['expected_revision'],status['revision'])
+        self.namespace['TOOLS']['create_scene']['fn']=lambda **kwargs:{'ok':True}
+        self.assertFalse(self.call(self.actor,'create_scene',{},renewed)['isError'])
     def test_managed_gate_precedes_preflight_and_keeps_lease(self):
         @contextmanager
         def deny(name):raise ValueError('MANAGED_TOOL_FORBIDDEN');yield
@@ -191,13 +199,13 @@ class PostWriteLog(unittest.TestCase):
         self.assertEqual(self.hashes,['lease','post'])
         self.assertEqual(self.records()[0]['scene_revision'],'standard:changed')
         self.assertEqual(self.leases.MANAGER.status()['state'],'active')
-    def test_unknown_failure_uses_legacy_fallback_and_closes_lease(self):
+    def test_unknown_failure_uses_legacy_fallback_and_keeps_lease(self):
         def broken(**kwargs):self.scene.value='partial';raise RuntimeError('unknown failure')
         self.namespace['TOOLS']['create_scene']['fn']=broken
         self.assertTrue(self.call(self.actor,'create_scene',{},self.context)['isError'])
         self.assertEqual(self.hashes,['lease','post','logging'])
         self.assertEqual(self.records()[0]['scene_revision'],'fallback-standard')
-        self.assertEqual(self.leases.MANAGER.status()['state'],'free')
+        self.assertEqual(self.leases.MANAGER.status()['state'],'active')
     def test_postflush_uncertainty_never_reuses_collected_standard(self):
         count=[0]
         def update():

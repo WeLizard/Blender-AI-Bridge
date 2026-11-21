@@ -17,7 +17,7 @@ While the Bridge is running, use the Blender sidebar actions **Grant Reader**, *
 
 Set `BLENDER_AI_BRIDGE_CREDENTIAL_FILE` in the MCP proxy process to that file. The proxy binds the credential to the stated instance, host epoch and port. Without this variable, local discovery authenticates as the launch's admin principal; live mutations still require a lease. Explicit credential mode never falls back to admin discovery or another instance if that target is unavailable, stale, revoked or mismatched. Keep the file private and do not put its contents in prompts, logs or ordinary tool results. The per-launch credential is distinct from the Bridge's local discovery token.
 
-The admin role can run opaque `execute_bpy_script`, `call_addon_operator`, and `rig_studio_command` operations, but each still needs the host write lease. This is application authorization, not an OS sandbox: admin code executes with Blender's process access. Grant admin only to trusted operators. Arbitrary scripts still require a lease when `read_only=true`; that argument does not constrain the code. Some observation/UI tools have transient live effects and also require writer/admin authorization plus a lease.
+The admin role can run opaque `execute_bpy_script`, `call_addon_operator`, and `rig_studio_command` operations, but each still needs the host write lease. This is application authorization, not an OS sandbox: admin code executes with Blender's process access. Grant admin only to trusted operators. `execute_bpy_script` with `read_only=true` is an inspection: it stays admin-only but needs no lease, so reading never waits on or loses a lease. The argument does not constrain the code; a change seen by the script's bounded diff fails the call with `READ_ONLY_SCRIPT_CHANGED_SCENE`. Some observation/UI tools have transient live effects and also require writer/admin authorization plus a lease.
 
 ## Public lease tools
 
@@ -33,7 +33,17 @@ The add-on exposes five S3 tools:
 
 A host admits one live write lease at a time. Acquire checks the authenticated principal, role, host epoch, target scene and expected revision. The proxy generates the acquire nonce and holds the returned lease context privately; the HTTP handler delivers it over the private proxy channel, and the proxy consumes it instead of exposing it as normal MCP tool content. Caller-supplied reserved authority metadata is rejected.
 
-Every declared live mutation is checked against the trusted effect manifest at HTTP admission and again immediately before the main-thread effect. Unknown tools are denied. The lease is bound to host, document, scene and revision; a stale revision or changed target fails before the effect. After a successful own write, revision tracking advances the lease's expected revision. Late/manual scene changes remain new conflicts rather than being attributed to the previous tool call.
+Every declared live mutation is checked against the trusted effect manifest at HTTP admission and again immediately before the main-thread effect. Unknown tools are denied. The lease is bound to host, document, scene and revision; a stale revision or changed target fails before the effect. After an own write, successful or failed, revision tracking advances the lease's expected revision to the state the guard observed after the call (never to a revision the tool reports); the proxy receives the refreshed context after every leased call.
+
+### Owner activity under a lease (0.4.96)
+
+Depsgraph events outside an agent call are the owner's. Each event is classified: selection (a shading-only update of an object and its mesh), view, mode, frame, annotations and UI datablocks are benign; so are the geometry/transform tags Blender emits for the objects that enter or leave Edit Mode in that event. Other updates are content edits and enter a bounded owner change log keyed by datablock (`Object:Suit`, `Material:Carbon`); an undo/redo with co-editing on is an edit of unknown scope. At the next write the drift since the lease revision resolves as:
+
+- only benign activity: the lease is rebased (`coedit_rebases`), with or without `live_coedit`;
+- the owner edited a datablock this lease wrote, and its content digest (transform, mesh coordinates and material indices, read from the edit mesh in Edit Mode; material nodes and values; image evidence) differs from the one recorded after the agent's write: `LEASE_CONFLICT` naming the datablocks, also with `live_coedit`; release and acquire again after re-reading;
+- other content edits or unknown scope: rebased with `live_coedit`, otherwise `STALE_OBSERVATION`.
+
+Undo/redo without `live_coedit` and file loads still close the lease. `write_lease_status` reports `coedit_rebases`, `live_coedit` and `written_ids`.
 
 ## Conservative lifecycle and scope
 

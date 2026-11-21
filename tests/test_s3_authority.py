@@ -236,6 +236,96 @@ class LeaseCore(unittest.TestCase):
         self.assertFalse(self.mod.COEDIT)
         with self.assertRaisesRegex(ValueError,'STALE_OBSERVATION'):
             self.manager.acquire(self.a,{**self.target,'revision':'owner-moved'},'revision',5,'nonce')
+    def owner(self,keys=(),unknown=False):
+        return lambda revision:(frozenset(keys),unknown)
+    def test_benign_owner_activity_rebases_without_coedit(self):
+        self.assertFalse(self.mod.COEDIT)
+        public=self.manager.acquire(self.a,{**self.target,'revision':'selected'},'revision',5,'nonce',changes_since=self.owner())
+        self.assertEqual(public['coedit_rebases'],1)
+        context=self.context()
+        receipt=self.manager.begin(self.a,context,{**self.target,'revision':'annotated'},changes_since=self.owner())
+        self.manager.finish(receipt,{**self.target,'revision':'after-agent'})
+        self.assertEqual(self.manager.status()['coedit_rebases'],2)
+        self.assertEqual(self.manager.status()['state'],'active')
+    def test_unknown_or_content_owner_edit_is_stale_without_coedit(self):
+        self.acquire();context=self.context()
+        for keys,unknown in ((('Object:Chair',),False),((),True)):
+            with self.subTest(keys=keys,unknown=unknown),self.assertRaisesRegex(ValueError,'STALE_OBSERVATION'):
+                self.manager.begin(self.a,context,{**self.target,'revision':'owner'},changes_since=self.owner(keys,unknown))
+        with self.assertRaisesRegex(ValueError,'STALE_OBSERVATION'):
+            self.manager.begin(self.a,context,{**self.target,'revision':'owner'})
+    def test_owner_edit_of_written_datablock_conflicts_even_with_coedit(self):
+        self.mod.set_coedit(True)
+        try:
+            self.acquire();context=self.context()
+            receipt=self.manager.begin(self.a,context,self.target)
+            self.manager.finish(receipt,{**self.target,'revision':'wrote-suit'},{'Object:Suit':'d1','Material:Carbon':'m1'})
+            self.assertEqual(self.manager.status()['written_ids'],2)
+            changed=self.owner(('Object:Suit',))
+            # Edit Mode enter/exit tags geometry but keeps the content digest: rebase.
+            receipt=self.manager.begin(self.a,context,{**self.target,'revision':'tab'},changes_since=changed,digest=lambda key:'d1')
+            self.manager.finish(receipt,{**self.target,'revision':'tab'})
+            for digest in (lambda key:'d2',lambda key:None):
+                with self.assertRaisesRegex(ValueError,'LEASE_CONFLICT: .*Object:Suit'):
+                    self.manager.begin(self.a,context,{**self.target,'revision':'moved'},changes_since=changed,digest=digest)
+            with self.assertRaisesRegex(ValueError,'LEASE_CONFLICT: .*Material:Carbon'):
+                self.manager.begin(self.a,context,{**self.target,'revision':'material'},changes_since=self.owner(('Material:Carbon',)))
+            # An unrelated owner edit still rebases under co-editing.
+            self.manager.begin(self.a,context,{**self.target,'revision':'chair'},changes_since=self.owner(('Object:Chair',)),digest=lambda key:'x')
+            self.assertEqual(self.manager.status()['state'],'active')
+        finally:
+            self.mod.set_coedit(False)
+    def test_failed_call_keeps_lease_and_cleanup_uncertainty_closes(self):
+        self.acquire();context=self.context()
+        receipt=self.manager.begin(self.a,context,self.target)
+        self.manager.finish(receipt,{**self.target,'revision':'partial'})
+        self.assertEqual(self.manager.private_after_write(self.a,context)['expected_revision'],'partial')
+        receipt=self.manager.begin(self.a,context,{**self.target,'revision':'partial'})
+        self.manager.finish(receipt,None)
+        self.assertEqual(self.manager.status()['state'],'free')
+
+class OwnerChangeLog(unittest.TestCase):
+    def setUp(self):
+        import types
+        self.mod=load('revision_context')
+        self.scene=types.SimpleNamespace(session_uid=7,value='start')
+        self.tracker=self.mod.RevisionTracker('host',lambda:[self.scene],lambda scene:scene.value)
+    def test_selection_view_annotation_are_benign_and_content_edits_are_logged(self):
+        revision=self.tracker.observe()['revision']
+        self.tracker.notify([('Mesh','Suit',False,False,True),('Object','Suit',False,False,True),('Scene','Scene',False,False,False),
+                             ('Annotation','Annotations',True,False,False),('Screen','Layout',False,False,False)])
+        self.assertEqual(self.tracker.changes_since(revision),(frozenset(),False))
+        self.tracker.notify([('Object','Suit',True,True,True),('Material','Carbon',False,False,True)])
+        self.assertEqual(self.tracker.changes_since(revision),(frozenset({'Object:Suit','Material:Carbon'}),False))
+        later=self.tracker.observe()['revision']
+        self.assertEqual(self.tracker.changes_since(later),(frozenset(),False))
+    def test_agent_window_events_are_the_agents_and_unknown_scopes_are_flagged(self):
+        revision=self.tracker.observe()['revision']
+        self.tracker.begin_own()
+        self.tracker.notify([('Object','Suit',True,False,True),('Mesh','Suit',False,False,True)])
+        self.assertEqual(self.tracker.take_own_keys(),frozenset({'Object:Suit'}))
+        self.tracker.finish_own(None)
+        self.assertEqual(self.tracker.changes_since(revision),(frozenset(),False))
+        self.tracker.notify()
+        self.assertEqual(self.tracker.changes_since(revision),(frozenset(),True))
+        self.assertEqual(self.tracker.changes_since('never-observed'),(frozenset(),True))
+    def test_edit_mode_switch_tags_are_benign_but_edits_inside_edit_mode_are_not(self):
+        edited=frozenset({'Object:Suit','Mesh:SuitMesh'})
+        tags=[('Object','Suit',True,True,True),('Mesh','SuitMesh',True,True,True)]
+        self.tracker.notify([],'OBJECT',frozenset())
+        revision=self.tracker.observe()['revision']
+        self.tracker.notify(tags,'EDIT_MESH',edited)
+        self.tracker.notify([('Mesh','SuitMesh',False,False,True)],'EDIT_MESH',edited)
+        self.tracker.notify(tags,'OBJECT',frozenset())
+        self.assertEqual(self.tracker.changes_since(revision),(frozenset(),False))
+        self.tracker.notify(tags,'EDIT_MESH',edited)
+        self.tracker.notify([('Mesh','SuitMesh',True,False,False)],'EDIT_MESH',edited)
+        self.assertEqual(self.tracker.changes_since(revision),(frozenset({'Mesh:SuitMesh'}),False))
+    def test_bounded_log_overflow_reports_unknown(self):
+        revision=self.tracker.observe()['revision']
+        for index in range(self.mod.MAX_CHANGE_LOG+5):
+            self.tracker.notify([('Object',f'O{index}',True,False,False)])
+        self.assertTrue(self.tracker.changes_since(revision)[1])
 
 class PrivateSecrets(unittest.TestCase):
     def test_private_adapter_never_places_secret_in_public_result_or_proxy_output(self):

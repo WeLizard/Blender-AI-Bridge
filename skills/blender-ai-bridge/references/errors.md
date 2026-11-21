@@ -22,6 +22,8 @@ different fix.
 | `INVALID_INPUT` | Schema or argument violation | Read `details.violations`; fix the field path, remove extra keys, use the strict shape. |
 | `SESSION_NOT_FOUND` | `observe_scene` used an unregistered session | Call `get_capabilities` with the same `session_id`, then retry once. |
 | `OBSERVATION_NOT_FOUND` | Unknown or evicted observation id | Re-observe; do not synthesize an id. |
+| `LEASE_CONFLICT` | The owner changed an object/material/image this lease wrote | Re-read it, tell the owner what you were about to change, release and acquire again; never overwrite blindly. |
+| `READ_ONLY_SCRIPT_CHANGED_SCENE` | A `read_only` script (run without a lease) changed the scene | Undo is not pushed for it; report the change, take a lease and run writes without `read_only`. |
 | `STALE_OBSERVATION` | Scene revision changed after capture | Re-observe. Never pass `allow_stale` for exact claims unless the user explicitly wants it. For a write lease while the owner keeps editing, retry observe+acquire, or ask the owner to enable `live_coedit`. |
 | `SNAPSHOT_GEOMETRY_UNAVAILABLE` | Exact query needs frozen geometry, but this observation has none or exceeded the capture bound | Capture a new `immutable_snapshot` observation, or use live mode and state the limitation. |
 | `OBJECT_NOT_FOUND` | Name/uid is absent in the observation scene | Re-list objects; names can gain `.001` suffixes. Prefer stable ids. |

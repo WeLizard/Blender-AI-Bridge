@@ -51,8 +51,20 @@ CHILD_ALLOWED=frozenset('''get_capabilities scene_overview scene_hierarchy get_o
 inspect_spatial_constraints measure_groups scene_graph_query inspect_evaluated_mesh inspect_uv_map inspect_mesh_seams inspect_uv_metrics inspect_uv_overlap inspect_material inspect_node_tree
 observe_write_context slot_transform slot_set_pose slot_set_shape_keys slot_set_visibility slot_measure slot_publish render_views slot_job_status slot_job_cancel slot_job_cleanup'''.split())
 
+# execute_bpy_script with read_only=true is an inspection: it keeps the admin role (opaque code)
+# but needs no write lease, so reading never waits on, consumes or loses a lease. The script tool
+# reports a bounded-diff mutation as READ_ONLY_SCRIPT_CHANGED_SCENE.
+_READ_ONLY_SCRIPT=MappingProxyType({'effects':('admin_opaque_read','live_read'),'roles':frozenset(('admin',)),
+                                    'target':'live','completion_mode':'synchronous'})
+
+def declaration_for(name,arguments=None):
+    """Trusted declaration of this call: argument-dependent variants resolved, no role checks."""
+    if name=='execute_bpy_script' and isinstance(arguments,dict) and arguments.get('read_only') is True:
+        return _READ_ONLY_SCRIPT
+    return MANIFEST.get(name)
+
 def authorize(name,principal,arguments=None):
-    declaration=MANIFEST.get(name)
+    declaration=declaration_for(name,arguments)
     if declaration is None:raise ValueError('TOOL_EFFECT_UNKNOWN')
     if principal.get('role') not in declaration['roles']:raise ValueError('ROLE_FORBIDDEN')
     if principal.get('scope') and name not in CHILD_ALLOWED:raise ValueError('CREDENTIAL_SCOPE_FORBIDDEN')

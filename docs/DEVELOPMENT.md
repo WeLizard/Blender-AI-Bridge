@@ -385,7 +385,7 @@ That does not exercise live image delivery or negative-code behavior. Historical
 The public native runner requires an explicit coordinator-issued serial window, an existing absolute private temporary parent, a fresh absolute output root with an existing parent, an absolute Blender executable, and the exact frozen archive/version/hash:
 
 ```bash
-python tests/run_native.py --zip <absolute-exact-zip> --expected-version 0.4.95 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-output-root> --allow-native-window
+python tests/run_native.py --zip <absolute-exact-zip> --expected-version 0.4.96 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-output-root> --allow-native-window
 ```
 
 It runs S3, recovery and conformance in that order. Before each stage process it rechecks the frozen ZIP hash/version. A later stage starts only after exit zero and the previous stage's exact-run durable report, package identity, full expected scenario set and owned cleanup barriers pass. Missing, failed, incomplete or unknown evidence never advances the pipeline. On interruption it waits for the retained stage process for a bounded grace period (`--cleanup-grace-seconds`, default 180, allowed 1–600); if cleanup remains unknown it reports pending/unknown and does not terminate the stage or adopt/kill nested PIDs. Do not start another native/GPU window while that outcome remains pending.
@@ -395,7 +395,7 @@ Each stage owns minimized GUI factory fixtures, private profiles and retained pr
 Individual stage commands are available for separately coordinated diagnostics. S3 now also requires the explicit temporary parent:
 
 ```bash
-python tests/s3_mcp_e2e.py --zip <absolute-exact-zip> --expected-version 0.4.95 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-stage-output> --allow-native-gpu-window
+python tests/s3_mcp_e2e.py --zip <absolute-exact-zip> --expected-version 0.4.96 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-stage-output> --allow-native-gpu-window
 ```
 
 Live `tests/contract_conformance.py` separately requires `--addon-root <extracted-package-parent> --credential-file <owned-admin-file> --fixture-pass-file <owned-marker> --report-file <fresh-owned-report>`. These files come from an explicitly owned fixture; passing no arguments does not discover or start a host. Require exit zero and a complete successful durable report. Normal-profile activation remains separate.

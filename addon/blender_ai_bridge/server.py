@@ -373,11 +373,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 params=request.get("params") or {};meta=params.get("_meta") or {}
                 result=response.get("result") or {}
                 successful=not result.get("isError")
-                declaration=authority_guard.effect_manifest.MANIFEST.get(params.get("name"))
+                declaration=authority_guard.effect_manifest.declaration_for(params.get("name"),params.get("arguments"))
                 nonce=meta.get("blender_ai_bridge/acquire_nonce") if params.get("name")=="write_lease_acquire" and successful else None
                 if write_leases.MANAGER is not None:
+                    # Refresh the holder's context after every leased call, failed ones included:
+                    # the lease stays open and rebased, so the proxy must not keep a stale revision.
                     response=PrivateDelivery(write_leases.MANAGER).attach(response,self.principal,acquire_nonce=nonce,
-                        write_context=meta.get(write_leases.META_KEY),successful_write=successful and declaration is not None
+                        write_context=meta.get(write_leases.META_KEY),lease_call=declaration is not None
                         and authority_guard.effect_manifest.requires_lease(declaration))
                 if successful and params.get('name') in {'slot_open','slot_list'}:
                     from .tools import slots

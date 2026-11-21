@@ -381,6 +381,10 @@ def execute_bpy_script(code="", steps=None, script="", label="", read_only=False
         for step in results
         for key in ("created_count", "removed_count", "modified_count", "scene_changes")
     )
+    # read_only runs without a write lease (effect_manifest), so a detected change is an error.
+    read_only_violation = read_only and changes_detected
+    if read_only_violation:
+        overall = False
     out_of_scope = None
     if diff_scope:
         scope = {str(name) for name in diff_scope}
@@ -416,9 +420,15 @@ def execute_bpy_script(code="", steps=None, script="", label="", read_only=False
         "no_undo": no_undo,
         "read_only": read_only,
         "read_only_enforced": False,
+        "read_only_violation": read_only_violation,
+        "error": (
+            "READ_ONLY_SCRIPT_CHANGED_SCENE: a read_only script runs without a write lease and must not change "
+            "the scene; take a lease and run it without read_only"
+        ) if read_only_violation else None,
         "changes_detected": changes_detected,
         "execution_note": (
-            "read_only declares inspection intent and skips the undo checkpoint; it does not prevent mutations. "
+            "read_only is an inspection: it needs no write lease and skips the undo checkpoint; it does not prevent "
+            "mutations, and a change seen by the bounded diff fails the call with READ_ONLY_SCRIPT_CHANGED_SCENE. "
             "no_undo only skips the checkpoint. changes_detected uses the bounded diff; false is not proof of no changes."
         ),
         "diff_note": (
@@ -436,7 +446,7 @@ TOOLS = {
         "fn": execute_bpy_script,
         "description": (
             "Run bpy Python in Blender's main thread. Arguments: code (string; alias script), steps (array), "
-            "label (undo label), no_undo (skip the undo checkpoint), read_only (legacy inspection intent, also skips undo), "
+            "label (undo label), no_undo (skip the undo checkpoint), read_only (inspection without a write lease, also skips undo; a detected change fails the call), "
             "diff_scope (only these object names). Neither flag prevents scene mutations; read_only_enforced is always false. "
             "Every invocation is recorded in local operation history, including read_only/no_undo. "
             "Pushes an undo checkpoint by default, then returns a measured scene diff including pose/edit bones, "
@@ -452,7 +462,7 @@ TOOLS = {
                 "code": {"type": "string", "default": ""},
                 "script": {"type": "string", "default": "", "description": "Alias for code"},
                 "label": {"type": "string", "default": "", "description": "Undo step label"},
-                "read_only": {"type": "boolean", "default": False, "description": "Legacy inspection intent: skips the undo checkpoint but does not prevent mutation or enforce read-only access. Prefer dedicated inspection tools."},
+                "read_only": {"type": "boolean", "default": False, "description": "Inspection: runs without a write lease and skips the undo checkpoint. Mutations are not prevented; a change seen by the bounded diff fails the call (READ_ONLY_SCRIPT_CHANGED_SCENE). Prefer dedicated inspection tools."},
                 "no_undo": {"type": "boolean", "default": False, "description": "Skip the undo checkpoint without declaring read-only intent; mutations remain possible and the call is logged."},
                 "diff_scope": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Only report these object names in the diff"},
                 "steps": {

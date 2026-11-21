@@ -169,6 +169,19 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   Native isolated `tests/reload_bridge_native.py` 10/10 (edited installed file goes live, new
   server instance). Note for native tests: create the `BLENDER_USER_RESOURCES` folder first,
   otherwise Blender silently falls back to the normal user profile.
+- [x] **BAB-46 Owner co-editing without lost leases** (2026-11-21, 0.4.96). Every owner click
+  (face selection in Edit Mode, annotation stroke) ended the agent's lease with `LEASE_EXPIRED`,
+  even for `read_only` scripts. Causes: `read_only` scripts were declared as writes; any failed
+  leased call closed the lease (the owner's Edit Mode made agent scripts fail); without
+  `live_coedit` every depsgraph event was a conflict, and `coedit_rebases` was hidden at 0.
+  Now: `read_only` scripts and inspections need no lease (a detected change fails the call with
+  `READ_ONLY_SCRIPT_CHANGED_SCENE`); failed calls keep the lease at the observed state; owner
+  events are classified (selection, view, mode, Edit Mode enter/exit, annotations rebase always;
+  an owner edit of what the lease wrote is `LEASE_CONFLICT`, confirmed by a content digest).
+  Portable tests 388 (383 passed, BAB-42 errors unchanged); native `lease_coedit_blender.py` 16/16.
+- [ ] **BAB-47 Migrate old native tests to S3 leases [P2].** `r1_blender.py`, `features_blender.py`,
+  `operations_blender.py` and `script_policy_blender.py` call write tools without a principal or
+  lease and fail the same way at 0.4.95 (`LEASE_REQUIRED`, `KeyError: 'success'`).
 - [ ] **BAB-45 Next-stage tools [P2].** Bake job, export readiness check, shape-key deltas,
   pose sets, motion checks, spring chains — order in [NEXT_STAGE_TOOLS](NEXT_STAGE_TOOLS_2026-11-21.md).
 - [ ] **BAB-42 Fix ImagePixelFingerprint test mocks [P2].** `tests/test_revision_receipt.py`

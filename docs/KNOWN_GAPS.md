@@ -190,6 +190,18 @@ lines (1752 segments) and per-face fills (17008 triangles, UV stretch heatmap) w
 drawing correctly over an 9856-face mesh in Edit Mode, depth-tested. Do not claim the workspace is a sandbox: enabling a
 folder is the owner's trust decision.
 
+## Owner activity under a lease (0.4.96)
+
+Reads (`read_only` scripts, inspections) need no lease. Selection, view, mode, frame and
+annotations rebase a lease even without `live_coedit`; an owner edit of a datablock the lease
+wrote is `LEASE_CONFLICT`. A failed agent call keeps the lease. Verified by portable tests and
+native `tests/lease_coedit_blender.py` (16 checks, real operators and depsgraph handlers in a
+headless Blender) and in the owner's live Blender. Limits: classification relies on Blender's
+update flags; owner edits on datablock types without a content digest (anything but objects,
+meshes, materials and images) that the agent also wrote always count as a conflict; events
+Blender emits after an agent call returns are attributed to the owner; with `live_coedit` off,
+editing any other object still makes the next write `STALE_OBSERVATION`.
+
 ## Co-editing lease and ws_lib (0.4.92)
 
 `live_coedit` is an owner preference, off by default. When on, the owner's edits and Ctrl+Z no
