@@ -90,21 +90,27 @@ class CoordinateFastPath(unittest.TestCase):
         self.assertEqual(ns['digest'].hexdigest(),expected.hexdigest())
         self.assertEqual(calls,[])
 
-    def test_sampled_shape_key_coordinates_keep_bytes_without_vector_iterator(self):
+    def test_shape_key_coordinates_are_one_bulk_read_with_canonical_bytes(self):
+        # 0.4.97: every point of every key in one foreach_get (no sampling, no per-point Python walk).
         import math
-        iterations=[]
-        class Co:
-            def __getitem__(self,index):return (1.234567,-0.0,0.000004)[index]
-            def __iter__(self):iterations.append(1);return iter((1.234567,-0.0,0.000004))
-        key=types.SimpleNamespace(name='Basis',value=0.125,mute=False,relative_key=None,vertex_group='',interpolation='KEY_LINEAR',data=[types.SimpleNamespace(co=Co())])
+        import numpy as np
+        reads=[]
+        class Data(list):
+            def foreach_get(self,attribute,out):reads.append((attribute,len(out)));out[:]=(1.234567,-0.0,0.000004)
+            def __iter__(self):raise AssertionError('per-point walk')
+        key=types.SimpleNamespace(name='Basis',value=0.125,mute=False,relative_key=None,vertex_group='',interpolation='KEY_LINEAR',data=Data([None]))
         mesh=types.SimpleNamespace(shape_keys=types.SimpleNamespace(key_blocks=[key],use_relative=True,eval_time=0))
         tree=ast.parse((ROOT/'tools/script.py').read_text())
         node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_shape_keys_fingerprint')
-        ns={'MAX_HASH_VERTS':200000,'hashlib':hashlib,'math':math}
-        exec(compile(ast.Module(body=[node],type_ignores=[]),'actual_scalar_shape_keys','exec'),ns)
-        point_digest=hashlib.blake2b(b'(1.23457, -0.0, 0.0)',digest_size=8).hexdigest()
+        quantized={}
+        exec(compile((ROOT/'quantized_hash.py').read_text(),'actual_quantized','exec'),quantized)
+        ns={'MAX_HASH_VERTS':200000,'hashlib':hashlib,'math':math,
+            'quantized_bytes':quantized['quantized_bytes'],'read_floats':quantized['read_floats']}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),'actual_shape_keys','exec'),ns)
+        canonical=b'quantized-f64-v3\0'+np.array([123457.,0.,0.]).tobytes()+b'\0'
+        point_digest=hashlib.blake2b(canonical,digest_size=8).hexdigest()
         self.assertEqual(ns['_shape_keys_fingerprint'](mesh),((True,0.,(('Basis',0.125,False,None,'','KEY_LINEAR',1,point_digest),)),False))
-        self.assertEqual(iterations,[])
+        self.assertEqual(reads,[('co',3)])
 
 class ImagePixelFingerprint(unittest.TestCase):
     """The real bounded fingerprint consumes a slow external RNA pixel backend."""

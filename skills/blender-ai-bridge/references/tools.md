@@ -342,6 +342,12 @@ Show proposals without overwriting the owner's selection:
 
 `viewport_state` returns windows, the 3D Viewport area/region, shading, overlays,
 `RegionView3D` rotation/location/distance, scene revision, mode and selection.
+Which 3D Viewport: `window_index=-1` (default) searches every window and takes the area
+whose view changed most recently (owner orbit/pan/zoom/camera toggle, or the agent's
+`viewport_navigate`), else the largest one; `window_index`/`area_index` >= 0 pick it
+explicitly. The response names it in `target` (`window_index`, `window_count`, `screen`,
+`workspace`, `area_index`, `shading`, `selected_by`, `instance_id`, `blend_file`). Another
+Blender instance is a different bridge: choose it with `bridge_select_instance`.
 `viewport_frame` captures a PNG through `Window.screenshot`; `max_width` downscales it.
 `viewport_navigate` supports `orbit_*`, `pan_*`, `zoom_in/out`, `frame_selected` and
 `center_cursor`. All three are GUI-only; background returns
@@ -731,6 +737,12 @@ overrides or Paint projects.
 
 Rendered images are returned as image content. `render_viewport` uses a temporary
 camera for framed views; it is a render fallback, not a true viewport capture.
+`view="camera"`/`"current"` work on the same 3D Viewport as `viewport_state` (same
+`window_index`/`area_index`) and name it in `meta.viewport`. In Rendered shading the image is
+taken from the screen (`render_mode: viewport_screenshot`, region size downscaled to `width`,
+with Blender's own overlays; a Cycles view may still be refining), because `render.opengl`
+draws Cycles as a grey silhouette. A Rendered area that is not in camera view gives a final
+camera render for `view="camera"`.
 
 ## ComfyUI
 

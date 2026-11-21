@@ -47,36 +47,128 @@ def _windows():
     return list(getattr(bpy.context.window_manager, "windows", []) or [])
 
 
-def _view3d_target(window_index=0, area_index=-1):
+# Focus: a POST_PIXEL draw callback records, per 3D area, when its view last changed (orbit,
+# pan, zoom, camera toggle). Blender exposes no "active area" outside UI events, and the area
+# whose view is being moved is the one in use (agent viewport_navigate counts too). Bounded;
+# cleared on reload.
+_FOCUS = {}
+_FOCUS_HANDLE = []
+MAX_FOCUS_AREAS = 64
+
+
+def _focus_draw():
+    area = getattr(bpy.context, "area", None)
+    region_3d = getattr(bpy.context, "region_data", None)
+    if area is None or region_3d is None:
+        return
+    try:
+        view = (tuple(round(float(value), 4) for row in region_3d.view_matrix for value in row),
+                region_3d.view_perspective)
+    except Exception:
+        return
+    key = area.as_pointer()
+    now = time.monotonic()
+    row = _FOCUS.get(key)
+    if row is None:
+        if len(_FOCUS) >= MAX_FOCUS_AREAS:
+            _FOCUS.clear()
+        _FOCUS[key] = {"view": view, "navigated": 0.0, "drawn": now}
+        return
+    if row["view"] != view:
+        row["view"] = view
+        row["navigated"] = now
+    row["drawn"] = now
+
+
+def install_focus_tracking():
+    if bpy.app.background or _FOCUS_HANDLE:
+        return
+    _FOCUS_HANDLE.append(bpy.types.SpaceView3D.draw_handler_add(_focus_draw, (), "WINDOW", "POST_PIXEL"))
+
+
+def remove_focus_tracking():
+    while _FOCUS_HANDLE:
+        try:
+            bpy.types.SpaceView3D.draw_handler_remove(_FOCUS_HANDLE.pop(), "WINDOW")
+        except Exception:
+            pass
+    _FOCUS.clear()
+
+
+def _usable(area):
+    region = next((item for item in area.regions if item.type == "WINDOW"), None)
+    if region is None or getattr(area.spaces.active, "region_3d", None) is None:
+        return None
+    return region
+
+
+def select_view3d(window_index=-1, area_index=-1):
+    """Pick the 3D Viewport to read or capture.
+
+    window_index/area_index >= 0 select explicitly. window_index=-1 searches every window:
+    the area whose view the owner changed most recently, else the largest 3D area.
+    Returns window, window_index, area_index, area, region and selected_by."""
     if bpy.app.background:
         raise RuntimeError("headless")
     windows = _windows()
     if not windows:
         raise RuntimeError("headless")
-    if window_index < 0 or window_index >= len(windows):
-        raise ValueError(f"window_index {window_index} is outside 0..{len(windows) - 1}")
-    window = windows[window_index]
-    areas = list(window.screen.areas)
-    candidates = [(index, area) for index, area in enumerate(areas) if area.type == "VIEW_3D"]
-    if not candidates:
-        raise LookupError("This window has no VIEW_3D area")
+    if window_index >= len(windows) or window_index < -1:
+        raise ValueError(f"window_index {window_index} is outside -1..{len(windows) - 1}")
+    if window_index < 0 and area_index >= 0:
+        window_index = 0
+    scope = [window_index] if window_index >= 0 else range(len(windows))
+    candidates = []
+    for index in scope:
+        areas = list(windows[index].screen.areas)
+        for position, area in enumerate(areas):
+            if area.type != "VIEW_3D":
+                continue
+            region = _usable(area)
+            if region is not None:
+                candidates.append((windows[index], index, position, area, region))
     if area_index >= 0:
+        areas = list(windows[window_index].screen.areas)
         if area_index >= len(areas) or areas[area_index].type != "VIEW_3D":
             raise ValueError(f"area_index {area_index} is not a VIEW_3D area")
-        selected = areas[area_index]
-    else:
-        selected = max(candidates, key=lambda item: item[1].width * item[1].height)[1]
-        area_index = next(index for index, area in candidates if area == selected)
-    region = next((item for item in selected.regions if item.type == "WINDOW"), None)
-    if region is None:
-        raise LookupError("VIEW_3D has no WINDOW region")
-    if getattr(selected.spaces.active, "region_3d", None) is None:
-        raise LookupError("VIEW_3D has no RegionView3D")
-    return window, window_index, surface_index(areas, selected), selected, region
+        match = next((item for item in candidates if item[2] == area_index), None)
+        if match is None:
+            raise LookupError("VIEW_3D has no WINDOW region or RegionView3D")
+        return (*match, "explicit")
+    if not candidates:
+        raise LookupError("This window has no VIEW_3D area" if window_index >= 0 else "No window has a VIEW_3D area")
+    navigated = [item for item in candidates if _FOCUS.get(item[3].as_pointer(), {}).get("navigated", 0.0) > 0.0]
+    if navigated:
+        best = max(navigated, key=lambda item: _FOCUS[item[3].as_pointer()]["navigated"])
+        return (*best, "last_navigated")
+    best = max(candidates, key=lambda item: item[3].width * item[3].height)
+    return (*best, "largest_in_window" if window_index >= 0 else "largest_3d_area")
 
 
-def surface_index(areas, selected):
-    return next(index for index, area in enumerate(areas) if area == selected)
+def _view3d_target(window_index=-1, area_index=-1):
+    window, window_index, area_index, area, region, _reason = select_view3d(window_index, area_index)
+    return window, window_index, area_index, area, region
+
+
+def target_description(window, window_index, area_index, area, region, selected_by):
+    """What was captured, for responses: lets the agent and the owner check the right view."""
+    from .. import server
+    space = area.spaces.active
+    windows = _windows()
+    return {
+        "window_index": window_index,
+        "window_count": len(windows),
+        "screen": window.screen.name,
+        "workspace": getattr(window.workspace, "name", None),
+        "area_index": area_index,
+        "area_size": [int(area.width), int(area.height)],
+        "region_size": [int(region.width), int(region.height)],
+        "shading": getattr(space.shading, "type", None),
+        "perspective": getattr(space.region_3d, "view_perspective", None),
+        "selected_by": selected_by,
+        "instance_id": server.STATE.get("instance_id"),
+        "blend_file": bpy.path.basename(bpy.data.filepath) if bpy.data.filepath else None,
+    }
 
 
 def _region_3d(area):
@@ -146,10 +238,10 @@ def _state_data(window, window_index, area_index, area, region):
     }
 
 
-def viewport_state(window_index=0, area_index=-1):
+def viewport_state(window_index=-1, area_index=-1):
     request_id = _request()
     try:
-        window, window_index, area_index, area, region = _view3d_target(window_index, area_index)
+        window, window_index, area_index, area, region, selected_by = select_view3d(window_index, area_index)
     except RuntimeError:
         return _error(
             "HEADLESS_VIEWPORT_UNAVAILABLE",
@@ -160,6 +252,7 @@ def viewport_state(window_index=0, area_index=-1):
     except (ValueError, LookupError) as exc:
         return _error("INVALID_INPUT", str(exc), {}, request_id)
     data = _state_data(window, window_index, area_index, area, region)
+    data["target"] = target_description(window, window_index, area_index, area, region, selected_by)
     return _result(envelope(request_id, "complete", data, []))
 
 
@@ -194,10 +287,10 @@ def _capture(window, area, region, max_width, use_alpha):
     return path, width, height, capture_seconds, encode_seconds
 
 
-def viewport_frame(window_index=0, area_index=-1, max_width=DEFAULT_VIEWPORT_WIDTH, use_alpha=False):
+def viewport_frame(window_index=-1, area_index=-1, max_width=DEFAULT_VIEWPORT_WIDTH, use_alpha=False):
     request_id = _request()
     try:
-        window, window_index, area_index, area, region = _view3d_target(window_index, area_index)
+        window, window_index, area_index, area, region, selected_by = select_view3d(window_index, area_index)
     except RuntimeError:
         return _error(
             "HEADLESS_VIEWPORT_UNAVAILABLE",
@@ -219,6 +312,7 @@ def viewport_frame(window_index=0, area_index=-1, max_width=DEFAULT_VIEWPORT_WID
             "kind": "viewport_frame",
             "window_index": window_index,
             "area_index": area_index,
+            "target": target_description(window, window_index, area_index, area, region, selected_by),
             "screen": window.screen.name,
             "region": {
                 "x": int(region.x),
@@ -241,7 +335,7 @@ def viewport_frame(window_index=0, area_index=-1, max_width=DEFAULT_VIEWPORT_WID
 
 def viewport_navigate(
     action,
-    window_index=0,
+    window_index=-1,
     area_index=-1,
     amount=0.1,
     steps=1,
@@ -317,6 +411,10 @@ def viewport_navigate(
     return _result(envelope(request_id, status, data, []))
 
 
+WINDOW_INDEX_HELP = ("-1 (default): search every window for the 3D Viewport whose view changed most recently, "
+                     "else the largest one. >=0: that window (see target.window_count).")
+AREA_INDEX_HELP = "-1 (default): pick automatically. >=0: that area of the window (must be a VIEW_3D)."
+
 TOOLS = {
     "viewport_state": {
         "fn": viewport_state,
@@ -324,8 +422,8 @@ TOOLS = {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "window_index": {"type": "integer", "minimum": 0, "default": 0},
-                "area_index": {"type": "integer", "default": -1},
+                "window_index": {"type": "integer", "minimum": -1, "default": -1, "description": WINDOW_INDEX_HELP},
+                "area_index": {"type": "integer", "minimum": -1, "default": -1, "description": AREA_INDEX_HELP},
             },
             "additionalProperties": False,
         },
@@ -337,8 +435,8 @@ TOOLS = {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "window_index": {"type": "integer", "minimum": 0, "default": 0},
-                "area_index": {"type": "integer", "default": -1},
+                "window_index": {"type": "integer", "minimum": -1, "default": -1, "description": WINDOW_INDEX_HELP},
+                "area_index": {"type": "integer", "minimum": -1, "default": -1, "description": AREA_INDEX_HELP},
                 "max_width": {"type": "integer", "minimum": 64, "maximum": 1920, "default": 960},
                 "use_alpha": {"type": "boolean", "default": False},
             },
@@ -356,8 +454,8 @@ TOOLS = {
                     "type": "string",
                     "enum": sorted(ACTIONS),
                 },
-                "window_index": {"type": "integer", "minimum": 0, "default": 0},
-                "area_index": {"type": "integer", "default": -1},
+                "window_index": {"type": "integer", "minimum": -1, "default": -1, "description": WINDOW_INDEX_HELP},
+                "area_index": {"type": "integer", "minimum": -1, "default": -1, "description": AREA_INDEX_HELP},
                 "amount": {"type": "number", "default": 0.1},
                 "steps": {"type": "integer", "minimum": 1, "maximum": 20, "default": 1},
             },

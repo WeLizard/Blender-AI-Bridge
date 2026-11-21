@@ -179,9 +179,26 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   events are classified (selection, view, mode, Edit Mode enter/exit, annotations rebase always;
   an owner edit of what the lease wrote is `LEASE_CONFLICT`, confirmed by a content digest).
   Portable tests 388 (383 passed, BAB-42 errors unchanged); native `lease_coedit_blender.py` 16/16.
+- [x] **BAB-48 Fast scene fingerprints** (2026-11-21, 0.4.97). `execute_bpy_script` took ~33 s on
+  the character scene: the before/after snapshot and the scene revision walked every vertex, UV
+  and shape-key point in Python. Now one `foreach_get` per array (numpy, float64 quantized to
+  1e-5, `quantized-f64-v3`), no sampling of coordinates; the weight walk runs only for objects
+  with vertex groups, and its sampling is now reported in `diff.limited`. Synthetic 2.0M-vertex
+  scene: snapshot 17.4 s -> 0.96 s, revision 10.8 s -> 0.95 s. `dir()` is back in the script
+  sandbox builtins.
+- [x] **BAB-49 render_viewport takes the owner's view** (2026-11-21, 0.4.97). With several
+  windows the bridge captured the first 3D area of the first window, and in Rendered shading
+  (Cycles) `render.opengl` returned a grey silhouette. Now a draw callback remembers which 3D
+  area's view changed last; `render_viewport` and `viewport_state/frame/navigate` take that area
+  across all windows (else the largest), accept explicit `window_index`/`area_index`, and name
+  the area in the response (`meta.viewport` / `target`: window, screen, workspace, area,
+  shading, `selected_by`, instance, file). Rendered areas are captured from the screen
+  (`render_mode: viewport_screenshot`); a Rendered area outside camera view gives a final camera
+  render for `view="camera"`. Portable `test_viewport_focus` and `test_legacy_render_cancel`.
 - [ ] **BAB-47 Migrate old native tests to S3 leases [P2].** `r1_blender.py`, `features_blender.py`,
-  `operations_blender.py` and `script_policy_blender.py` call write tools without a principal or
-  lease and fail the same way at 0.4.95 (`LEASE_REQUIRED`, `KeyError: 'success'`).
+  `operations_blender.py`, `script_policy_blender.py` and `viewport_headless.py` call write tools
+  without a principal or lease and fail the same way at 0.4.95 (`LEASE_REQUIRED`,
+  `KeyError: 'success'`).
 - [ ] **BAB-45 Next-stage tools [P2].** Bake job, export readiness check, shape-key deltas,
   pose sets, motion checks, spring chains — order in [NEXT_STAGE_TOOLS](NEXT_STAGE_TOOLS_2026-11-21.md).
 - [ ] **BAB-42 Fix ImagePixelFingerprint test mocks [P2].** `tests/test_revision_receipt.py`

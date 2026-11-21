@@ -16,7 +16,7 @@ from pathlib import Path
 
 import bpy
 
-from ..quantized_hash import _hash_quantized
+from ..quantized_hash import _hash_quantized, quantized_bytes, read_floats
 from mathutils import Vector
 
 from .errors import ToolError
@@ -118,65 +118,29 @@ def _hash_node_tree(digest, numbers, tree, max_nodes=300, max_links=500):
             _hash_string(digest, part)
 
 
-def _bulk_coordinates(collection, attribute, width, limit):
-    """Read modest RNA arrays; larger collections retain bounded scalar sampling."""
-    count = len(collection)
-    if count > limit:
-        return None
-    values = array("f", [0.0]) * (count * width)
-    collection.foreach_get(attribute, values)
-    return values
-
-
 def _revision_shape_keys(mesh, max_points):
-    keys = mesh.shape_keys
-    if not keys:
-        return None, False
-    blocks = keys.key_blocks
-    # Bound total reads as well as allocation when there are many sampled keys.
-    if sum(len(key.data) for key in blocks) > 250_000:
-        return _shape_keys_fingerprint(mesh, max_points)
-    per_key = max(1, max_points // max(1, len(blocks)))
-    limited = False
-    rows = []
-    for key in blocks:
-        count = len(key.data)
-        step = max(1, math.ceil(count / per_key))
-        limited |= step > 1
-        coordinates = _bulk_coordinates(key.data, "co", 3, 250_000)
-        digest = hashlib.blake2b(digest_size=8)
-        for index in range(0, count, step):
-            offset = index * 3
-            digest.update(str((round(coordinates[offset], 5), round(coordinates[offset + 1], 5),
-                               round(coordinates[offset + 2], 5))).encode())
-        rows.append((key.name, round(float(key.value), 5), bool(key.mute),
-                     key.relative_key.name if key.relative_key else None,
-                     key.vertex_group, key.interpolation, count, digest.hexdigest()))
-    return (bool(keys.use_relative), round(float(keys.eval_time), 5), tuple(rows)), limited
+    return _shape_keys_fingerprint(mesh, max_points)
 
 
-def _hash_mesh(digest, numbers, mesh, max_verts=200_000, max_loops=200_000):
+def _hash_mesh(digest, numbers, mesh, max_verts=200_000, max_loops=200_000, has_groups=True):
     vertices = mesh.vertices
     digest.update(struct.pack("<4i", len(vertices), len(mesh.edges), len(mesh.loops), len(mesh.polygons)))
-    step = max(1, math.ceil(len(vertices) / max_verts)) if len(vertices) else 1
-    coordinates = _bulk_coordinates(vertices, "co", 3, 250_000)
-    for index in range(0, len(vertices), step):
-        vertex = vertices[index]
-        offset = index * 3
-        numbers(coordinates[offset:offset + 3] if coordinates is not None else vertex.co)
-        if vertex.groups:
-            for membership in vertex.groups:
-                digest.update(struct.pack("<i", int(membership.group)))
-                numbers((membership.weight,))
+    # All coordinates and UVs in one bulk read each (the per-vertex walk took seconds per mesh).
+    digest.update(quantized_bytes(read_floats(vertices, "co", 3)))
+    if has_groups:
+        step = max(1, math.ceil(len(vertices) / max_verts)) if len(vertices) else 1
+        for index in range(0, len(vertices), step):
+            groups = vertices[index].groups
+            if groups:
+                digest.update(struct.pack("<i", index))
+                for membership in groups:
+                    digest.update(struct.pack("<i", int(membership.group)))
+                    numbers((membership.weight,))
     uv_layer = mesh.uv_layers.active
     uv_count = min(len(mesh.loops), len(uv_layer.data)) if uv_layer is not None else 0
     if uv_layer is not None and uv_count:
         _hash_string(digest, uv_layer.name)
-        uv_step = max(1, math.ceil(uv_count / max_loops))
-        coordinates = _bulk_coordinates(uv_layer.data, "uv", 2, 500_000)
-        for index in range(0, uv_count, uv_step):
-            offset = index * 2
-            numbers(coordinates[offset:offset + 2] if coordinates is not None else uv_layer.data[index].uv)
+        digest.update(quantized_bytes(read_floats(uv_layer.data, "uv", 2)))
     shape_keys, _limited = _revision_shape_keys(mesh, max_verts)
     _hash_string(digest, shape_keys)
 
@@ -220,7 +184,7 @@ def _hash_object(digest, numbers, obj):
     for modifier in obj.modifiers:
         _hash_string(digest, _modifier_fingerprint(modifier))
     if obj.type == "MESH" and obj.data:
-        _hash_mesh(digest, numbers, obj.data)
+        _hash_mesh(digest, numbers, obj.data, has_groups=bool(obj.vertex_groups))
     if obj.type == "LIGHT" and obj.data:
         _hash_light(digest, numbers, obj.data)
     if obj.type == "ARMATURE" and obj.data:
@@ -486,16 +450,58 @@ def _render_final(path, width, height, engine, samples):
             scene.cycles.samples = saved_samples[1]
 
 
-def _render_opengl(path, view, width=0, height=0, capture=None):
-    window = getattr(bpy.context, "window", None)
-    if window is None:
+def _viewport_target(window_index=-1, area_index=-1):
+    """The 3D Viewport render_viewport works on (viewport.select_view3d), or None without a GUI
+    viewport. An explicit window/area that does not resolve is an error, not a silent fallback."""
+    from . import viewport
+    explicit = window_index >= 0 or area_index >= 0
+    try:
+        return viewport.select_view3d(window_index, area_index)
+    except RuntimeError:
+        if explicit:
+            raise ToolError("HEADLESS_VIEWPORT_UNAVAILABLE: no GUI window to take window_index/area_index from")
+        return None
+    except (ValueError, LookupError) as exc:
+        if explicit:
+            raise ToolError(f"INVALID_INPUT: {exc}")
+        return None
+
+
+def _describe_target(target):
+    from . import viewport
+    return viewport.target_description(*target)
+
+
+def _view_capture(space, region, region_3d):
+    return dict(space=space, region=region, perspective=region_3d.view_perspective,
+                view_matrix=region_3d.view_matrix.copy(), window_matrix=region_3d.window_matrix.copy(),
+                region_size=(int(region.width), int(region.height)))
+
+
+def _screenshot_viewport(path, target, width=0, capture=None):
+    """What the owner sees in the area, read from the window (Window.screenshot).
+
+    render.opengl cannot draw Rendered shading for Cycles (it gives a flat grey silhouette), so
+    Rendered areas are captured from the screen: the image is the region size (downscaled to
+    width), with Blender's own overlays as shown, and a Cycles view may still be refining."""
+    import shutil
+    from . import viewport
+    window, _window_index, _area_index, area, region, _selected_by = target
+    if Path(path).exists() or Path(path).is_symlink():
+        raise ToolError("OUTPUT_EXISTS: refusing to overwrite existing viewport output")
+    shot, out_width, out_height, _capture_s, _encode_s = viewport._capture(
+        window, area, region, int(width) if width and width > 0 else viewport.MAX_VIEWPORT_WIDTH, False)
+    shutil.move(str(shot), str(path))
+    space = area.spaces.active
+    if capture is not None and getattr(space, "region_3d", None) is not None:
+        capture.update(_view_capture(space, region, space.region_3d))
+    return out_width, out_height
+
+
+def _render_opengl(path, view, width=0, height=0, capture=None, target=None):
+    if target is None:
         return False
-    area = next((item for item in window.screen.areas if item.type == "VIEW_3D"), None)
-    if area is None:
-        return False
-    region = next((item for item in area.regions if item.type == "WINDOW"), None)
-    if region is None:
-        return False
+    window, _window_index, _area_index, area, region, _selected_by = target
     space = area.spaces.active
     region_3d = space.region_3d if space else None
     render = bpy.context.scene.render
@@ -537,10 +543,7 @@ def _render_opengl(path, view, width=0, height=0, capture=None):
             raise ToolError(f"Viewport render did not finish (operator result: {sorted(result)!r})")
         if capture is not None and region_3d:
             # Matrices of the view just rendered, before the region is restored: overlay layers reuse them.
-            capture.update(space=space, region=region, perspective=region_3d.view_perspective,
-                           view_matrix=region_3d.view_matrix.copy(),
-                           window_matrix=region_3d.window_matrix.copy(),
-                           region_size=(int(region.width), int(region.height)))
+            capture.update(_view_capture(space, region, region_3d))
         return Path(path).is_file()
     finally:
         import sys
@@ -568,13 +571,10 @@ def _render_opengl(path, view, width=0, height=0, capture=None):
 
 
 def _view3d_space():
-    window = getattr(bpy.context, "window", None)
-    screen = getattr(window, "screen", None)
-    area = next((item for item in getattr(screen, "areas", []) if item.type == "VIEW_3D"), None)
-    if area is None:
+    target = _viewport_target()
+    if target is None:
         return None, None
-    region = next((item for item in area.regions if item.type == "WINDOW"), None)
-    return area.spaces.active, region
+    return target[3].spaces.active, target[4]
 
 
 def _region_projection(window_matrix, region_size, out_size):
@@ -723,7 +723,7 @@ def _preflight_empty_compositor(engine):
 
 
 def _preflight_render_viewport(width=1024, height=768, view="camera", quality="fast", engine="auto", frame_objects=None,
-                               overlays=True):
+                               overlays=True, window_index=-1, area_index=-1):
     if view not in {"camera", "current", *VIEW_DIRECTIONS}:
         raise ToolError("Unknown view preset")
     if quality not in {"fast", "final"}:
@@ -735,16 +735,18 @@ def _preflight_render_viewport(width=1024, height=768, view="camera", quality="f
         raise ToolError("No active camera. Create one with place_camera first.")
     if quality == "final" and view not in VIEW_DIRECTIONS:
         _preflight_empty_compositor(engine)
+    if int(window_index) < -1 or int(area_index) < -1:
+        raise ToolError("window_index and area_index must be -1 (automatic) or >= 0")
 
 
 def render_viewport(width=1024, height=768, view="camera", quality="fast", engine="auto", frame_objects=None,
-                    overlays=True):
+                    overlays=True, window_index=-1, area_index=-1):
     if view not in {"camera", "current", *VIEW_DIRECTIONS}:
         raise ToolError("Unknown view preset")
     if quality not in {"fast", "final"}:
         raise ToolError("quality must be 'fast' or 'final'")
     scene = bpy.context.scene
-    _preflight_render_viewport(width, height, view, quality, engine, frame_objects)
+    _preflight_render_viewport(width, height, view, quality, engine, frame_objects, overlays, window_index, area_index)
     path = _unique_path("viewport")
     if view in VIEW_DIRECTIONS:
         objects = _frame_objects(frame_objects or [])
@@ -769,8 +771,21 @@ def render_viewport(width=1024, height=768, view="camera", quality="fast", engin
         raise ToolError("No active camera. Create one with place_camera first.")
     used = "opengl"
     capture = {}
-    if quality == "fast":
-        if not _render_opengl(path, view, width, height, capture):
+    target = _viewport_target(int(window_index), int(area_index)) if quality == "fast" else None
+    space = target[3].spaces.active if target is not None else None
+    rendered = target is not None and getattr(space.shading, "type", None) == "RENDERED"
+    in_camera = rendered and getattr(space.region_3d, "view_perspective", None) == "CAMERA"
+    if rendered and (view == "current" or in_camera):
+        used = "viewport_screenshot"
+        _screenshot_viewport(path, target, width, capture)
+    elif rendered:
+        # Rendered area not looking through the camera: switching it would restart the owner's
+        # progressive render and still not give a finished frame, so render the camera instead.
+        used = "final"
+        capture = {"perspective": "CAMERA"}
+        _render_final(path, width, height, engine, 16)
+    elif quality == "fast":
+        if not _render_opengl(path, view, width, height, capture, target):
             if scene.camera is None:
                 raise ToolError("No active camera for the final fallback. Create one with place_camera first.")
             used = "final"
@@ -788,6 +803,10 @@ def render_viewport(width=1024, height=768, view="camera", quality="fast", engin
         "quality": quality,
         "engine": scene.render.engine,
     }
+    if target is not None:
+        meta["viewport"] = _describe_target(target)
+    if used == "viewport_screenshot":
+        meta["size_from"] = "viewport_region"
     overlay = _overlay_snapshot(path, capture) if overlays else None
     if overlay is not None:
         meta["overlay"] = overlay
@@ -918,6 +937,12 @@ TOOLS = {
                     "default": True,
                     "description": "Draw agent overlay layers (overlay_draw / ws.overlay) into the image with scene depth.",
                 },
+                "window_index": {
+                    "type": "integer", "minimum": -1, "default": -1,
+                    "description": "3D Viewport for view='camera'/'current'. -1: the area whose view changed most recently across all windows, else the largest. The response names it in meta.viewport.",
+                },
+                "area_index": {"type": "integer", "minimum": -1, "default": -1,
+                               "description": "-1: automatic; >=0: that VIEW_3D area of the window."},
             },
         },
         "annotations": READ_ONLY,

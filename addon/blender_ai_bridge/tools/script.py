@@ -17,35 +17,29 @@ import traceback
 import bpy
 
 from .. import prefs
-from ..quantized_hash import _hash_quantized
+from ..quantized_hash import _hash_quantized, quantized_bytes, read_floats
 from . import sandbox
 
 MAX_STEPS = 20
 MAX_HASH_VERTS = 200_000
-MAX_HASH_LOOPS = 200_000
 MAX_HASH_OBJECTS = 5000
 HASH_DIGITS = 100_000
 
 
 def _shape_keys_fingerprint(mesh, max_points=MAX_HASH_VERTS):
-    """Bound coordinate work across all keys; explicitly report any sampling."""
+    """Every point of every key, one bulk read per key. The second value (sampled) stays for
+    callers and is always False since 0.4.97; max_points is kept for signature compatibility."""
     keys = mesh.shape_keys
     if not keys:
         return None, False
     blocks = keys.key_blocks
-    per_key = max(1, max_points // max(1, len(blocks)))
     limited = False
     rows = []
     for key in blocks:
         count = len(key.data)
-        step = max(1, math.ceil(count / per_key))
-        limited |= step > 1
         digest = hashlib.blake2b(digest_size=8)
-        for index in range(0, count, step):
-            # Python ints avoid int32 overflow for large scene coordinates.
-            co = key.data[index].co
-            digest.update(str((round(float(co[0]), 5), round(float(co[1]), 5),
-                               round(float(co[2]), 5))).encode())
+        # One bulk read per key (all points; no sampling).
+        digest.update(quantized_bytes(read_floats(key.data, "co", 3)))
         rows.append((key.name, round(float(key.value), 5), bool(key.mute),
                      key.relative_key.name if key.relative_key else None,
                      key.vertex_group, key.interpolation, count, digest.hexdigest()))
@@ -85,21 +79,17 @@ def _modifier_fingerprint(modifier):
 
 
 def _mesh_fingerprint(mesh):
+    # Bulk foreach_get reads of every vertex and UV (a Python walk per vertex cost ~8 s per
+    # snapshot on a 1.9M-vertex scene); no sampling, so the diff is complete for these fields.
     vertices = len(mesh.vertices)
     digest = hashlib.blake2b(digest_size=8)
-    step = max(1, math.ceil(vertices / MAX_HASH_VERTS)) if vertices else 1
-    for index in range(0, vertices, step):
-        co = mesh.vertices[index].co
-        _hash_quantized(digest, (int(round(value * HASH_DIGITS)) for value in co))
+    digest.update(quantized_bytes(read_floats(mesh.vertices, "co", 3)))
     uv_hash = None
     loops = len(mesh.loops)
     uv_layer = mesh.uv_layers.active
     if uv_layer is not None and loops:
         uv_digest = hashlib.blake2b(digest_size=8)
-        uv_step = max(1, math.ceil(loops / MAX_HASH_LOOPS))
-        for index in range(0, loops, uv_step):
-            uv = uv_layer.data[index].uv
-            _hash_quantized(uv_digest, (int(round(value * HASH_DIGITS)) for value in uv))
+        uv_digest.update(quantized_bytes(read_floats(uv_layer.data, "uv", 2)))
         uv_hash = uv_digest.hexdigest()
     shape_keys, shape_keys_limited = _shape_keys_fingerprint(mesh, MAX_HASH_VERTS)
     return (
@@ -110,7 +100,7 @@ def _mesh_fingerprint(mesh):
         uv_layer.name if uv_layer else None,
         uv_hash,
         shape_keys,
-        step > 1 or loops > MAX_HASH_LOOPS or shape_keys_limited,
+        shape_keys_limited,
     )
 
 
@@ -144,8 +134,11 @@ def _edit_bones_fingerprint(obj):
     return digest.hexdigest()
 
 
-def _weights_fingerprint(mesh):
+def _weights_fingerprint(mesh, has_groups=True):
     digest = hashlib.blake2b(digest_size=8)
+    if not has_groups:
+        # An object without vertex groups has no weights to compare; skip the per-vertex walk.
+        return digest.hexdigest(), False
     vertices = mesh.vertices
     step = max(1, math.ceil(len(vertices) / MAX_HASH_VERTS)) if len(vertices) else 1
     for index in range(0, len(vertices), step):
@@ -200,7 +193,7 @@ def _object_fingerprint(obj, heavy=False):
     }
     if obj.type == "MESH" and obj.data and not heavy:
         entry["mesh"] = _mesh_fingerprint(obj.data)
-        entry["weights"] = _weights_fingerprint(obj.data)
+        entry["weights"] = _weights_fingerprint(obj.data, bool(obj.vertex_groups))
     if obj.type == "ARMATURE" and obj.data:
         entry["pose"] = _pose_fingerprint(obj)
         entry["edit_bones"] = _edit_bones_fingerprint(obj)
@@ -241,6 +234,8 @@ def _snapshot():
             objects[obj.name] = entry
             if "mesh" in entry:
                 limited |= entry["mesh"][-1]
+            if "weights" in entry:  # the weight walk is the one part still sampled
+                limited |= entry["weights"][1]
         except Exception:
             limited = True
             continue
@@ -434,7 +429,7 @@ def execute_bpy_script(code="", steps=None, script="", label="", read_only=False
         "diff_note": (
             "Compares names, datablock identity, transforms, current-view-layer visibility, parents, ordered vertex-group names, modifier scalar/array RNA settings and ID targets, "
             "material/node counts, vertex/UV/shape-key coordinate hashes and render settings. "
-            "Coordinate hashes round to 5 decimals and sample large meshes/key sets; diff.limited reports sampling/skipped objects. "
+            "Coordinate hashes round to 5 decimals and cover every vertex, UV and shape-key point; vertex weights of very large meshes are sampled and diff.limited reports that or skipped objects. "
             "Image pixels, in-place custom normals, nested modifier collections and some node-property edits are not tracked."
         ),
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),

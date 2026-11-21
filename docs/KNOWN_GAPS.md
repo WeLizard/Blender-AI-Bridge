@@ -134,8 +134,10 @@ items is queued in [TASKS](TASKS.md).
   live mode; captures over 120k triangles, 1024 instances or 128MB report
   `snapshot_geometry=false` and exact queries refuse.
 - Scene revisions and script diffs now include shape-key coordinates and common
-  modifier settings/targets. They still sample large geometry, round to 1e-5 and
-  omit nested modifier collections, image pixels and some node properties.
+  modifier settings/targets. Since 0.4.97 every vertex, UV and shape-key point is read
+  in bulk (no sampling); vertex weights of very large meshes are still sampled
+  (`diff.limited`). They round to 1e-5 and omit nested modifier collections, image
+  pixels and some node properties.
   Equal revisions or `changes_detected=false` therefore cannot certify an
   entirely unchanged scene; use focused inspections for critical properties.
 - Local moodboard: bridge-managed image copies from observations/local files,

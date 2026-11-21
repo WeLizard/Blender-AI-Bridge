@@ -72,7 +72,12 @@ def load_render_opengl(operator_result, operator=None):
                           view3d=Attrs(view_camera=view_camera)))
     namespace={"Path":Path,"ToolError":ValueError,"bpy":bpy}
     exec(compile(ast.Module(body=[function], type_ignores=[]),str(SOURCE),"exec"),namespace)
-    return namespace["_render_opengl"], bpy, region_3d
+    # The area comes from viewport.select_view3d: (window, window_index, area_index, area, region, why).
+    target = (bpy.context.window, 0, 0, area, area.regions[0], "explicit")
+    opengl = namespace["_render_opengl"]
+    def render(path, view, width=0, height=0, capture=None):
+        return opengl(path, view, width, height, capture, target)
+    return render, bpy, region_3d
 
 
 class LegacyRenderCancellation(unittest.TestCase):
@@ -224,24 +229,70 @@ class LegacyRenderCancellation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(render(Path(directory) / "new.png", 0, 0, "auto", 0), "BLENDER_EEVEE_NEXT")
 
-    def test_fast_viewport_forwards_dimensions_without_final_fallback(self):
+    def render_viewport_namespace(self, target, calls):
         tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
         functions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in
                      {"render_viewport", "_preflight_render_viewport", "_preflight_empty_compositor"}]
-        calls = []
-        scene = Attrs(camera=object(), render=Attrs(engine="BLENDER_EEVEE_NEXT"))
+        scene = Attrs(camera=object(), render=Attrs(engine="CYCLES"))
         namespace = {
             "VIEW_DIRECTIONS": set(), "ToolError": ValueError,
             "bpy": Attrs(context=Attrs(scene=scene)),
             "_unique_path": lambda _prefix: Path("unused.png"),
-            "_render_opengl": lambda *args: calls.append(args) or True,
-            "_render_final": lambda *args: self.fail("unexpected final fallback"),
+            "_viewport_target": lambda *args: calls.append(("target", args)) and None or target,
+            "_describe_target": lambda chosen: {"selected_by": chosen[5], "area_index": chosen[2]},
+            "_render_opengl": lambda *args: calls.append(("opengl", args)) or True,
+            "_screenshot_viewport": lambda *args: calls.append(("screenshot", args[2])) or (10, 10),
+            "_render_final": lambda *args: calls.append(("final", args[1:3])),
             "_image_result": lambda path, metadata: (path, metadata),
             "_overlay_snapshot": lambda path, capture=None, camera=None: None,
         }
         exec(compile(ast.Module(body=functions, type_ignores=[]), str(SOURCE), "exec"), namespace)
-        namespace["render_viewport"](width=256, height=256, view="current", quality="fast")
-        self.assertEqual(calls, [(Path("unused.png"), "current", 256, 256, {})])
+        return namespace["render_viewport"]
+
+    @staticmethod
+    def area(shading, perspective="PERSP"):
+        space = Attrs(shading=Attrs(type=shading), region_3d=Attrs(view_perspective=perspective))
+        return (object(), 1, 4, Attrs(spaces=Attrs(active=space)), object(), "last_navigated")
+
+    def test_fast_viewport_forwards_dimensions_without_final_fallback(self):
+        calls = []
+        render_viewport = self.render_viewport_namespace(None, calls)
+        render_viewport(width=256, height=256, view="current", quality="fast")
+        self.assertEqual(calls, [("target", (-1, -1)), ("opengl", (Path("unused.png"), "current", 256, 256, {}, None))])
+
+    def test_solid_viewport_renders_the_chosen_area_and_names_it(self):
+        calls = []
+        target = self.area("SOLID")
+        render_viewport = self.render_viewport_namespace(target, calls)
+        _path, meta = render_viewport(width=256, height=256, view="current", window_index=1, area_index=4)
+        self.assertEqual(calls[0], ("target", (1, 4)))
+        self.assertIs(calls[1][1][5], target)
+        self.assertEqual(meta["render_mode"], "opengl")
+        self.assertEqual(meta["viewport"], {"selected_by": "last_navigated", "area_index": 4})
+
+    def test_rendered_shading_is_captured_from_the_screen(self):
+        # render.opengl draws Cycles Rendered shading as a flat grey silhouette.
+        calls = []
+        render_viewport = self.render_viewport_namespace(self.area("RENDERED"), calls)
+        _path, meta = render_viewport(width=800, height=600, view="current")
+        self.assertEqual([call[0] for call in calls], ["target", "screenshot"])
+        self.assertEqual(calls[1][1], 800)
+        self.assertEqual((meta["render_mode"], meta["size_from"]), ("viewport_screenshot", "viewport_region"))
+
+    def test_rendered_camera_view_uses_screen_or_final_render(self):
+        calls = []
+        render_viewport = self.render_viewport_namespace(self.area("RENDERED", "CAMERA"), calls)
+        self.assertEqual(render_viewport(view="camera")[1]["render_mode"], "viewport_screenshot")
+        calls.clear()
+        render_viewport = self.render_viewport_namespace(self.area("RENDERED", "PERSP"), calls)
+        _path, meta = render_viewport(width=320, height=240, view="camera")
+        self.assertEqual(calls[1:], [("final", (320, 240))])
+        self.assertEqual(meta["render_mode"], "final")
+
+    def test_negative_indices_below_automatic_are_rejected(self):
+        render_viewport = self.render_viewport_namespace(None, [])
+        with self.assertRaisesRegex(ValueError, "automatic"):
+            render_viewport(view="current", window_index=-2)
 
 
 if __name__ == "__main__":

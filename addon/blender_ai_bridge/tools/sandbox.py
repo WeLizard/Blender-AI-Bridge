@@ -29,7 +29,7 @@ BLOCKED_OPERATORS = {
 
 SAFE_BUILTIN_NAMES = (
     "abs", "all", "any", "ascii", "bin", "bool", "bytearray", "bytes",
-    "callable", "chr", "dict", "divmod", "enumerate", "filter", "float",
+    "callable", "chr", "dict", "dir", "divmod", "enumerate", "filter", "float",
     "format", "frozenset", "getattr", "hasattr", "hash", "hex", "int",
     "isinstance", "issubclass", "iter", "len", "list", "map", "max", "min",
     "next", "object", "oct", "ord", "pow", "range", "repr", "reversed",

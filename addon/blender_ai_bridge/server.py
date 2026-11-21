@@ -487,6 +487,8 @@ def start():
     write_leases.MANAGER = write_leases.LeaseManager(principal_auth.AUTHORITY.validate)
     revision_context.initialize(principal_auth.AUTHORITY.host_epoch)
     _install_revision_handlers()
+    from .tools import viewport
+    viewport.install_focus_tracking()
     prefs.sync_runtime()
     thread = threading.Thread(target=server.serve_forever, name="blender-ai-bridge", daemon=True)
     thread.start()
@@ -565,6 +567,8 @@ def unregister():
                            ("redo_post",revision_context.undo_changed),("depsgraph_update_post",revision_context.notify)):
         handlers=getattr(bpy.app.handlers,name)
         if callback in handlers:handlers.remove(callback)
+    from .tools import viewport
+    viewport.remove_focus_tracking()
     if _TIMER is not None:
         try:
             bpy.app.timers.unregister(_timer)

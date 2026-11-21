@@ -225,8 +225,8 @@ string `observation`, or extra properties. They return `INVALID_INPUT` with a
 Blender window. They use `Window.screenshot` and `RegionView3D`; headless returns
 `HEADLESS_VIEWPORT_UNAVAILABLE`. Use `viewport_frame` for a live viewport image,
 `viewport_state` for the current view/shading/mode, and `viewport_navigate` for
-semantic orbit/pan/zoom/frame-selected/center-cursor. This is not arbitrary UI
-button automation; do not claim that. `frame_selected` may return
+orbit/pan/zoom/frame; with `render_viewport` they take the 3D Viewport moved last in any window
+(named in `target`/`meta.viewport`; `window_index`/`area_index` pick another). Not UI automation. `frame_selected` may return
 `CAPABILITY_UNAVAILABLE` if the selected objects are hidden or have no bounds.
 
 ## Semantic UI

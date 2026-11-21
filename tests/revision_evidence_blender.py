@@ -91,29 +91,32 @@ class RevisionEvidence(unittest.TestCase):
         result = script.execute_bpy_script(code="result = 1", no_undo=True)
         self.assertFalse(result["changes_detected"], result)
 
-    def test_sampling_is_disclosed(self):
+    def test_coordinates_are_never_sampled_weights_disclose_sampling(self):
+        # 0.4.97: vertex and UV coordinates are read in full (bulk); only the per-vertex
+        # weight walk keeps a budget, and only objects with vertex groups pay for it.
         original = script.MAX_HASH_VERTS
         script.MAX_HASH_VERTS = 2
         try:
+            result = script.execute_bpy_script(
+                code="import bpy\nbpy.data.objects['Evidence'].data.vertices[2].co.z += 0.5", no_undo=True)
+            diff = result["steps"][0]["diff"]
+            self.assertIn("Evidence", diff["modified"], result)
+            self.assertFalse(diff["limited"], result)
+            self.obj.vertex_groups.new(name="Probe").add([0, 1, 2], 1.0, "REPLACE")
             result = script.execute_bpy_script(code="result = 1", no_undo=True)
             self.assertTrue(result["steps"][0]["diff"]["limited"], result)
         finally:
             script.MAX_HASH_VERTS = original
 
-    def test_shape_key_sampling_is_bounded_and_honest(self):
-        # Two keys share the total point budget. Vertex 1 is deliberately
-        # unsampled at a two-point budget, demonstrating the stated limitation.
+    def test_shape_keys_are_hashed_in_full(self):
+        # The point budget no longer applies: every point of every key is compared.
         mesh = self.obj.data
         before, limited = script._shape_keys_fingerprint(mesh, max_points=2)
-        self.assertTrue(limited)
+        self.assertFalse(limited)
         mesh.shape_keys.key_blocks["Smile"].data[1].co.z = 0.25
         after, limited = script._shape_keys_fingerprint(mesh, max_points=2)
-        self.assertTrue(limited)
-        self.assertEqual(before, after)
-        full, limited = script._shape_keys_fingerprint(mesh, max_points=6)
         self.assertFalse(limited)
-        mesh.shape_keys.key_blocks["Smile"].data[1].co.z = 0.5
-        self.assertNotEqual(full, script._shape_keys_fingerprint(mesh, max_points=6)[0])
+        self.assertNotEqual(before, after)
 
 
 if __name__ == "__main__":

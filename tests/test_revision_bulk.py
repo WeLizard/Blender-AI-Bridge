@@ -16,24 +16,26 @@ if bpy:
     from blender_ai_bridge.tools import render
 
 
-def scalar_mesh(digest, numbers, mesh, max_verts=200_000, max_loops=200_000):
-    """Reference scalar traversal keeps canonical order and sampling."""
+def scalar_mesh(digest, numbers, mesh, max_verts=200_000, max_loops=200_000, has_groups=True):
+    """Reference traversal: the same canonical encoding, every value read item by item.
+    Parity proves the bulk foreach_get path keeps order and values (v3 encoding, 0.4.97)."""
     vertices = mesh.vertices
     digest.update(struct.pack("<4i", len(vertices), len(mesh.edges), len(mesh.loops), len(mesh.polygons)))
-    step = max(1, math.ceil(len(vertices) / max_verts)) if len(vertices) else 1
-    for index in range(0, len(vertices), step):
-        vertex = vertices[index]
-        numbers(vertex.co)
-        for membership in vertex.groups:
-            digest.update(struct.pack("<i", int(membership.group)))
-            numbers((membership.weight,))
+    digest.update(render.quantized_bytes([value for vertex in vertices for value in vertex.co]))
+    if has_groups:
+        step = max(1, math.ceil(len(vertices) / max_verts)) if len(vertices) else 1
+        for index in range(0, len(vertices), step):
+            groups = vertices[index].groups
+            if groups:
+                digest.update(struct.pack("<i", index))
+                for membership in groups:
+                    digest.update(struct.pack("<i", int(membership.group)))
+                    numbers((membership.weight,))
     uv_layer = mesh.uv_layers.active
     count = min(len(mesh.loops), len(uv_layer.data)) if uv_layer is not None else 0
     if uv_layer is not None and count:
         render._hash_string(digest, uv_layer.name)
-        step = max(1, math.ceil(count / max_loops))
-        for index in range(0, count, step):
-            numbers(uv_layer.data[index].uv)
+        digest.update(render.quantized_bytes([value for index in range(count) for value in uv_layer.data[index].uv]))
     shape_keys, _limited = render._shape_keys_fingerprint(mesh, max_verts)
     render._hash_string(digest, shape_keys)
 
@@ -82,9 +84,9 @@ class RevisionBulk(unittest.TestCase):
         first = self.parity()
         uv.data[1].uv.x += 0.1
         self.assertNotEqual(first, self.parity())
-        # Force sampling without allocating enormous scene data.
-        def sampled(d,n,m): return new(d,n,m,max_verts=7,max_loops=9)
-        def reference(d,n,m): return scalar_mesh(d,n,m,max_verts=7,max_loops=9)
+        # Force weight sampling without allocating enormous scene data.
+        def sampled(d,n,m,**k): return new(d,n,m,max_verts=7,max_loops=9,**k)
+        def reference(d,n,m,**k): return scalar_mesh(d,n,m,max_verts=7,max_loops=9,**k)
         new = render._hash_mesh
         try:
             render._hash_mesh = sampled; a=render._scene_revision()
@@ -138,14 +140,14 @@ class RevisionBulk(unittest.TestCase):
             self.assertEqual(calls,[(mesh,200000)])
         finally: render._shape_keys_fingerprint=original
 
-    def test_bulk_memory_limit_avoids_collection_read(self):
-        class Oversized:
-            def __len__(self): return 250001
-            def foreach_get(self,*args): raise AssertionError("oversized RNA read")
-        self.assertIsNone(render._bulk_coordinates(Oversized(),"co",3,250000))
-        class OversizedUV(Oversized):
-            def __len__(self): return 500001
-        self.assertIsNone(render._bulk_coordinates(OversizedUV(),"uv",2,500000))
+    def test_bulk_read_matches_item_walk_and_large_meshes_are_not_sampled(self):
+        obj = self.mesh([(i * 0.5, -i, i / 3) for i in range(300000)])
+        bulk = render.read_floats(obj.data.vertices, "co", 3)
+        walk = render.read_floats(list(obj.data.vertices), "co", 3)
+        self.assertEqual(render.quantized_bytes(bulk), render.quantized_bytes(walk))
+        before = render._scene_revision()
+        obj.data.vertices[299999].co = (0.0, 0.0, 0.001)  # small value: float32 keeps 1e-3
+        self.assertNotEqual(before, render._scene_revision())
 
 
 if __name__ == "__main__":
