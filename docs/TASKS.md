@@ -158,6 +158,19 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   final render, clean image with `overlays=false`. Portable runner: 374/379, the 3
   `test_revision_receipt.ImagePixelFingerprint` errors predate this change (mock images lack
   `source`, added by BAB-40). Not checked yet: the owner's live Blender (install pending).
+- [x] **BAB-43 Garment tools** (2026-11-21, 0.4.95). `check_weights` (weight QA for Unity),
+  `garment_penetration` (BVH signed depth per vertex at REST, frames and current pose, `deeper_than_rest`),
+  `transfer_weights_robust` (Abdrashitov et al. 2023: distance/normal-limited copy + harmonic
+  inpainting by CG in numpy, loose pieces nearest, ≤4 influences, undo). Headless
+  `tests/garment_blender.py` 22/22, character scale 51k/19k vertices: transfer 0.8 s, three poses
+  0.6 s, check 0.2 s. Plan and sources: [NEXT_STAGE_TOOLS](NEXT_STAGE_TOOLS_2026-11-21.md).
+- [x] **BAB-44 reload_bridge** (2026-11-21, 0.4.95). Re-imports all bridge modules from the installed
+  folder and restarts the server without restarting Blender; refuses while slots/jobs run.
+  Native isolated `tests/reload_bridge_native.py` 10/10 (edited installed file goes live, new
+  server instance). Note for native tests: create the `BLENDER_USER_RESOURCES` folder first,
+  otherwise Blender silently falls back to the normal user profile.
+- [ ] **BAB-45 Next-stage tools [P2].** Bake job, export readiness check, shape-key deltas,
+  pose sets, motion checks, spring chains — order in [NEXT_STAGE_TOOLS](NEXT_STAGE_TOOLS_2026-11-21.md).
 - [ ] **BAB-42 Fix ImagePixelFingerprint test mocks [P2].** `tests/test_revision_receipt.py`
   mocks lack `image.source`/`filepath_raw`/`is_dirty` used since 0.4.93; 3 portable errors.
 - [ ] **BAB-29 Agent UX:** `outputSchema`, progressive tool discovery, actionable `remediation`,

@@ -211,6 +211,17 @@ a change made while an image was dirty and then saved between two agent calls is
 the depsgraph epoch, not by pixels. Mesh coordinate hashing still costs ~0.6 s per agent write on
 a 10k-face character scene; it is not on the owner's editing path.
 
+## Garment tools and reload (0.4.95)
+
+`transfer_weights_robust` uses a uniform graph Laplacian (not cotangent weights) and needs the
+source and targets without topology-changing modifiers; vertex normals decide the angle test.
+`garment_penetration` measures the nearest body surface only: a garment vertex deep inside a
+thin part can find the far side, and vertices further than `max_distance` are ignored. Both run
+on the main thread (character scale: about 1.5 s together). `reload_bridge` reloads modules from
+the installed folder; it cannot install files and the first install of 0.4.95 itself still
+needs a Blender restart (0.4.94 and older have no reload). Leases, overlay layers and queued
+calls are dropped by a reload.
+
 ## Overlay layers in snapshots (0.4.94)
 
 `render_viewport` draws `overlay_draw` layers into its PNG (default `overlays=true`) over scene

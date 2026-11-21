@@ -510,6 +510,8 @@ Video is not streamed, and there is no generation or cloud moodboard.
 | Observation | `observe_scene`, `capture_views`, `crop_observation`, `transform_observation`, `pick_surface`, `compare_observations`, `plan_next_view`, `validate_task_result` |
 | Editing | `execute_bpy_script`, `call_addon_operator`, `list_addons`, `inspect_addon`, `set_addon_preferences`, `move_groups` |
 | Agent desk | `ws` in scripts (owner-enabled folder), `overlay_draw`, `overlay_clear`, `overlay_list`, `edit_journal` |
+| Garments | `check_weights`, `garment_penetration`, `transfer_weights_robust` |
+| Maintenance | `reload_bridge` (new code from the installed folder without restarting Blender) |
 | Visual | `render_viewport`, `render_scene_image`, `view_image`, `place_camera` |
 | GUI viewport | `viewport_state`, `viewport_frame`, `viewport_navigate` |
 | Semantic UI | `ui_context`, `ui_observe`, `ui_act`, `ui_call_status` |

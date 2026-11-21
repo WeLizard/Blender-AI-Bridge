@@ -784,6 +784,32 @@ unimplemented analyses with `MODEL_UNAVAILABLE`). Promptable masks belong to
 `segment_reference`. Depth is a relative preview, not metric. Normals and masks are
 model-estimated and must not be called native geometry.
 
+## Garments and weights
+
+```json
+{"name": "transfer_weights_robust", "arguments": {"source": "Body", "targets": ["Skirt"], "dry_run": true}}
+{"name": "check_weights", "arguments": {"objects": ["Skirt"], "max_influences": 4, "overlay": true}}
+{"name": "garment_penetration", "arguments": {"garment": "Skirt", "body": "Body", "frames": [10, 20], "overlay": true}}
+```
+
+- `transfer_weights_robust` copies the body's deform weights only where a garment vertex is
+  within `max_distance` (0 = 5% of the garment's bounding-box diagonal) and its normal within
+  `max_angle`; the rest is filled harmonically over the garment mesh, smoothed, cut to
+  `max_influences` and normalised. Loose pieces with no match take the nearest weights. Run with
+  `dry_run` first: `matched` / `inpainted` / `loose_pieces_nearest` show how much was guessed.
+  Works in REST pose, adds an Armature modifier when missing, pushes an undo step.
+- `check_weights`: unweighted, unnormalised, over-limit vertices, empty deform groups, groups of
+  non-deform bones, unapplied scale, L/R totals. Deform bones only.
+- `garment_penetration`: signed depth of every garment vertex under the body surface at REST,
+  given frames and the current pose; `deeper_than_rest` separates new problems from what the
+  source mesh already had. Negative `max_depth_mm` is the clearance.
+
+## Maintenance
+
+`reload_bridge {"confirm": true}` re-imports every bridge module from the installed folder after
+its files were replaced. The server comes back on a new port and token: re-acquire the write
+lease; overlay layers are lost. Refuses while slots or jobs run unless `force`.
+
 ## API and add-ons
 
 ```json
