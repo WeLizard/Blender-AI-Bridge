@@ -1,5 +1,64 @@
 # Blender AI Bridge
 
+<div align="center">
+
+<img src="docs/assets/hero.png" alt="Blender AI Bridge — an AI agent working inside a live Blender scene" width="100%">
+
+### Give your AI agent real hands inside Blender
+
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-2ea44f.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
+[![Blender](https://img.shields.io/badge/Blender-4.2%2B%20·%205.2%20LTS-orange.svg)](https://www.blender.org/)
+[![Protocol](https://img.shields.io/badge/protocol-MCP-6f42c1.svg)](https://modelcontextprotocol.io)
+[![Network](https://img.shields.io/badge/network-127.0.0.1%20only-blue.svg)](#security)
+[![Telemetry](https://img.shields.io/badge/telemetry-none-blue.svg)](#security)
+[![Python](https://img.shields.io/badge/dependencies-stdlib%20only-yellow.svg)](#requirements)
+
+</div>
+
+A free, open Blender add-on that opens a **local MCP bridge** to any AI agent —
+Qoder, Claude Code, Codex, Cursor or your own client. The agent gets a typed view of the
+scene, can run `bpy`, render previews, measure geometry and export files, while Blender
+stays yours: **no hosted backend, no account, no telemetry, no Python packages.**
+
+The add-on runs a localhost HTTP server inside Blender. A stdlib-only stdio proxy
+translates MCP requests into that server, so every action is authenticated by a
+per-launch bearer token and bound to `127.0.0.1`.
+
+| | |
+|---|---|
+| **See the scene** | typed scene graph, world-space bounds, material graphs, UV overlap, rest-vs-pose deformation evidence |
+| **Act in it** | guarded `bpy` scripts, material and layer authoring, terrain, color management, local asset catalogs |
+| **Look through it** | viewport capture with overlays drawn at scene depth, reference analysis through your own local ComfyUI |
+| **Ship from it** | renders with durable job records, exports and deterministic packaging |
+
+```mermaid
+flowchart LR
+    A["AI agent<br/>Qoder · Claude Code · Codex · Cursor"] -->|MCP · stdio| B["stdio proxy<br/>standard library only"]
+    B -->|HTTP · 127.0.0.1 · bearer token| C["Blender add-on<br/>localhost server"]
+    C --> D["scene · bpy · render · export"]
+    C -.->|optional| E["local ComfyUI<br/>127.0.0.1:8188"]
+```
+
+### Quick start
+
+```bash
+git clone https://github.com/WeLizard/Blender-AI-Bridge.git
+cd Blender-AI-Bridge
+python package_extension.py
+```
+
+1. **Blender → Edit → Preferences → Get Extensions → Install from Disk…** and pick
+   `dist/blender_ai_bridge-0.4.98.zip`.
+2. Enable the add-on and start the bridge from its panel; copy the printed token.
+3. Point your MCP client at the stdio proxy with that token — the agent is in.
+
+Full walkthrough: [GUIDE](docs/GUIDE.md). Tool-by-tool reference: [Tools](#tools).
+
+> **Blender AI Bridge is not a sandbox.** `execute_bpy_script` is an accident guard
+> against clumsy edits, not a security boundary against hostile code. Run only agents
+> you trust, and keep the loopback server on `127.0.0.1` with its token.
+> See [Security](#security).
+
 ## Canonical repository and two independent runtimes
 
 Canonical project: [WeLizard/Blender-AI-Bridge](https://github.com/WeLizard/Blender-AI-Bridge).
@@ -7,7 +66,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.97 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 152 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
+| Legacy Blender AI Bridge 0.4.98 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 152 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -58,7 +117,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.97.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.98.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -202,7 +261,7 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `view_moodboard_video` | Validate a local video; opt-in one/up-to-8 poster frames and an optional contact sheet |
 | `append_library_asset` | Append/link one asset into the scene; stale-revision refusal |
 | `list_terrain_assets` | List local heightmap images with dimensions; no cloud terrain catalog |
-| `import_terrain_asset` | Build a displaced grid mesh from a local heightmap's luminance |
+| `import_terrain_asset` | Build a displaced grid mesh from a local heightmap's linear non-color values |
 | `create_checkpoint` | Write a recovery copy of the current unsaved state to the bridge temp folder |
 | `list_checkpoints` | List recovery copies with scene/frame/size/SHA-256 metadata |
 | `restore_checkpoint` | S3 denies the deferred restore before scheduling; the owner restores in Blender, then obtain fresh context and a lease |
@@ -210,7 +269,7 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `submit_export_job` | Export scene/selected/named objects in a child Blender from a temp snapshot; shares the FIFO queue |
 | `get_render_job` / `list_render_jobs` | Poll/refresh durable render and export job state, output and errors |
 | `cancel_render_job` | Cancel a running child or remove a queued job owned by this bridge |
-| `inspect_material` | Material graph, Principled inputs, textures, UV maps and image settings |
+| `inspect_material` | Material graph, Principled inputs, textures, UV maps, image colorspace/interop_id/is_data |
 | `inspect_paint_channels` | Texture channels and color attributes on a mesh |
 | `inspect_paint_layer_stack` | Heuristic image-texture layer paths to Base Color (not exact Mixar layers) |
 | `create_layered_material` | Local Blender node layers with masks, arbitrary float/color/vector Principled channel overrides and normal bump; not Mixar Paint |
@@ -436,6 +495,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_catalogs_blender.py  # catalog parsing
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_inspect_blender.py  # asset metadata + preview PNG
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/terrain_blender.py  # heightmap terrain import
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/color_management_blender.py  # OCIO sRGB/data color spaces
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/animation_blender.py  # actions/NLA/drivers/shape keys
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/node_tree_blender.py  # material/group node trees
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/assembly_blender.py     # assembly tree/bounds
