@@ -837,6 +837,7 @@ works); coordinates are authored rest positions. Answers are bounded: counts, bo
 {"name": "inspect_deformation", "arguments": {"rig_id": "rig", "object_ids": ["Body"], "frame": 40, "vertex_group": "thigh.l", "min_weight": 0.1}}
 {"name": "check_weights", "arguments": {"objects": ["Body"], "steps": true, "islands": true}}
 {"name": "inspect_deformation", "arguments": {"rig_id": "rig", "object_ids": ["Body"], "stretch": true, "top_n": 10}}
+{"name": "inspect_deformation", "arguments": {"rig_id": "rig", "object_ids": ["Body"], "frame": 40, "shape_keys": true}}
 ```
 
 - Mirror pairs: nearest vertex at the reflected position (KD-tree), `axis` X by default,
@@ -873,6 +874,16 @@ works); coordinates are authored rest positions. Answers are bounded: counts, bo
   it is limited to that group's vertices. Mask modifiers are switched off while measuring
   (`ignore_masks`, default true; listed in `masks_ignored`) so vertex ids and regions stay in
   authored order; they are switched back on afterwards.
+- `inspect_deformation` with `shape_keys: true` adds a `shape_keys` block per mesh, read in the
+  measured pose (frame set, pose_position POSE, drivers evaluated): for every key its relative
+  key, value, slider, mute, vertex-group mask, `driver` state (`active`, `muted` = the driver
+  F-curve is muted and the value is frozen, `invalid`, `python` = a scripted expression that
+  Blender evaluates only where auto-run of scripts is allowed, or null), moved vertices and
+  max/mean world delta against the relative key (mask applied) and `applied_max` (value x
+  delta). `active_in_pose` lists the keys that move the mesh in this pose; bounds and top
+  vertices are given for those and for keys named in `shape_key_names`. `drivers` counts the
+  states and `muted_drivers` names the frozen ones. With `vertex_group` the deltas are limited to
+  that region.
 - `revision.last_observed` is the last lease revision without re-fingerprinting the scene, a hint
   only; `changed_since: true` means something changed after it.
 

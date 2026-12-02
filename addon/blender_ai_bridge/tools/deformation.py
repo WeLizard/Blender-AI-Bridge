@@ -11,6 +11,7 @@ from .vision_contract import envelope
 
 MAX_OBJECTS = 20
 MAX_TOP = 50
+MAX_SHAPE_KEYS = 256
 MOVE_EPSILON = 1e-7
 
 
@@ -258,8 +259,117 @@ def _stretch(obj, rig, rest, posed, topo, members, tolerance, top_n):
     return out
 
 
+def _key_coordinates(block, count):
+    flat = np.empty(count * 3, dtype=np.float64)
+    block.data.foreach_get("co", flat)
+    return flat.reshape(-1, 3)
+
+
+def _key_drivers(shape_keys):
+    """{key name: driver state} for drivers on key_blocks[...].value: active, muted (the driver F-curve is
+    muted, the value stays frozen), invalid, or python (a scripted expression that needs Python: Blender
+    evaluates it only where auto-run of scripts is allowed)."""
+    animation = getattr(shape_keys, "animation_data", None)
+    states = {}
+    for fcurve in (animation.drivers if animation is not None else []):
+        path = fcurve.data_path
+        if not (path.startswith('key_blocks["') and path.endswith('"].value')):
+            continue
+        driver = fcurve.driver
+        if fcurve.mute:
+            state = "muted"
+        elif not driver.is_valid:
+            state = "invalid"
+        elif driver.type == "SCRIPTED" and not driver.is_simple_expression:
+            state = "python"
+        else:
+            state = "active"
+        states[path[len('key_blocks["'):-len('"].value')]] = state
+    return states
+
+
+def _shape_keys(obj, members, names, top_n, epsilon):
+    """Per shape key: what it moves relative to its relative key, its value in the measured pose and
+    the displacement it contributes there (value x delta, vertex-group mask applied). Bounds and top
+    vertices only for keys active in this pose or named in ``names``, so 100+ keys stay compact."""
+    shape_keys = obj.data.shape_keys
+    if shape_keys is None:
+        return {"has_shape_keys": False, "keys": []}
+    count = len(obj.data.vertices)
+    linear = np.array(obj.matrix_world, dtype=np.float64)[:3, :3]
+    rest = _key_coordinates(shape_keys.reference_key, count) @ linear.T
+    drivers = _key_drivers(shape_keys)
+    scope = None
+    if members is not None:
+        scope = np.zeros(count, dtype=bool)
+        scope[members] = True
+    blocks = [block for block in shape_keys.key_blocks if block != shape_keys.reference_key]
+    unknown = [name for name in (names or []) if name not in shape_keys.key_blocks]
+    if names:
+        blocks = [block for block in blocks if block.name in names]
+    cache, masks = {}, {}
+
+    def group_mask(name):
+        if name not in masks:
+            mask = np.zeros(count)
+            group = obj.vertex_groups.get(name)
+            if group is not None:
+                gi = group.index
+                for vertex in obj.data.vertices:
+                    for element in vertex.groups:
+                        if element.group == gi:
+                            mask[vertex.index] = element.weight
+            masks[name] = mask
+        return masks[name]
+
+    def coordinates(block):
+        if block.name not in cache:
+            cache[block.name] = _key_coordinates(block, count) @ linear.T
+        return cache[block.name]
+
+    rows = []
+    for block in blocks[:MAX_SHAPE_KEYS]:
+        relative = block.relative_key or shape_keys.reference_key
+        delta = np.linalg.norm(coordinates(block) - coordinates(relative), axis=1)
+        effective = delta * group_mask(block.vertex_group) if block.vertex_group else delta
+        if scope is not None:
+            effective = np.where(scope, effective, 0.0)
+        moved = np.nonzero(effective > epsilon)[0]
+        value = float(block.value)
+        row = {
+            "name": block.name, "relative_key": relative.name, "value": _r(value, 4),
+            "slider": [_r(block.slider_min, 3), _r(block.slider_max, 3)], "mute": bool(block.mute),
+            "vertex_group": block.vertex_group or None, "driver": drivers.get(block.name),
+            "moved_vertices": int(len(moved)),
+            "max_delta": _r(effective.max(), 6) if count else 0.0,
+            "mean_delta": _r(effective[moved].mean(), 6) if len(moved) else 0.0,
+            "applied_max": 0.0 if block.mute else _r(abs(value) * effective.max(), 6) if count else 0.0,
+        }
+        detail = bool(names) or row["applied_max"] > epsilon
+        if detail and len(moved):
+            points = rest[moved]
+            row["bounds"] = {"min": _co(points.min(axis=0)), "max": _co(points.max(axis=0))}
+            order = moved[np.argsort(-effective[moved], kind="stable")[:top_n]]
+            row["top"] = [{"vertex": int(i), "delta": _r(effective[i], 6), "co": _co(rest[i])} for i in order]
+        rows.append(row)
+    active = sorted((row for row in rows if row["applied_max"] > epsilon), key=lambda row: -row["applied_max"])
+    return {
+        "has_shape_keys": True, "reference_key": shape_keys.reference_key.name, "use_relative": bool(shape_keys.use_relative),
+        "key_count": len(shape_keys.key_blocks) - 1, "reported": len(rows),
+        "truncated": len(blocks) > MAX_SHAPE_KEYS, "unknown_names": unknown,
+        "scope": "vertex_group" if scope is not None else "mesh", "epsilon": epsilon,
+        "active_in_pose": [{"name": row["name"], "value": row["value"], "applied_max": row["applied_max"]}
+                           for row in active[:top_n]],
+        "drivers": {state: sum(1 for row in rows if row["driver"] == state)
+                    for state in ("active", "muted", "invalid", "python")},
+        "muted_drivers": [row["name"] for row in rows if row["driver"] == "muted"][:64],
+        "keys": rows,
+    }
+
+
 def inspect_deformation(rig_id, object_ids=None, frame=None, vertex_group="", min_weight=0.01, stretch=False,
-                        stretch_tolerance=0.2, top_n=10, ignore_masks=True):
+                        stretch_tolerance=0.2, top_n=10, ignore_masks=True, shape_keys=False, shape_key_names=None,
+                        shape_key_epsilon=1e-5):
     request_id = _request()
     rig = _find_object(rig_id)
     if rig is None:
@@ -297,8 +407,8 @@ def inspect_deformation(rig_id, object_ids=None, frame=None, vertex_group="", mi
         if vertex_group:
             for item, obj in zip(meshes, objects):
                 item["region"] = _region_delta(obj, rest[obj.name], posed[obj.name], vertex_group, float(min_weight))
+        limit = max(0, min(int(top_n), MAX_TOP))
         if stretch:
-            limit = max(0, min(int(top_n), MAX_TOP))
             for item, obj in zip(meshes, objects):
                 if not item.get("topology_match"):
                     continue
@@ -311,6 +421,17 @@ def inspect_deformation(rig_id, object_ids=None, frame=None, vertex_group="", mi
                     members = _members(obj, vertex_group, float(min_weight))
                 item["stretch"] = _stretch(obj, rig, rest[obj.name], posed[obj.name], topology[obj.name], members,
                                            float(stretch_tolerance), limit)
+        if shape_keys:
+            # values are read in the measured pose (frame set, pose_position POSE): drivers have run
+            for item, obj in zip(meshes, objects):
+                members = None
+                if vertex_group:
+                    if obj.vertex_groups.get(vertex_group) is None:
+                        item["shape_keys"] = {"scope": "vertex_group", "unavailable": True}
+                        continue
+                    members = _members(obj, vertex_group, float(min_weight))
+                item["shape_keys"] = _shape_keys(obj, members, list(shape_key_names or []), limit,
+                                                 float(shape_key_epsilon))
     except Exception as exc:
         return _error("CAPABILITY_UNAVAILABLE", f"{type(exc).__name__}: {exc}", {"rig": rig.name}, request_id)
     finally:
@@ -353,7 +474,7 @@ READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": T
 TOOLS = {
     "inspect_deformation": {
         "fn": inspect_deformation,
-        "description": "Measure rest-vs-pose evaluated mesh deformation for an armature: per-mesh max/mean/RMS displacement, moved vertices and moved sample. Optional frame; optional vertex_group (+min_weight) adds max/mean/top displacement of that region. stretch=true adds edge-length and face-area ratios posed/rest: counts beyond stretch_tolerance, strain percentiles, top stretched/compressed edges and faces with their dominant deform bones, and a per-bone breakdown (scoped to vertex_group when given). Mask modifiers are switched off while measuring (ignore_masks) so vertex ids stay authored; frame, pose_position and masks are restored. Read-only.",
+        "description": "Measure rest-vs-pose evaluated mesh deformation for an armature: per-mesh max/mean/RMS displacement, moved vertices and moved sample. Optional frame; optional vertex_group (+min_weight) adds max/mean/top displacement of that region. stretch=true adds edge-length and face-area ratios posed/rest: counts beyond stretch_tolerance, strain percentiles, top stretched/compressed edges and faces with their dominant deform bones, and a per-bone breakdown (scoped to vertex_group when given). shape_keys=true adds per shape key (optionally only shape_key_names): relative key, value in the measured pose, slider, mute, vertex-group mask, driver state (active/muted/invalid/python), moved vertices, max/mean world delta against the relative key and applied_max (value x delta); bounds and top vertices for keys active in this pose or named; plus the keys active in this pose. Mask modifiers are switched off while measuring (ignore_masks) so vertex ids stay authored; frame, pose_position and masks are restored. Read-only.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -366,6 +487,9 @@ TOOLS = {
                 "stretch_tolerance": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.2},
                 "top_n": {"type": "integer", "minimum": 0, "maximum": MAX_TOP, "default": 10},
                 "ignore_masks": {"type": "boolean", "default": True},
+                "shape_keys": {"type": "boolean", "default": False},
+                "shape_key_names": {"type": "array", "items": {"type": "string"}, "maxItems": 64, "default": []},
+                "shape_key_epsilon": {"type": "number", "minimum": 0, "default": 0.00001},
             },
             "required": ["rig_id"],
             "additionalProperties": False,

@@ -186,7 +186,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 | `paint_projects_blender` | save/list/load/update/remove local layer presets, base values/masks/channels/normals roundtrip, path-name rejection and unchanged parent scene |
 | `procedural_materials_blender` | six texture presets, node wiring, material-only/slot assign/replace, missing object/preset/slot errors |
 | `deformation_blender` | rest-vs-pose displacement, region filter, zero-at-rest, frame/pose restore and missing rig (admin principal under a write lease) |
-| `skin_query_blender` | vertex weights with mirror pairs, per-vertex L/R asymmetry, bone weight zone, hard weight steps and detached islands, non-deform weights, Edit Mode selection, pose stretch against a brute-force count, mask modifiers switched off and restored, no scene change, 51k-vertex timing (reader principal; stretch called directly) |
+| `skin_query_blender` | vertex weights with mirror pairs, per-vertex L/R asymmetry, bone weight zone, hard weight steps and detached islands, non-deform weights, Edit Mode selection, pose stretch against a brute-force count, mask modifiers switched off and restored, shape-key deltas with mask, relative chain, mute and driver state, no scene change, 51k-vertex timing (reader principal; stretch called directly) |
 | `assembly_blender` | hierarchy, bounds, constraints, duplicates, depth limits and missing root |
 | `spatial_blender` | AABB overlap/separate, parent-child, constraint target, ground, missing object, group measurement and group offset/rotation/scale with shear rollback |
 | `scene_graph_blender` | typed roots/children/descendants/ancestors/describe, limits and missing object |

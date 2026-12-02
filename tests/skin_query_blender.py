@@ -370,6 +370,57 @@ def main():
         mesh = env["structuredContent"]["data"]["meshes"][0]
         check("masks_kept_on_request", mesh["region"].get("topology_match") is False and mask.show_viewport, mesh.get("region"))
         body.modifiers.remove(mask)
+
+        # BAB-36: shape keys in the measured pose (driver from the thigh rotation, mask, relative chain, mute)
+        body.shape_key_add(name="Basis", from_mix=False)
+        knee = body.shape_key_add(name="knee_fix", from_mix=False)
+        knee.vertex_group = "thigh.l"
+        for v in body.data.vertices:
+            if v.index // 16 == 3:
+                knee.data[v.index].co.y += 0.01
+        other = body.shape_key_add(name="other", from_mix=False)
+        other.relative_key = knee
+        for v in body.data.vertices:
+            other.data[v.index].co = knee.data[v.index].co
+            if v.index // 16 == 10:
+                other.data[v.index].co.z += 0.02
+        other.mute = True
+        other.value = 1.0
+        fcurve = knee.driver_add("value")
+        fcurve.driver.type = "SUM"
+        var = fcurve.driver.variables.new()
+        var.type = "TRANSFORMS"
+        var.targets[0].id = rig
+        var.targets[0].bone_target = "thigh.l"
+        var.targets[0].transform_type = "ROT_X"
+        var.targets[0].transform_space = "LOCAL_SPACE"
+        bpy.context.view_layer.update()
+        env = deformation.inspect_deformation("Rig", ["Body"], shape_keys=True, top_n=3)
+        sk = env["structuredContent"]["data"]["meshes"][0].get("shape_keys", {})
+        keys = {k["name"]: k for k in sk.get("keys", [])}
+        kf, ot = keys.get("knee_fix", {}), keys.get("other", {})
+        check("shape_keys_listed", sk.get("key_count") == 2 and sk.get("reference_key") == "Basis" and set(keys) == {"knee_fix", "other"}, sk)
+        check("shape_key_delta_masked", kf.get("moved_vertices") == 9 and abs(kf.get("max_delta", 0) - 0.01) < 1e-5
+              and kf.get("vertex_group") == "thigh.l" and kf.get("relative_key") == "Basis", kf)
+        check("shape_key_driven_value", kf.get("driver") == "active" and abs(kf.get("value", 0) - math.radians(40)) < 1e-3
+              and abs(kf.get("applied_max", 0) - 0.01 * math.radians(40)) < 1e-5 and len(kf.get("top", [])) == 3
+              and kf.get("bounds", {}).get("max", [0, 0, 0])[2] == 0.3, kf)
+        check("shape_key_relative_and_mute", ot.get("relative_key") == "knee_fix" and ot.get("moved_vertices") == 16
+              and ot.get("mute") and ot.get("applied_max") == 0.0 and "top" not in ot, ot)
+        check("shape_keys_active_in_pose", [a["name"] for a in sk.get("active_in_pose", [])] == ["knee_fix"]
+              and ot.get("driver") is None and sk.get("drivers", {}).get("active") == 1, sk.get("active_in_pose"))
+        fcurve.mute = True
+        env = deformation.inspect_deformation("Rig", ["Body"], shape_keys=True, shape_key_names=["knee_fix"])
+        sk = env["structuredContent"]["data"]["meshes"][0].get("shape_keys", {})
+        check("shape_key_muted_driver", sk.get("keys", [{}])[0].get("driver") == "muted"
+              and sk.get("muted_drivers") == ["knee_fix"] and sk.get("drivers", {}).get("muted") == 1, sk)
+        fcurve.mute = False
+        env = deformation.inspect_deformation("Rig", ["Body"], shape_keys=True, vertex_group="spine", min_weight=0.9,
+                                              shape_key_names=["other", "nope"])
+        sk = env["structuredContent"]["data"]["meshes"][0].get("shape_keys", {})
+        check("shape_keys_scoped", sk.get("scope") == "vertex_group" and [k["name"] for k in sk.get("keys", [])] == ["other"]
+              and sk["keys"][0]["moved_vertices"] == 16 and "top" in sk["keys"][0] and sk.get("unknown_names") == ["nope"], sk)
+        body.shape_key_clear()
         pb.rotation_euler = (0, 0, 0)
         bpy.context.view_layer.update()
         env = deformation.inspect_deformation("Rig", ["Body"], stretch=True)

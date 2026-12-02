@@ -252,6 +252,11 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
   pose. Heatmap renders and before/after views remain.
 - [ ] **BAB-36 Corrective shape-key inspection [P2].** Per-key delta (`key.co - basis.co`):
   affected set, max/mean displacement, delta bbox and heatmap; isolate-render of one key at its
-  trigger pose (vertex-group mask respected).
+  trigger pose (vertex-group mask respected). Partial (2026-12-02): `inspect_deformation`
+  `shape_keys` reports every key against its relative key (moved vertices, max/mean world delta
+  with the vertex-group mask, bounds and top vertices for active or named keys), its value in the
+  measured pose, `applied_max`, and the driver state (active/muted/invalid/python); tested in
+  `skin_query_blender.py`. Live on a 126-key character copy: 0.5-0.6 s per pose. Heatmap and
+  isolate-render remain.
 - [ ] **BAB-37 Stronger `measure_geometry` [P1].** Sections, nearest-point, tolerance and
   uncertainty instead of distance/intersection on the first object of a scope.

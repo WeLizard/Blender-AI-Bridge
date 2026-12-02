@@ -109,8 +109,9 @@ items is queued in [TASKS](TASKS.md).
   steps along edges and detached weight islands). Raw authored weights and rest positions;
   bounded JSON. `check_weights` also lists non-deform groups that carry weight and, on request,
   per-group hard steps and detached islands; `inspect_deformation` accepts a `vertex_group`
-  region and measures edge/face stretch in pose (`stretch`), with mask modifiers switched off
-  while measuring. No weight heatmap renders and no posed before/after views yet (BAB-35).
+  region, measures edge/face stretch in pose (`stretch`) and reports shape-key deltas, values and
+  driver states in pose (`shape_keys`), with mask modifiers switched off while measuring. No weight
+  heatmap renders, posed before/after views or shape-key isolate renders yet (BAB-35, BAB-36).
 - Image color spaces: the shared bridge helper supports `srgb` and `data` roles.
   Its sRGB role resolves through `interop_id='srgb'` or
   `srgb_rec709_scene`/`srgb_rec709_display` when the active OCIO config lacks the

@@ -513,7 +513,7 @@ Video is not streamed, and there is no generation or cloud moodboard.
 | Editing | `execute_bpy_script`, `call_addon_operator`, `list_addons`, `inspect_addon`, `set_addon_preferences`, `move_groups` |
 | Agent desk | `ws` in scripts (owner-enabled folder), `overlay_draw`, `overlay_clear`, `overlay_list`, `edit_journal` |
 | Garments | `check_weights`, `garment_penetration`, `transfer_weights_robust` |
-| Skin weights | `inspect_vertex_weights`, `inspect_weight_asymmetry`, `inspect_bone_weight_zone` with hard steps and detached islands, `check_weights` `steps`/`islands` (read-only; `inspect_deformation` `vertex_group` for posed displacement, `stretch` for edge and face stretch in pose) |
+| Skin weights | `inspect_vertex_weights`, `inspect_weight_asymmetry`, `inspect_bone_weight_zone` with hard steps and detached islands, `check_weights` `steps`/`islands` (read-only; `inspect_deformation` `vertex_group` for posed displacement, `stretch` for edge and face stretch in pose, `shape_keys` for shape-key deltas, values and driver states in pose) |
 | Maintenance | `reload_bridge` (new code from the installed folder without restarting Blender) |
 | Visual | `render_viewport`, `render_scene_image`, `view_image`, `place_camera` |
 | GUI viewport | `viewport_state`, `viewport_frame`, `viewport_navigate` |
