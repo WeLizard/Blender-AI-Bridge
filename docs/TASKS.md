@@ -249,7 +249,11 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
   measuring, which also makes `vertex_group` regions work on masked bodies).
   `skin_query_blender.py` 57/57 (51k vertices: steps+islands 0.5 s, stretch 0.3 s). Live on an
   11.5k-vertex character copy: 0.8 s for all groups, 0.15-0.28 s per bone, 0.19-0.39 s per
-  pose. Heatmap renders and before/after views remain.
+  pose. Heatmap renders (2026-12-02): `render_diagnostic_pass` `weight` (one vertex group on
+  the weight-paint ramp) and `stretch` (signed edge change rest -> current pose, blue/white/red)
+  render the framed meshes alone; before/after views = the same call on two copies in the same
+  pose (live: hip_flex groin close-ups of a character before and after a rig rework).
+  Remaining: a side-by-side composite in one call.
 - [ ] **BAB-36 Corrective shape-key inspection [P2].** Per-key delta (`key.co - basis.co`):
   affected set, max/mean displacement, delta bbox and heatmap; isolate-render of one key at its
   trigger pose (vertex-group mask respected). Partial (2026-12-02): `inspect_deformation`
@@ -257,6 +261,7 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
   with the vertex-group mask, bounds and top vertices for active or named keys), its value in the
   measured pose, `applied_max`, and the driver state (active/muted/invalid/python); tested in
   `skin_query_blender.py`. Live on a 126-key character copy: 0.5-0.6 s per pose. Heatmap and
-  isolate-render remain.
+  isolate render (2026-12-02): `render_diagnostic_pass` `shape_key` pins one key alone (shape-key
+  lock, vertex-group mask respected) in the current pose and colours its delta.
 - [ ] **BAB-37 Stronger `measure_geometry` [P1].** Sections, nearest-point, tolerance and
   uncertainty instead of distance/intersection on the first object of a scope.

@@ -188,6 +188,24 @@ def main():
         if before != after:
             diff = {k: (before[k], after[k]) for k in before if before[k] != after[k]}
             print("STATE_DIFF " + json.dumps(diff, default=str))
+        # a scene with its own (empty) compositor and sequencer on: Workbench passes still write their
+        # file, also right after a compositor pass, and the scene settings come back
+        from blender_ai_bridge.tools import diagnostic
+        scene = bpy.context.scene
+        empty = bpy.data.node_groups.new("SceneComp", "CompositorNodeTree")
+        scene.compositing_node_group = empty
+        scene.render.use_compositing = True
+        scene.render.use_sequencer = True
+        try:
+            direct = diagnostic.render_diagnostic_pass(["clay", "depth", "matcap"], 96, 96)["structuredContent"]
+            written = all(Path(item["path"]).is_file() for item in direct["passes"]) and len(direct["passes"]) == 3
+        except Exception as exc:  # the old behaviour: FileNotFoundError, no PNG written
+            written = False
+            print("SCENE_COMPOSITOR_ERROR " + str(exc))
+        checks["scene_compositor_does_not_swallow_render"] = (
+            written and scene.compositing_node_group == empty and scene.render.use_compositing
+            and scene.render.use_sequencer
+        )
         print(json.dumps({"checks": checks}, indent=2))
         print("DIAGNOSTIC_OK" if all(checks.values()) else "DIAGNOSTIC_FAIL")
         return 0 if all(checks.values()) else 1

@@ -2,7 +2,7 @@
 """Headless acceptance for read-only skin queries (BAB-51): inspect_vertex_weights,
 inspect_weight_asymmetry, inspect_bone_weight_zone, check_weights non-deform weights and the
 inspect_deformation region filter; BAB-35: hard weight steps, detached weight islands and
-rest-vs-pose edge/face stretch.
+rest-vs-pose edge/face stretch; BAB-35/36 heatmap passes of render_diagnostic_pass.
 
 A symmetric tube is skinned to spine / thigh.l / thigh.r with planted defects: one asymmetric
 vertex pair, a thigh.l weight leaking far up the body, a center vertex weighted to thigh.l only,
@@ -156,6 +156,24 @@ def build_leg(rig):
     leg.modifiers.new("Armature", "ARMATURE").object = rig
     bpy.context.view_layer.update()
     return leg, {"step": step, "island": island, "button": base}
+
+
+def colour_share(path):
+    """Share of red-dominant and blue-dominant pixels of a PNG."""
+    import numpy as np
+    img = bpy.data.images.load(str(path))
+    px = np.array(img.pixels[:]).reshape(-1, 4)[:, :3]
+    bpy.data.images.remove(img)
+    red = (px[:, 0] > 0.2) & (px[:, 0] > 2 * px[:, 1]) & (px[:, 0] > 2 * px[:, 2])
+    blue = (px[:, 2] > 0.2) & (px[:, 2] > 2 * px[:, 0]) & (px[:, 2] > 2 * px[:, 1])
+    return float(red.mean()), float(blue.mean())
+
+
+def heat_state(objects):
+    return [(o.name, o.hide_render, o.show_only_shape_key, o.active_shape_key_index,
+             [a.name for a in o.data.color_attributes] if o.type == "MESH" else None,
+             (o.data.color_attributes.active_color_name, o.data.color_attributes.default_color_name)
+             if o.type == "MESH" else None) for o in objects]
 
 
 def brute_stretch(rig, obj, tolerance):
@@ -420,6 +438,69 @@ def main():
         sk = env["structuredContent"]["data"]["meshes"][0].get("shape_keys", {})
         check("shape_keys_scoped", sk.get("scope") == "vertex_group" and [k["name"] for k in sk.get("keys", [])] == ["other"]
               and sk["keys"][0]["moved_vertices"] == 16 and "top" in sk["keys"][0] and sk.get("unknown_names") == ["nope"], sk)
+        # BAB-35/36 heatmaps: weight ramp, rest->pose stretch, one shape key pinned alone; scene state returns
+        from blender_ai_bridge.tools import diagnostic
+        state_before, print_before = heat_state(bpy.context.scene.objects), fingerprint(body)
+        env = deformation.inspect_deformation("Rig", ["Body"], stretch=True)
+        measured = env["structuredContent"]["data"]["meshes"][0]["stretch"]
+        started = time.perf_counter()
+        heat = diagnostic.render_diagnostic_pass(["weight", "stretch", "shape_key"], 160, 160, "front", ["Body"],
+                                                 vertex_group="thigh.l", shape_key="knee_fix")
+        REPORT["heatmap_s"] = round(time.perf_counter() - started, 2)
+        passes = {p["pass"]: p for p in heat["structuredContent"]["passes"]}
+        weight, stretch, keyed = (passes.get(k, {}) for k in ("weight", "stretch", "shape_key"))
+        w_red, w_blue = colour_share(weight["path"])
+        s_red, s_blue = colour_share(stretch["path"])
+        REPORT["heatmap_colours"] = {"weight": [w_red, w_blue], "stretch": [s_red, s_blue]}
+        check("heat_weight", weight.get("detail", {}).get("objects", [{}])[0].get("weighted_vertices") == sum(
+                  any(g.group == body.vertex_groups["thigh.l"].index and g.weight > 0 for g in v.groups)
+                  for v in body.data.vertices)
+              and w_red > 0.002 and w_blue > 0.02, [weight.get("detail"), w_red, w_blue])
+        st = stretch.get("detail", {}).get("objects", [{}])[0]
+        check("heat_stretch_matches_measure", abs(st.get("max_ratio", 0) - measured["max_ratio"]) < 2e-3
+              and abs(st.get("min_ratio", 0) - measured["min_ratio"]) < 2e-3 and st.get("rigs") == ["Rig"]
+              and s_red > 0.002, [st, measured.get("max_ratio"), measured.get("min_ratio"), s_red])
+        ky = keyed.get("detail", {}).get("objects", [{}])[0]
+        check("heat_shape_key", ky.get("moved_vertices") == 9 and abs(ky.get("max_delta_m", 0) - 0.01) < 1e-6
+              and ky.get("vertex_group") == "thigh.l" and ky.get("relative_key") == "Basis", ky)
+        check("heat_only_framed_and_restored", heat_state(bpy.context.scene.objects) == state_before
+              and fingerprint(body) == print_before and not leg.hide_render, heat_state(bpy.context.scene.objects))
+        # the pinned key alone keeps its vertex-group mask (what the shape_key pass relies on)
+        body.active_shape_key_index, body.show_only_shape_key = 1, True
+        rig.data.pose_position = "REST"
+        bpy.context.view_layer.update()
+        ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        moved = sum((ev.data.vertices[v.index].co - v.co).length > 1e-6 for v in body.data.vertices)
+        body.show_only_shape_key, body.active_shape_key_index = False, 0
+        rig.data.pose_position = "POSE"
+        bpy.context.view_layer.update()
+        check("pinned_key_respects_mask", moved == 9, moved)
+        # an object whose hide_render is driven (outfit switch) stays hidden while the heatmap renders
+        decoy = bpy.data.objects.new("Decoy", bpy.data.meshes.new("Decoy"))
+        bpy.context.scene.collection.objects.link(decoy)
+        decoy_driver = decoy.driver_add("hide_render")
+        decoy_driver.driver.type = "SCRIPTED"
+        decoy_driver.driver.expression = "0"
+        seen = []
+
+        def record(*_args):
+            seen.append(bpy.data.objects["Decoy"].hide_render)
+        bpy.app.handlers.render_pre.append(record)
+        try:
+            diagnostic.render_diagnostic_pass(["stretch"], 64, 64, "front", ["Body"])
+        finally:
+            bpy.app.handlers.render_pre.remove(record)
+        check("heat_hides_driven_objects", seen == [True] and not decoy.hide_render and not decoy_driver.mute,
+              [seen, decoy.hide_render, decoy_driver.mute])
+        bpy.data.objects.remove(decoy)
+        refused = []
+        for kwargs in ({}, {"vertex_group": "nope"}):
+            try:
+                diagnostic.render_diagnostic_pass(["weight"], 64, 64, "front", ["Body"], **kwargs)
+            except Exception as exc:  # ToolError
+                refused.append(str(exc))
+        check("heat_refuses_without_input", len(refused) == 2 and heat_state(bpy.context.scene.objects) == state_before,
+              refused)
         body.shape_key_clear()
         pb.rotation_euler = (0, 0, 0)
         bpy.context.view_layer.update()

@@ -110,8 +110,9 @@ items is queued in [TASKS](TASKS.md).
   bounded JSON. `check_weights` also lists non-deform groups that carry weight and, on request,
   per-group hard steps and detached islands; `inspect_deformation` accepts a `vertex_group`
   region, measures edge/face stretch in pose (`stretch`) and reports shape-key deltas, values and
-  driver states in pose (`shape_keys`), with mask modifiers switched off while measuring. No weight
-  heatmap renders, posed before/after views or shape-key isolate renders yet (BAB-35, BAB-36).
+  driver states in pose (`shape_keys`), with mask modifiers switched off while measuring.
+  `render_diagnostic_pass` renders the matching heatmaps (`weight`, `stretch`, `shape_key`).
+  Before/after views are two calls on two copies; no side-by-side composite (BAB-35).
 - Image color spaces: the shared bridge helper supports `srgb` and `data` roles.
   Its sRGB role resolves through `interop_id='srgb'` or
   `srgb_rec709_scene`/`srgb_rec709_display` when the active OCIO config lacks the
@@ -345,8 +346,10 @@ Opt-in family coordination is implemented for participating Bridge workers and v
 - p50/p95, VRAM, FPS and UI-responsiveness measurements.
 - Approval/step-budget/no-progress guard in the bridge.
 - Diagnostic vision passes (`render_diagnostic_pass`): clay, matcap, wireframe (edge cage),
-  uv_checker, material_id, normal, ao, depth are implemented and verified headless with exact
-  state restore. Normal is world-space encoded as n*0.5+0.5 over black; depth is the native
+  uv_checker, material_id, normal, ao, depth and the skinning heatmaps weight, stretch and
+  shape_key are implemented and verified headless with exact state restore. A scene's own
+  compositor and sequencer are switched off for the passes that do not need them (an empty
+  compositor tree used to leave no PNG at all). Normal is world-space encoded as n*0.5+0.5 over black; depth is the native
   Cycles Z pass remapped over the framed objects' view-axis bounds, with the metric bounds in
   metres returned in the pass `detail` (the image alone is not a metric measurement).
   BAB-30 closed: the earlier "compositor bypass under S3 admission" was a misdiagnosis — a

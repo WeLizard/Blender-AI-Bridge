@@ -838,6 +838,7 @@ works); coordinates are authored rest positions. Answers are bounded: counts, bo
 {"name": "check_weights", "arguments": {"objects": ["Body"], "steps": true, "islands": true}}
 {"name": "inspect_deformation", "arguments": {"rig_id": "rig", "object_ids": ["Body"], "stretch": true, "top_n": 10}}
 {"name": "inspect_deformation", "arguments": {"rig_id": "rig", "object_ids": ["Body"], "frame": 40, "shape_keys": true}}
+{"name": "render_diagnostic_pass", "arguments": {"passes": ["stretch", "weight", "shape_key"], "frame_objects": ["Body"], "view": "camera", "vertex_group": "thigh.l", "shape_key": "Corr_Knee_90_L"}}
 ```
 
 - Mirror pairs: nearest vertex at the reflected position (KD-tree), `axis` X by default,
@@ -884,6 +885,16 @@ works); coordinates are authored rest positions. Answers are bounded: counts, bo
   vertices are given for those and for keys named in `shape_key_names`. `drivers` counts the
   states and `muted_drivers` names the frozen ones. With `vertex_group` the deltas are limited to
   that region.
+- Heatmaps: `render_diagnostic_pass` passes `weight` (`vertex_group` on the weight-paint ramp:
+  0 blue, 0.5 green, 1 red), `stretch` (each vertex takes its most changed edge between the
+  armature rest position and the current pose: blue compressed, white unchanged, red stretched,
+  saturating at `stretch_limit`, default x2) and `shape_key` (that key pinned alone with Blender's
+  shape-key lock, its vertex-group mask respected, in the current pose; its delta on the ramp).
+  Only the framed objects render (driven `hide_render` is held off meanwhile), through a
+  temporary colour attribute that is removed. Pose the rig or set the frame first. The default
+  framing shows the whole object; for a joint close-up place a camera and use `view: camera`.
+  `detail` repeats the numbers (`max_ratio`/`min_ratio` equal `inspect_deformation` stretch).
+  Before/after: the same call on two copies of the file in the same pose.
 - `revision.last_observed` is the last lease revision without re-fingerprinting the scene, a hint
   only; `changed_since: true` means something changed after it.
 

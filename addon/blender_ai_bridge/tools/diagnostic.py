@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Native diagnostic vision passes: clay, matcap, wireframe, uv_checker, material_id,
-normal, ao, depth.
+normal, ao, depth, and the skinning heatmaps weight, stretch and shape_key.
 
 Extension tool (outside the frozen Agent Eyes contract). Renders bounded PNGs through
 Workbench/EEVEE/Cycles with exact scene-state restore; no permanent mutation.
@@ -11,6 +11,13 @@ image is a visualization and the numbers stay metric. BAB-30's earlier "composit
 bypass under admission" was a misdiagnosis: a marker-group bisect showed plain and
 admitted renders identical; the flat outputs came from pass-flag/socket ordering and
 an unnormalized Z pass.
+
+Heatmaps (BAB-35/36) colour the framed meshes through a temporary point colour attribute that is
+removed afterwards: ``weight`` is one vertex group on the weight-paint ramp, ``stretch`` is the
+signed edge-length change between the armature's rest position and the current pose (blue
+compressed, white unchanged, red stretched), ``shape_key`` pins one key alone (Blender's shape-key
+lock, its vertex-group mask respected) in the current pose and colours its delta. Heatmaps render
+only the framed objects so clothing does not hide a body.
 """
 
 from __future__ import annotations
@@ -21,12 +28,17 @@ import json
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 from .errors import ToolError
 from . import render as R
 
-PASS_KINDS = ("clay", "matcap", "wireframe", "uv_checker", "material_id", "normal", "ao", "depth")
+HEAT_KINDS = ("weight", "stretch", "shape_key")
+PASS_KINDS = ("clay", "matcap", "wireframe", "uv_checker", "material_id", "normal", "ao", "depth", *HEAT_KINDS)
+HEAT_ATTRIBUTE = "__BridgeDiagHeat"
+# Blender's weight-paint ramp: 0 blue, 0.25 cyan, 0.5 green, 0.75 yellow, 1 red (sRGB).
+RAMP = np.array([[0, 0, 1], [0, 1, 1], [0, 1, 0], [1, 1, 0], [1, 0, 0]], dtype=np.float64)
 READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 MAX_WIRE_EDGES = 20000
 MAX_MATERIALS = 64
@@ -67,6 +79,7 @@ class _StateGuard:
             if hasattr(vl, attr):
                 self.keep(vl, attr)
         self.keep(rd, "use_compositing")
+        self.keep(rd, "use_sequencer")
         self.keep(sc, "compositing_node_group")
         if hasattr(sc, "cycles"):
             self.keep(sc.cycles, "samples")
@@ -104,6 +117,10 @@ def _setup_render(guard, width, height):
     rd.resolution_percentage = 100
     rd.image_settings.file_format = "PNG"
     rd.image_settings.compression = 100
+    # A scene compositor (even an empty node tree) or sequencer strips replace the rendered frame and an
+    # empty compositor writes no file at all; only the compositor passes switch compositing back on.
+    rd.use_compositing = False
+    rd.use_sequencer = False
     guard.scene.view_settings.view_transform = "Standard"
     guard.scene.view_settings.look = "None"
 
@@ -228,6 +245,214 @@ def _material_id_pass(guard, path, objects):
     _render_to(guard, path, "BLENDER_EEVEE")
 
 
+def _ramp(values):
+    x = np.clip(np.asarray(values, dtype=np.float64), 0.0, 1.0) * (len(RAMP) - 1)
+    low = np.minimum(x.astype(np.int64), len(RAMP) - 2)
+    f = (x - low)[:, None]
+    return RAMP[low] * (1.0 - f) + RAMP[low + 1] * f
+
+
+def _diverging(values):
+    """-1 blue, 0 white, +1 red (sRGB)."""
+    s = np.clip(np.asarray(values, dtype=np.float64), -1.0, 1.0)[:, None]
+    white = np.ones(3)
+    return np.where(s >= 0, white + s * (np.array([1.0, 0, 0]) - white), white - s * (np.array([0, 0, 1.0]) - white))
+
+
+def _linear(srgb):
+    return np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
+
+
+def _group_weights(obj, name):
+    group = obj.vertex_groups.get(name)
+    weights = np.zeros(len(obj.data.vertices), dtype=np.float64)
+    if group is None:
+        return None
+    index = group.index
+    for vertex in obj.data.vertices:
+        for element in vertex.groups:
+            if element.group == index:
+                weights[vertex.index] = element.weight
+                break
+    return weights
+
+
+def _armatures(obj):
+    return [m.object for m in obj.modifiers
+            if m.type == "ARMATURE" and m.show_viewport and getattr(m.object, "type", "") == "ARMATURE"]
+
+
+def _vertex_strain(obj):
+    """Signed per-vertex log edge-length change, rest -> current pose; the strongest incident edge wins."""
+    from . import deformation
+    rigs = list(dict.fromkeys(_armatures(obj)))
+    if not rigs:
+        return None, {"skipped": "no armature modifier"}
+    positions = {rig: rig.data.pose_position for rig in rigs}
+    masks = [m for m in obj.modifiers if m.type == "MASK" and m.show_viewport]
+    try:
+        for modifier in masks:
+            modifier.show_viewport = False
+        for rig in rigs:
+            rig.data.pose_position = "REST"
+        bpy.context.view_layer.update()
+        rest, topology = deformation._evaluated(obj, bpy.context.evaluated_depsgraph_get(), True)
+        for rig in rigs:
+            rig.data.pose_position = "POSE"
+        bpy.context.view_layer.update()
+        posed, _ = deformation._evaluated(obj, bpy.context.evaluated_depsgraph_get())
+    finally:
+        for modifier in masks:
+            modifier.show_viewport = True
+        for rig, value in positions.items():
+            rig.data.pose_position = value
+        bpy.context.view_layer.update()
+    count = len(obj.data.vertices)
+    if len(rest) != count or len(posed) != count:
+        return None, {"skipped": "modifiers change the vertex count"}
+    edges = topology["edges"]
+    rest_len = np.linalg.norm(rest[edges[:, 0]] - rest[edges[:, 1]], axis=1)
+    posed_len = np.linalg.norm(posed[edges[:, 0]] - posed[edges[:, 1]], axis=1)
+    valid = rest_len > 1e-9
+    strain = np.zeros(len(edges))
+    strain[valid] = np.log(posed_len[valid] / rest_len[valid])
+    stretched, compressed = np.zeros(count), np.zeros(count)
+    for column in (0, 1):
+        np.maximum.at(stretched, edges[:, column], strain)
+        np.minimum.at(compressed, edges[:, column], strain)
+    per_vertex = np.where(stretched >= -compressed, stretched, compressed)
+    ratios = np.exp(strain[valid]) if valid.any() else np.ones(1)
+    return per_vertex, {
+        "rigs": [rig.name for rig in rigs],
+        "pose_position": {rig.name: value for rig, value in positions.items()},
+        "max_ratio": round(float(ratios.max()), 4),
+        "min_ratio": round(float(ratios.min()), 4),
+    }
+
+
+def _shape_key_delta(obj, name):
+    keys = obj.data.shape_keys
+    block = keys.key_blocks.get(name) if keys else None
+    if block is None:
+        return None, None, {"skipped": "no such shape key"}
+    count = len(obj.data.vertices)
+    co = np.empty(count * 3)
+    block.data.foreach_get("co", co)
+    base = np.empty(count * 3)
+    relative = block.relative_key if block.relative_key is not None else keys.reference_key
+    relative.data.foreach_get("co", base)
+    delta = (co - base).reshape(-1, 3) @ np.array(obj.matrix_world, dtype=np.float64)[:3, :3].T
+    distance = np.linalg.norm(delta, axis=1)
+    if block.vertex_group:
+        mask = _group_weights(obj, block.vertex_group)
+        if mask is not None:
+            distance = distance * mask
+    index = list(keys.key_blocks).index(block)
+    return distance, index, {
+        "shape_key": block.name, "relative_key": relative.name, "value": round(float(block.value), 4),
+        "mute": bool(block.mute), "vertex_group": block.vertex_group,
+        "moved_vertices": int((distance > 1e-6).sum()), "max_delta_m": round(float(distance.max()), 6),
+    }
+
+
+def _heat_pass(guard, path, kind, objects, vertex_group, shape_key, stretch_limit):
+    """Colour the framed meshes with a temporary point colour attribute and render them alone in Workbench."""
+    meshes = [obj for obj in objects if obj.type == "MESH" and obj.data is not None]
+    editing = [obj.name for obj in meshes if obj.mode == "EDIT"]
+    if editing:
+        raise ToolError(f"{kind} heatmap needs Object Mode; in Edit Mode: {editing}")
+    if kind == "weight" and not vertex_group:
+        raise ToolError("weight heatmap needs vertex_group")
+    if kind == "shape_key" and not shape_key:
+        raise ToolError("shape_key heatmap needs shape_key")
+    colored, skipped, added, pinned, muted = [], [], [], [], []
+    framed = set(objects)
+    try:
+        for obj in guard.scene.objects:
+            if obj in framed or obj.hide_render or obj.type in {"LIGHT", "CAMERA"}:
+                continue
+            # outfit switches drive hide_render; a live driver would show the object again on evaluation
+            drivers = obj.animation_data.drivers if obj.animation_data else []
+            for fcurve in drivers:
+                if fcurve.data_path == "hide_render" and not fcurve.mute:
+                    fcurve.mute = True
+                    muted.append(fcurve)
+            guard.hide_render[obj] = obj.hide_render
+            obj.hide_render = True
+        for obj in meshes:
+            me = obj.data
+            if me.library is not None or HEAT_ATTRIBUTE in me.attributes:
+                skipped.append({"object": obj.name, "skipped": "linked or already coloured mesh data"})
+                continue
+            if kind == "weight":
+                values = _group_weights(obj, vertex_group)
+                info = {"vertex_group": vertex_group}
+                if values is None:
+                    skipped.append({"object": obj.name, "skipped": "no such vertex group"})
+                    continue
+                info.update({"weighted_vertices": int((values > 0).sum()), "max_weight": round(float(values.max()), 4)})
+                colors = _ramp(values)
+            elif kind == "stretch":
+                values, info = _vertex_strain(obj)
+                if values is None:
+                    skipped.append({"object": obj.name, **info})
+                    continue
+                limit = np.log(max(1.01, float(stretch_limit)))
+                colors = _diverging(values / limit)
+            else:
+                values, index, info = _shape_key_delta(obj, shape_key)
+                if values is None:
+                    skipped.append({"object": obj.name, **info})
+                    continue
+                peak = float(values.max())
+                colors = _ramp(values / peak if peak > 0 else values)
+                pinned.append((obj, obj.show_only_shape_key, obj.active_shape_key_index))
+                obj.active_shape_key_index = index
+                obj.show_only_shape_key = True
+            attrs = me.color_attributes
+            saved = (attrs.active_color_name, attrs.default_color_name)
+            attribute = attrs.new(HEAT_ATTRIBUTE, "FLOAT_COLOR", "POINT")
+            added.append((me, saved))
+            rgba = np.ones((len(me.vertices), 4))
+            rgba[:, :3] = _linear(colors)
+            attribute.data.foreach_set("color", rgba.ravel())
+            attrs.active_color_name = HEAT_ATTRIBUTE
+            attrs.default_color_name = HEAT_ATTRIBUTE
+            me.update()
+            colored.append({"object": obj.name, **info})
+        if not colored:
+            raise ToolError(f"{kind} heatmap coloured nothing: {skipped}")
+        sh = guard.scene.display.shading
+        sh.render_pass = "COMBINED"
+        sh.color_type = "VERTEX"
+        sh.light = "STUDIO"
+        _render_to(guard, path, "BLENDER_WORKBENCH")
+    finally:
+        for me, (active, default) in added:
+            attribute = me.color_attributes.get(HEAT_ATTRIBUTE)
+            if attribute is not None:
+                me.color_attributes.remove(attribute)
+            # removing an attribute leaves the active/default names pointing at it; '' clears them
+            for attr, value in (("active_color_name", active), ("default_color_name", default)):
+                setattr(me.color_attributes, attr, value or "")
+            me.update()
+        for obj, show_only, index in pinned:
+            obj.show_only_shape_key = show_only
+            obj.active_shape_key_index = index
+        for obj, value in guard.hide_render.items():
+            obj.hide_render = value
+        guard.hide_render.clear()
+        for fcurve in muted:
+            fcurve.mute = False
+    legend = {
+        "weight": "weight-paint ramp: 0 blue, 0.25 cyan, 0.5 green, 0.75 yellow, 1 red",
+        "stretch": f"edge length change rest->pose: blue compressed to 1/{stretch_limit:g}, white unchanged, "
+                   f"red stretched to x{stretch_limit:g}; per vertex the strongest incident edge",
+        "shape_key": "key pinned alone in the current pose; delta on the weight ramp, red = max_delta_m",
+    }[kind]
+    return {"legend": legend, "objects": colored, "skipped": skipped}
+
+
 def _depth_bounds(camera, objects):
     forward = camera.matrix_world.to_quaternion() @ Vector((0, 0, -1))
     origin = camera.matrix_world.translation
@@ -295,7 +520,8 @@ def _compositor_pass(guard, path, kind, objects, camera):
     return detail
 
 
-def render_diagnostic_pass(passes=None, width=512, height=512, view="three_quarter", frame_objects=None):
+def render_diagnostic_pass(passes=None, width=512, height=512, view="three_quarter", frame_objects=None,
+                           vertex_group="", shape_key="", stretch_limit=2.0):
     passes = list(passes or ["clay"])
     unknown = [p for p in passes if p not in PASS_KINDS]
     if unknown:
@@ -322,11 +548,15 @@ def render_diagnostic_pass(passes=None, width=512, height=512, view="three_quart
             for kind in passes:
                 path = R._unique_path(f"diag-{kind}")
                 detail = {}
+                guard.scene.render.use_compositing = False  # a compositor pass before must not filter this one
                 if kind in ("clay", "matcap"):
                     _workbench_pass(guard, path, kind)
                     engine = "BLENDER_WORKBENCH"
                 elif kind == "wireframe":
                     _wireframe_pass(guard, path, objects)
+                    engine = "BLENDER_WORKBENCH"
+                elif kind in HEAT_KINDS:
+                    detail = _heat_pass(guard, path, kind, objects, vertex_group, shape_key, stretch_limit)
                     engine = "BLENDER_WORKBENCH"
                 elif kind == "uv_checker":
                     _uv_checker_pass(guard, path)
@@ -369,7 +599,12 @@ TOOLS = {
             "Render native diagnostic vision passes as bounded PNGs: clay, matcap, wireframe (edge cage), "
             "uv_checker (UV layout), material_id (per-material hue), normal (world normals encoded as "
             "n*0.5+0.5, black background), ao, depth (native Cycles Z remapped over the framed bounds, "
-            "black background; metric min/max in metres returned in detail). "
+            "black background; metric min/max in metres returned in detail), and skinning heatmaps of the "
+            "framed meshes rendered alone: weight (vertex_group on the weight-paint ramp), stretch (edge "
+            "length change from the armature rest position to the current pose, blue compressed, white "
+            "unchanged, red stretched up to stretch_limit) and shape_key (that key pinned alone in the "
+            "current pose, vertex-group mask respected, its delta on the ramp); pose the rig or set the "
+            "frame first and render two copies the same way for before/after views. "
             "Workbench/EEVEE/Cycles with exact scene-state restore; no permanent mutation. Use to judge "
             "form, topology, UVs, material boundaries, orientation and metric depth instead of guessing "
             "from a beauty render."
@@ -382,6 +617,10 @@ TOOLS = {
                 "height": {"type": "integer", "default": 512, "minimum": 64, "maximum": 2048},
                 "view": {"type": "string", "enum": ["camera", *R.VIEW_DIRECTIONS], "default": "three_quarter"},
                 "frame_objects": {"type": "array", "items": {"type": "string"}, "default": []},
+                "vertex_group": {"type": "string", "default": "", "description": "Group for the weight pass."},
+                "shape_key": {"type": "string", "default": "", "description": "Key for the shape_key pass."},
+                "stretch_limit": {"type": "number", "default": 2.0, "minimum": 1.01, "maximum": 10.0,
+                                  "description": "Edge length ratio at which the stretch colours saturate."},
             },
         },
         "annotations": READ_ONLY,
