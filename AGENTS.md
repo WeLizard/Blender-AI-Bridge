@@ -106,6 +106,28 @@ python install_skill.py --target qoder
 The live Blender add-on must be disabled/re-enabled and the bridge restarted after
 server-side changes. Do not edit the user's live scene for tests.
 
+## Several agents in one working tree
+
+Two or more agents may work in this checkout at once (learned 2026-12-02).
+
+- Check `git status` before editing. Uncommitted changes you did not make belong to
+  another agent: do not stash, reset, revert or commit them.
+- Split work by module. A new tool family gets its own `tools/<name>.py` and test.
+  Do not edit a module another agent has uncommitted work in; agree on a split first.
+- Shared files are edited by the agent that commits next: `tools/__init__.py`,
+  `effect_manifest.py`, `tests/package_install_blender.py`, the version fields, tool
+  counts in docs and `docs/TASKS.md`. Agree who that is.
+- Commit only your own hunks. Build the index from `HEAD` plus your hunks
+  (`git apply --cached`), export it with `git checkout-index -a --prefix=<dir>/` and
+  run the tests from that export. The repository mixes LF and CRLF files: keep each
+  file's line endings.
+- `package_extension.py` reads files from disk. Build release ZIPs from a clean export,
+  not from a tree with other agents' drafts.
+- Headless tests next to a running Blender fail with `SLOT_COORDINATOR_BUSY`. Point
+  `BLENDER_AI_BRIDGE_SLOT_ROOT`, `BLENDER_AI_BRIDGE_CANDIDATE_ROOT`,
+  `BLENDER_AI_BRIDGE_DISCOVERY_DIR`, `BLENDER_AI_BRIDGE_OPERATIONS_LOG`, `TEMP` and `TMP`
+  at a fresh directory of your own.
+
 ## Contract rules
 
 - The 12 Agent Eyes tools use the exact schemas in
