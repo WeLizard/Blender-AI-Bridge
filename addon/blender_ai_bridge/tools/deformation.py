@@ -107,7 +107,31 @@ def _mesh_delta(obj, rest, posed):
     }
 
 
-def inspect_deformation(rig_id, object_ids=None, frame=None):
+def _region_delta(obj, rest, posed, vertex_group, min_weight):
+    """Displacement of the vertices whose ``vertex_group`` weight exceeds ``min_weight``."""
+    group = obj.vertex_groups.get(vertex_group)
+    if group is None:
+        return {"vertex_group": vertex_group, "missing_group": True}
+    if len(rest) != len(posed) or len(rest) != len(obj.data.vertices):
+        return {"vertex_group": vertex_group, "topology_match": False}
+    gi = group.index
+    members = [
+        vertex.index for vertex in obj.data.vertices
+        if any(element.group == gi and element.weight > min_weight for element in vertex.groups)
+    ]
+    distances = {index: (posed[index] - rest[index]).length for index in members}
+    top = sorted(members, key=lambda index: distances[index], reverse=True)[:10]
+    return {
+        "vertex_group": vertex_group,
+        "min_weight": min_weight,
+        "vertices": len(members),
+        "max_displacement": round(float(max(distances.values())), 9) if members else None,
+        "mean_displacement": round(float(sum(distances.values()) / len(members)), 9) if members else None,
+        "top": [{"vertex": index, "displacement": round(float(distances[index]), 9)} for index in top],
+    }
+
+
+def inspect_deformation(rig_id, object_ids=None, frame=None, vertex_group="", min_weight=0.01):
     request_id = _request()
     rig = _find_object(rig_id)
     if rig is None:
@@ -132,6 +156,9 @@ def inspect_deformation(rig_id, object_ids=None, frame=None):
         bpy.context.view_layer.update()
         posed = {obj.name: _positions(obj, bpy.context.evaluated_depsgraph_get()) for obj in objects}
         meshes = [_mesh_delta(obj, rest[obj.name], posed[obj.name]) for obj in objects]
+        if vertex_group:
+            for item, obj in zip(meshes, objects):
+                item["region"] = _region_delta(obj, rest[obj.name], posed[obj.name], vertex_group, float(min_weight))
     except Exception as exc:
         return _error("CAPABILITY_UNAVAILABLE", f"{type(exc).__name__}: {exc}", {"rig": rig.name}, request_id)
     finally:
@@ -171,13 +198,15 @@ READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": T
 TOOLS = {
     "inspect_deformation": {
         "fn": inspect_deformation,
-        "description": "Measure rest-vs-pose evaluated mesh deformation for an armature: per-mesh max/mean/RMS displacement, moved vertices and moved sample. Optional frame; restores frame and pose_position. Read-only.",
+        "description": "Measure rest-vs-pose evaluated mesh deformation for an armature: per-mesh max/mean/RMS displacement, moved vertices and moved sample. Optional frame; optional vertex_group (+min_weight) adds max/mean/top displacement of that region. Restores frame and pose_position. Read-only.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "rig_id": {"type": ["string", "integer"]},
                 "object_ids": {"type": "array", "items": {"type": "string"}, "default": []},
                 "frame": {"type": ["integer", "null"], "minimum": 0},
+                "vertex_group": {"type": "string", "default": ""},
+                "min_weight": {"type": "number", "minimum": 0, "default": 0.01},
             },
             "required": ["rig_id"],
             "additionalProperties": False,

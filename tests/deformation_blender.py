@@ -10,12 +10,35 @@ sys.path.insert(0, str(PROJECT / "addon"))
 
 import bpy  # noqa: E402
 import blender_ai_bridge  # noqa: E402
+from blender_ai_bridge import principal_auth, server, write_leases  # noqa: E402
 from blender_ai_bridge.tools import call_tool  # noqa: E402
+
+# inspect_deformation switches frame/pose_position (restored), so it runs as an admin under a
+# write lease through the real registry and authority guard.
+SESSION = {"admin": None, "context": None, "nonce": 0}
 
 
 def call(name, arguments):
-    result = call_tool(name, arguments)
+    with principal_auth.scope(SESSION["admin"]), write_leases.scope(SESSION["context"]):
+        result = call_tool(name, arguments)
+    if SESSION["context"]:
+        SESSION["context"] = write_leases.MANAGER.private_after_write(SESSION["admin"], SESSION["context"]) or SESSION["context"]
     return result, result.get("structuredContent") or {}
+
+
+def acquire_lease():
+    """(Re)acquire after the test itself edits the rig as the owner would between agent calls."""
+    if SESSION["context"]:
+        call("write_lease_release", {})
+        SESSION["context"] = None
+    SESSION["nonce"] += 1
+    nonce = f"deformation-test-{SESSION['nonce']}"
+    result, observed = call("observe_write_context", {})
+    assert "scene_id" in observed, result
+    with principal_auth.scope(SESSION["admin"]), write_leases.scope(None, nonce):
+        result = call_tool("write_lease_acquire", {"scene_id": observed["scene_id"], "expected_revision": observed["revision"]})
+    assert not result.get("isError"), result
+    SESSION["context"] = write_leases.MANAGER.private_delivery(SESSION["admin"], nonce)
 
 
 def code(envelope):
@@ -24,6 +47,18 @@ def code(envelope):
 
 
 def main():
+    blender_ai_bridge.register()
+    server.start()
+    try:
+        SESSION["admin"] = principal_auth.AUTHORITY.authenticate(server.STATE["token"])
+        write_leases.set_coedit(False)
+        return scenario()
+    finally:
+        server.stop()
+        blender_ai_bridge.unregister()
+
+
+def scenario():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
 
@@ -53,6 +88,7 @@ def main():
     pose_position_before = armature.pose_position
     active_before = bpy.context.view_layer.objects.active.name
     selected_before = sorted(obj.name for obj in bpy.context.selected_objects)
+    acquire_lease()
 
     result, data = call("inspect_deformation", {"rig_id": "DeformRig", "frame": 3})
     payload = data.get("data") or {}
@@ -73,8 +109,21 @@ def main():
         and sorted(obj.name for obj in bpy.context.selected_objects) == selected_before
     )
 
+    region_result, region_data = call("inspect_deformation", {"rig_id": "DeformRig", "vertex_group": "Bone", "min_weight": 0.5})
+    region = (((region_data.get("data") or {}).get("meshes") or [{}])[0]).get("region") or {}
+    checks["region"] = (
+        not region_result.get("isError")
+        and region.get("vertices") == 8
+        and abs(region.get("max_displacement", 0.0) - mesh_entry.get("max_displacement", -1.0)) < 1e-9
+    )
+    missing_group_result, missing_group = call("inspect_deformation", {"rig_id": "DeformRig", "vertex_group": "Nope"})
+    checks["region_missing_group"] = (
+        ((missing_group.get("data") or {}).get("meshes") or [{}])[0].get("region", {}).get("missing_group") is True
+    )
+
     rig.pose.bones["Bone"].rotation_euler[2] = 0.0
     bpy.context.view_layer.update()
+    acquire_lease()
     rest_result, rest_data = call("inspect_deformation", {"rig_id": "DeformRig"})
     rest_entry = ((rest_data.get("data") or {}).get("meshes") or [{}])[0]
     checks["rest_zero"] = (
@@ -91,7 +140,8 @@ def main():
         and armature.pose_position == pose_position_before
     )
 
-    print(json.dumps({"checks": checks, "mesh": mesh_entry, "restored": checks["restored"]}, indent=2))
+    print(json.dumps({"checks": checks, "mesh": mesh_entry, "restored": checks["restored"],
+                      "rest_errors": rest_data.get("errors"), "missing_errors": missing.get("errors")}, indent=2))
     print("DEFORMATION_OK" if all(checks.values()) else "DEFORMATION_FAIL: assertions")
     return 0 if all(checks.values()) else 1
 

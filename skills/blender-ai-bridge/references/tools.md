@@ -814,10 +814,42 @@ model-estimated and must not be called native geometry.
   `dry_run` first: `matched` / `inpainted` / `loose_pieces_nearest` show how much was guessed.
   Works in REST pose, adds an Armature modifier when missing, pushes an undo step.
 - `check_weights`: unweighted, unnormalised, over-limit vertices, empty deform groups, groups of
-  non-deform bones, unapplied scale, L/R totals. Deform bones only.
+  non-deform bones, `weighted_non_deform_groups` (non-deform or non-bone groups that still carry
+  weight: vertex count, max), unapplied scale, L/R totals. Deform bones only.
 - `garment_penetration`: signed depth of every garment vertex under the body surface at REST,
   given frames and the current pose; `deeper_than_rest` separates new problems from what the
   source mesh already had. Negative `max_depth_mm` is the clearance.
+
+## Skin-weight queries (read-only, no lease)
+
+Use these instead of one-off `execute_bpy_script` weight scripts. Weights are read RAW from
+the authored mesh, or from the edit mesh in Edit Mode (so the owner's Edit Mode selection
+works); coordinates are authored rest positions. Answers are bounded: counts, bounds, top-N.
+
+```json
+{"name": "inspect_weight_asymmetry", "arguments": {"object": "Body", "threshold": 0.2, "top_n": 12}}
+{"name": "inspect_vertex_weights", "arguments": {"object": "Body", "vertices": [5543, 1552], "selected": true}}
+{"name": "inspect_bone_weight_zone", "arguments": {"object": "Body", "bone": "thigh.l", "sphere": {"center": [0.1, 0, 0.9], "radius": 0.25}}}
+{"name": "inspect_deformation", "arguments": {"rig_id": "rig", "object_ids": ["Body"], "frame": 40, "vertex_group": "thigh.l", "min_weight": 0.1}}
+```
+
+- Mirror pairs: nearest vertex at the reflected position (KD-tree), `axis` X by default,
+  `space` `local` (object mirror plane) or `world`, `mirror_tolerance` 0.002 in that space.
+  Group names are swapped before comparing: `.l`/`.r`, `.L`/`.R`, `_l`, `L_`, `Left`/`Right`.
+  `diff` is the sum of |w − w_mirror|; `delta` is signed per group (this vertex minus mirror).
+- `inspect_weight_asymmetry`: +side vertices against their mirrors, center-band vertices against
+  themselves. `asymmetric` counts pairs with `diff > threshold`; `top` holds both weight sets;
+  `by_group` and `by_height` (world, `height_step`) show where; `unpaired` /
+  `unmatched_other_side` are topology asymmetry. `groups` limits the check to some bones.
+- `inspect_bone_weight_zone`: vertices above `threshold`, weight sum, max, weighted centroid,
+  bounds, distance to the rest bone segment (p50/p90/p99, `farthest`: a bone pulling weight far
+  from its joint), optional world `sphere` or `box` with the weighted vertices outside it, and
+  the mirror bone's zone with `centroid_mirror_offset`.
+- `inspect_deformation` with `vertex_group` adds a `region` block: max/mean/top displacement of
+  that group's vertices (weight > `min_weight`) between REST and POSE at `frame`. It switches
+  frame and pose_position and restores them, so it needs a write lease.
+- `revision.last_observed` is the last lease revision without re-fingerprinting the scene, a hint
+  only; `changed_since: true` means something changed after it.
 
 ## Maintenance
 

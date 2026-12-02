@@ -48,7 +48,7 @@ python package_extension.py
 ```
 
 1. **Blender → Edit → Preferences → Get Extensions → Install from Disk…** and pick
-   `dist/blender_ai_bridge-0.4.98.zip`.
+   `dist/blender_ai_bridge-0.4.99.zip`.
 2. Enable the add-on and start the bridge from its panel; copy the printed token.
 3. Point your MCP client at the stdio proxy with that token — the agent is in.
 
@@ -66,7 +66,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.98 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 152 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
+| Legacy Blender AI Bridge 0.4.99 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 155 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -117,7 +117,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.98.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.99.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -492,6 +492,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/paint_projects_blender.py  # layer project presets
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/procedural_materials_blender.py  # procedural presets
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/deformation_blender.py   # rest-vs-pose deformation
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/skin_query_blender.py   # read-only skin-weight queries
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_catalogs_blender.py  # catalog parsing
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_inspect_blender.py  # asset metadata + preview PNG
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/terrain_blender.py  # heightmap terrain import

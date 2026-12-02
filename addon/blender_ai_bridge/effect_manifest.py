@@ -43,13 +43,14 @@ _declare('overlay_list edit_journal',('live_read',),('reader','writer','admin'))
 _declare('overlay_draw overlay_clear',('transient_live_write',))
 _declare('set_addon_preferences',('live_write','external_write'))
 _declare('check_weights',('live_read',),('reader','writer','admin'))
+_declare('inspect_vertex_weights inspect_weight_asymmetry inspect_bone_weight_zone',('live_read',),('reader','writer','admin'))
 _declare('garment_penetration',('live_read','transient_live_write'))
 _declare('transfer_weights_robust',('live_write',))
 _declare('reload_bridge',('admin_opaque','authority_control'),('admin',))
 MANIFEST=MappingProxyType(_ROWS)
 CHILD_ALLOWED=frozenset('''get_capabilities scene_overview scene_hierarchy get_object_details list_scene_meshes inspect_object inspect_rig inspect_geometry inspect_animation inspect_deformation inspect_assembly
 inspect_spatial_constraints measure_groups scene_graph_query inspect_evaluated_mesh inspect_uv_map inspect_mesh_seams inspect_uv_metrics inspect_uv_overlap inspect_material inspect_node_tree
-observe_write_context slot_transform slot_set_pose slot_set_shape_keys slot_set_visibility slot_measure slot_publish render_views slot_job_status slot_job_cancel slot_job_cleanup'''.split())
+inspect_vertex_weights inspect_weight_asymmetry inspect_bone_weight_zone observe_write_context slot_transform slot_set_pose slot_set_shape_keys slot_set_visibility slot_measure slot_publish render_views slot_job_status slot_job_cancel slot_job_cleanup'''.split())
 
 # execute_bpy_script with read_only=true is an inspection: it keeps the admin role (opaque code)
 # but needs no write lease, so reading never waits on, consumes or loses a lease. The script tool

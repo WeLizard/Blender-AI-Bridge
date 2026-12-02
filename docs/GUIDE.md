@@ -13,7 +13,7 @@ to them instead of duplicating every field.
 ## 1. What the system is
 
 - A free GPL-3.0-or-later Blender add-on runs a **localhost HTTP bridge**.
-- A stdlib-only **stdio MCP proxy** declares 141 add-on tools and 6 connection/status tools in the 0.4.89 development candidate to the client.
+- A stdlib-only **stdio MCP proxy** declares 155 add-on tools and 6 connection/status tools in the 0.4.99 development candidate to the client.
 - Optional shared GPU coordination is available only to participating Bridge runtimes configured with the same explicit persistent root; it does not control manual or foreign GPU work. See [Shared GPU admission](SHARED_GPU.md).
 - Live writes require an authenticated per-launch principal and a host write lease; default local discovery is admin, while owner-granted credential files can select explicit roles. Raw Python remains admin-only and lease-gated. See [S3 authority](S3_AUTHORITY.md).
 - The add-on executes tools on Blender's **main thread** and returns an Agent Eyes
@@ -24,7 +24,7 @@ to them instead of duplicating every field.
 
 There is no hosted backend, account or in-addon LLM.
 
-The 0.4.89 candidate includes retained recovery controls. Qualification is bound to exact source/archive and run reports; implementation and build/install examples do not authorize replacing the owner's loaded add-on or establish native acceptance. See [release criteria](RELEASE_CRITERIA.md) for proposed engineering gates and evidence boundaries.
+The 0.4.99 candidate includes retained recovery controls. Qualification is bound to exact source/archive and run reports; implementation and build/install examples do not authorize replacing the owner's loaded add-on or establish native acceptance. See [release criteria](RELEASE_CRITERIA.md) for proposed engineering gates and evidence boundaries.
 
 ## 2. Install and connect
 
@@ -32,7 +32,7 @@ The quick start is in the [README](../README.md). In short:
 
 ```bash
 python package_extension.py
-# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.89.zip
+# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.99.zip
 # or: python install.py --blender-version 5.2
 ```
 
@@ -511,6 +511,7 @@ Video is not streamed, and there is no generation or cloud moodboard.
 | Editing | `execute_bpy_script`, `call_addon_operator`, `list_addons`, `inspect_addon`, `set_addon_preferences`, `move_groups` |
 | Agent desk | `ws` in scripts (owner-enabled folder), `overlay_draw`, `overlay_clear`, `overlay_list`, `edit_journal` |
 | Garments | `check_weights`, `garment_penetration`, `transfer_weights_robust` |
+| Skin weights | `inspect_vertex_weights`, `inspect_weight_asymmetry`, `inspect_bone_weight_zone` (read-only; `inspect_deformation` `vertex_group` for posed displacement) |
 | Maintenance | `reload_bridge` (new code from the installed folder without restarting Blender) |
 | Visual | `render_viewport`, `render_scene_image`, `view_image`, `place_camera` |
 | GUI viewport | `viewport_state`, `viewport_frame`, `viewport_navigate` |

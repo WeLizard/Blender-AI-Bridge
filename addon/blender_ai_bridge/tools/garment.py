@@ -168,6 +168,13 @@ def check_weights(objects, armature="", max_influences=4, epsilon=0.0001, normal
             non_deform = [g for g in group_names if g in rig.data.bones and not rig.data.bones[g].use_deform]
             item["groups_of_non_deform_bones"] = sorted(non_deform)[:max_report]
             item["other_groups"] = sorted(g for g in group_names if g not in rig.data.bones)[:max_report]
+            # weights that sit on groups the armature does not deform with (dropped or exported as junk)
+            Wn, extra = _weights(obj, set(non_deform) | {g for g in group_names if g not in rig.data.bones})
+            Wn[Wn <= epsilon] = 0.0
+            carrying = [{"group": n, "kind": "non_deform_bone" if n in non_deform else "not_a_bone",
+                         "vertices": int((Wn[:, k] > 0).sum()), "max_weight": round(float(Wn[:, k].max()), 4)}
+                        for k, n in enumerate(extra) if Wn[:, k].any()]
+            item["weighted_non_deform_groups"] = sorted(carrying, key=lambda r: -r["vertices"])[:max_report]
         else:
             item["note"] = "No armature: every vertex group counted as deform."
         # left/right symmetry by group totals
@@ -502,8 +509,10 @@ TOOLS = {
     "check_weights": {
         "fn": check_weights,
         "description": "Weight QA for skinned meshes: unweighted and unnormalised vertices, vertices over the influence "
-                       "limit (Unity: 4), empty deform groups, groups of non-deform bones, unapplied scale, L/R pair "
-                       "imbalance. Deform bones only. overlay=true marks bad vertices with overlay_draw points.",
+                       "limit (Unity: 4), empty deform groups, groups of non-deform bones and which non-deform or "
+                       "non-bone groups still carry weight (vertex count, max), unapplied scale, L/R pair imbalance by "
+                       "group totals (per-vertex: inspect_weight_asymmetry). Deform bones only. overlay=true marks "
+                       "bad vertices with overlay_draw points.",
         "inputSchema": {"type": "object", "properties": {
             "objects": _NAMES,
             "armature": {"type": "string", "default": ""},

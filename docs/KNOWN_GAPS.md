@@ -4,13 +4,13 @@ This file is the truthful status board. If a feature is not listed as implemente
 do not describe it as working in the guide, skill or chat. Work on the open
 items is queued in [TASKS](TASKS.md).
 
-**Development candidate:** 0.4.89. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
+**Development candidate:** 0.4.99. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
 
 ## Implemented and verified
 
 - Localhost MCP bridge with bearer auth, discovery, stdio proxy, legacy and
   MCP 2026-07-28 discovery, stale-port recovery.
-- The 0.4.89 development registry declares 147 tools: 141 add-on tools plus six proxy tools. This count is not a claim of native coverage; supported recovery and its evidence limits are documented in [RECOVERY](RECOVERY.md).
+- The 0.4.99 development registry declares 161 tools: 155 add-on tools plus six proxy tools. This count is not a claim of native coverage; supported recovery and its evidence limits are documented in [RECOVERY](RECOVERY.md).
 - 0.4.89 candidate P1 corrections: known no-effect observation/render rejections may preserve a
   lease; any failure once execution has begun or may have begun closes/drains the lease. Typed slot pose/shape writes check
   requested RNA channels and fail closed on ambiguity; active pose constraints remain blocked.
@@ -101,6 +101,14 @@ items is queued in [TASKS](TASKS.md).
   `remove_paint_project` store and replay the node-layer stack as local JSON presets
   (image masks reference paths; pixels are not copied). No Mixar Paint project layer
   objects or AI material generation.
+- Skin-weight queries (read-only, reader role, no lease): `inspect_vertex_weights` (given or
+  selected vertices, Edit Mode included, with KD-tree mirror pairs and L/R-swapped per-group
+  delta), `inspect_weight_asymmetry` (per-vertex mirror comparison with counts, top-N,
+  by-group and by-height breakdown, unpaired vertices) and `inspect_bone_weight_zone` (zone
+  stats, distance to the rest bone segment, sphere/box outliers, mirror zone). Raw authored
+  weights and rest positions; bounded JSON. `check_weights` also lists non-deform groups that
+  carry weight; `inspect_deformation` accepts a `vertex_group` region. No weight heatmap
+  renders, no posed before/after views and no hard-step/leak detector yet (BAB-35).
 - Assembly inspection: parent/child tree, transforms, world/overall bounds, bottom
   Z, constraints, modifiers, mesh/armature stats and duplicate mesh parts, with
   depth/child limits. It is not a constraint solver or physical-fit validator.

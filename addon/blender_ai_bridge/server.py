@@ -180,7 +180,7 @@ def _dispatch_scoped(request):
             "result": {
                 "protocolVersion": params.get("protocolVersion") or "2025-03-26",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.89"},
+                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.99"},
             },
         }
     if method == "tools/list":

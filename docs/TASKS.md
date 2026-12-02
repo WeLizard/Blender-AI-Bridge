@@ -195,6 +195,14 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   shading, `selected_by`, instance, file). Rendered areas are captured from the screen
   (`render_mode: viewport_screenshot`); a Rendered area outside camera view gives a final camera
   render for `view="camera"`. Portable `test_viewport_focus` and `test_legacy_render_cancel`.
+- [x] **BAB-51 Skin-weight queries (MeshQuery, weights part)** (2026-12-02, 0.4.99). Read-only
+  `inspect_vertex_weights`, `inspect_weight_asymmetry`, `inspect_bone_weight_zone` in
+  `tools/skin_query.py` replace one-off background-Blender weight scripts; `check_weights` gains
+  `weighted_non_deform_groups`; `inspect_deformation` gains a `vertex_group` region. UV-seam part
+  of MeshQuery is not done. `skin_query_blender.py` 34/34 (51k vertices: asymmetry 0.5 s);
+  `deformation_blender.py` moved to an admin principal under a write lease and passes;
+  `garment_blender.py` 22/22. Live: stdio MCP proxy on a headless bridge with the character
+  file open read-only lists 161 tools; asymmetry of an 11.5k-vertex body answers in 0.14 s.
 - [ ] **BAB-47 Migrate old native tests to S3 leases [P2].** `r1_blender.py`, `features_blender.py`,
   `operations_blender.py`, `script_policy_blender.py` and `viewport_headless.py` call write tools
   without a principal or lease and fail the same way at 0.4.95 (`LEASE_REQUIRED`,
@@ -223,7 +231,9 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
   are still open.
 - [ ] **BAB-35 Weight QA [P1].** Weight heatmap renders, posed before/after views; defect
   signatures: hard 0→1 steps at joints, leak hot spots, unweighted vertices, L/R asymmetry
-  (raw sum/≤4-joint validation already exists in `verify_geometry`).
+  (raw sum/≤4-joint validation already exists in `verify_geometry`). Partial (BAB-51): numeric
+  per-vertex L/R asymmetry, bone zones with far-from-joint outliers and posed region
+  displacement; heatmap renders, before/after views and the hard-step detector remain.
 - [ ] **BAB-36 Corrective shape-key inspection [P2].** Per-key delta (`key.co - basis.co`):
   affected set, max/mean displacement, delta bbox and heatmap; isolate-render of one key at its
   trigger pose (vertex-group mask respected).

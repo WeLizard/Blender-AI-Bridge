@@ -8,7 +8,7 @@ budget, release date or publication decision. Freeze those choices before treati
 a gate as a release commitment. Passing the gates establishes review readiness;
 public publication and normal-profile activation remain separate owner actions.
 
-The 0.4.89 candidate declares 141 add-on tools and six proxy tools, with 91 runtime
+The 0.4.99 candidate declares 155 add-on tools and six proxy tools, with 91 runtime
 package entries. [Retained recovery](RECOVERY.md) is implemented. Qualification
 is recorded per exact source/archive/run; implementation does not substitute for
 portable or native evidence. Counts come from the authoritative source/evidence freeze.
