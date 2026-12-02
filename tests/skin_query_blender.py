@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Headless acceptance for read-only skin queries (BAB-51): inspect_vertex_weights,
 inspect_weight_asymmetry, inspect_bone_weight_zone, check_weights non-deform weights and the
-inspect_deformation region filter.
+inspect_deformation region filter; BAB-35: hard weight steps, detached weight islands and
+rest-vs-pose edge/face stretch.
 
 A symmetric tube is skinned to spine / thigh.l / thigh.r with planted defects: one asymmetric
 vertex pair, a thigh.l weight leaking far up the body, a center vertex weighted to thigh.l only,
@@ -125,12 +126,74 @@ def build():
     return rig, body, planted
 
 
+def build_leg(rig):
+    """Tube (21 rings x 12, z 0..2) with a smooth thigh.l -> spine falloff over z 0.6..1.0 plus a loose
+    quad fully in thigh.l. Planted: a mid-falloff vertex jumped to thigh.l 1.0 (3 step edges >= 0.45,
+    none hard) and a thigh.l 1.0 vertex high on the spine (4 hard edges, one detached island)."""
+    leg = tube("Leg", rings=20, segments=12, z1=2.0)
+    me = leg.data
+    base = len(me.vertices)
+    me.vertices.add(4)
+    for k, co in enumerate(((2, 0, 0), (2.1, 0, 0), (2.1, 0.1, 0), (2, 0.1, 0))):
+        me.vertices[base + k].co = co
+    me.edges.add(4)
+    for k in range(4):
+        me.edges[len(me.edges) - 4 + k].vertices = (base + k, base + (k + 1) % 4)
+    me.update()
+    gl, gs = leg.vertex_groups.new(name="thigh.l"), leg.vertex_groups.new(name="spine")
+    for v in me.vertices:
+        if v.index >= base:
+            gl.add([v.index], 1.0, "REPLACE")
+            continue
+        t = min(max((v.co.z - 0.6) / 0.4, 0.0), 1.0)
+        w = 1.0 - t * t * (3 - 2 * t)
+        if w > 0:
+            gl.add([v.index], w, "REPLACE")
+        if w < 1:
+            gs.add([v.index], 1.0 - w, "REPLACE")
+    step, island = 8 * 12 + 3, 15 * 12 + 3  # ring 8 (z=0.8, w=0.5) and ring 15 (z=1.5, w=0)
+    gl.add([step, island], 1.0, "REPLACE")
+    leg.modifiers.new("Armature", "ARMATURE").object = rig
+    bpy.context.view_layer.update()
+    return leg, {"step": step, "island": island, "button": base}
+
+
+def brute_stretch(rig, obj, tolerance):
+    """Independent edge-ratio count with mathutils vectors (the tool uses numpy)."""
+    def positions():
+        bpy.context.view_layer.update()
+        ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        me = ev.to_mesh()
+        pts = [ev.matrix_world @ v.co for v in me.vertices]
+        ev.to_mesh_clear()
+        return pts
+    rig.data.pose_position = "REST"
+    rest = positions()
+    rig.data.pose_position = "POSE"
+    posed = positions()
+    stretched = compressed = boundary = 0
+    worst, worst_ratio = None, 0.0
+    for e in obj.data.edges:
+        i, j = e.vertices
+        r = (posed[i] - posed[j]).length / (rest[i] - rest[j]).length
+        if r > 1 + tolerance:
+            stretched += 1
+            boundary += sorted((i // 16, j // 16)) == [7, 8]
+        elif r < 1 - tolerance:
+            compressed += 1
+        if r > worst_ratio:
+            worst, worst_ratio = sorted((i, j)), r
+    return {"stretched": stretched, "compressed": compressed, "max_ratio": round(worst_ratio, 3), "worst": worst,
+            "boundary_stretched": boundary}
+
+
 def main():
     blender_ai_bridge.register()
     server.start()
     try:
         reader = principal_auth.AUTHORITY.authenticate(principal_auth.AUTHORITY.grant("reader")["credential"])
         rig, body, planted = build()
+        leg, leg_planted = build_leg(rig)
         listed = {t["name"]: t for t in tools.list_tools()}
         names = ("inspect_vertex_weights", "inspect_weight_asymmetry", "inspect_bone_weight_zone")
         check("tools_listed_read_only", all(n in listed and listed[n]["annotations"].get("readOnlyHint") for n in names))
@@ -197,6 +260,37 @@ def main():
         res, err = call(reader, "inspect_bone_weight_zone", {"object": "Body", "bone": "nope"})
         check("zone_missing_group_error", res.get("isError"), err)
 
+        # 3b. hard steps and detached islands of one bone (BAB-35)
+        leg_before = fingerprint(leg)
+        res, out = call(reader, "inspect_bone_weight_zone", {"object": "Leg", "bone": "thigh.l", "step_threshold": 0.45,
+                                                              "compare_mirror": False})
+        steps, islands = out.get("steps", {}), out.get("islands", {})
+        check("steps_count", steps.get("edges") == 7 and steps.get("hard_edges") == 4 and steps.get("max_step") == 1.0, steps)
+        check("steps_top_is_island_vertex", steps.get("top") and leg_planted["island"] in steps["top"][0]["vertices"]
+              and steps["top"][0]["step"] == 1.0, steps.get("top"))
+        check("steps_mid_falloff", any(leg_planted["step"] in t["vertices"] and abs(t["step"] - 0.5) < 1e-3
+                                       for t in steps.get("top", [])), steps.get("top"))
+        check("islands_detached", islands.get("detached") == 1 and islands.get("detached_vertices") == 1
+              and islands.get("top", [{}])[0].get("vertex") == leg_planted["island"], islands)
+        check("islands_loose_part_not_detached", islands.get("parts_with_weight") == 2 and islands.get("islands") == 3, islands)
+        res, out = call(reader, "inspect_bone_weight_zone", {"object": "Leg", "bone": "spine", "compare_mirror": False})
+        check("steps_clean_group", out.get("steps", {}).get("edges") == 0 and out.get("islands", {}).get("detached") == 0, out)
+        res, out = call(reader, "inspect_bone_weight_zone", {"object": "Leg", "bone": "thigh.l", "steps": False, "islands": False})
+        check("steps_islands_optional", "steps" not in out and "islands" not in out, sorted(out))
+
+        # 4b. check_weights: the same signatures for every group, only on request
+        res, out = call(reader, "check_weights", {"objects": ["Leg"], "steps": True, "islands": True, "step_threshold": 0.45})
+        item = (out.get("objects") or [{}])[0]
+        ws, wi = item.get("weight_steps", {}), item.get("weight_islands", {})
+        check("check_weights_steps", ws.get("groups_with_steps") == 1 and ws.get("edges") == 7 and ws.get("hard_edges") == 4
+              and ws.get("groups", [{}])[0].get("group") == "thigh.l", ws)
+        check("check_weights_islands", wi.get("groups_with_detached") == 1 and wi.get("detached_islands") == 1
+              and wi.get("groups", [{}])[0].get("top", [{}])[0].get("vertex") == leg_planted["island"], wi)
+        res, out = call(reader, "check_weights", {"objects": ["Leg"]})
+        item = (out.get("objects") or [{}])[0]
+        check("check_weights_topology_opt_in", "weight_steps" not in item and "weight_islands" not in item, sorted(item))
+        check("leg_unchanged", fingerprint(leg) == leg_before)
+
         # 4. check_weights reports weight carried by a non-deform group
         res, out = call(reader, "check_weights", {"objects": ["Body"]})
         carried = (out.get("objects") or [{}])[0].get("weighted_non_deform_groups", [])
@@ -217,7 +311,12 @@ def main():
         check("edit_mode_selection", out.get("source") == "edit_mesh" and row.get("vertex") == planted["leak"]
               and dict(row.get("weights", [])).get("thigh.l") == 0.3, out)
         check("edit_mode_kept", body.mode == "EDIT")
+        res, edit_zone = call(reader, "inspect_bone_weight_zone", {"object": "Body", "bone": "thigh.l", "compare_mirror": False})
         bpy.ops.object.mode_set(mode="OBJECT")
+        res, object_zone = call(reader, "inspect_bone_weight_zone", {"object": "Body", "bone": "thigh.l", "compare_mirror": False})
+        check("edit_mode_steps_match", edit_zone.get("source") == "edit_mesh"
+              and edit_zone.get("steps") == object_zone.get("steps") and edit_zone.get("islands") == object_zone.get("islands"),
+              [edit_zone.get("steps", {}).get("edges"), object_zone.get("steps", {}).get("edges")])
 
         # 5. inspect_deformation region (its frame/pose switches are restored; tested directly, it needs a lease)
         pb = rig.pose.bones["thigh.l"]
@@ -232,7 +331,52 @@ def main():
         env = deformation.inspect_deformation("Rig", ["Body"], vertex_group="thigh.r", min_weight=0.9)
         reg = env["structuredContent"]["data"]["meshes"][0]["region"]
         check("deformation_region_unmoved", reg["max_displacement"] < 1e-6, reg)
+
+        # 5b. stretch: the thigh.l / spine boundary (ring 7 -> 8) tears open when the thigh bends
+        env = deformation.inspect_deformation("Rig", ["Body"], stretch=True, top_n=5)
+        st = env["structuredContent"]["data"]["meshes"][0].get("stretch", {})
+        top = (st.get("top_stretched") or [{}])[0]
+        expected = brute_stretch(rig, body, 0.2)
+        check("stretch_found", st.get("stretched_edges", 0) > 0 and st.get("max_ratio", 0) > 1.2, st)
+        check("stretch_matches_brute_force", st.get("stretched_edges") == expected["stretched"]
+              and st.get("compressed_edges") == expected["compressed"]
+              and abs(st.get("max_ratio", 0) - expected["max_ratio"]) < 1e-3
+              and sorted(top.get("vertices", [])) == expected["worst"], [st.get("stretched_edges"), st.get("max_ratio"), top, expected])
+        check("stretch_boundary_ring", expected["boundary_stretched"] > 0, expected)
+        by_bone = {r["bone"]: r for r in st.get("by_bone", [])}
+        check("stretch_by_bone", by_bone.get("thigh.l", {}).get("stretched", 0) > 0
+              and sum(r["stretched"] for r in by_bone.values()) == expected["stretched"], st.get("by_bone"))
+        faces = st.get("faces", {})
+        check("stretch_faces", faces.get("polygons") == 16 * 16 and faces.get("stretched", 0) > 0
+              and faces.get("max_area_ratio", 0) > 1.44, faces)
+        env = deformation.inspect_deformation("Rig", ["Body"], vertex_group="thigh.r", min_weight=0.9, stretch=True)
+        st = env["structuredContent"]["data"]["meshes"][0].get("stretch", {})
+        check("stretch_scoped_unmoved", st.get("scope") == "vertex_group" and st.get("stretched_edges") == 0
+              and st.get("compressed_edges") == 0 and abs(st.get("max_ratio", 0) - 1.0) < 1e-6, st)
+        check("stretch_pose_restored", rig.data.pose_position == "POSE" and bpy.context.scene.frame_current == 1)
+
+        # outfit masks drop vertices from the evaluated mesh: switched off while measuring, then restored
+        mask = body.modifiers.new("HideRightLeg", "MASK")
+        mask.vertex_group = "thigh.r"
+        mask.invert_vertex_group = True
+        bpy.context.view_layer.update()
+        env = deformation.inspect_deformation("Rig", ["Body"], vertex_group="thigh.l", min_weight=0.5, stretch=True)
+        data = env["structuredContent"]["data"]
+        mesh = data["meshes"][0]
+        check("masks_ignored", data.get("masks_ignored") == ["Body/HideRightLeg"] and mesh["topology_match"]
+              and mesh["region"].get("vertices", 0) > 50 and mesh.get("stretch", {}).get("stretched_edges", 0) > 0
+              and mask.show_viewport, [data.get("masks_ignored"), mesh.get("region"), mask.show_viewport])
+        env = deformation.inspect_deformation("Rig", ["Body"], vertex_group="thigh.l", ignore_masks=False)
+        mesh = env["structuredContent"]["data"]["meshes"][0]
+        check("masks_kept_on_request", mesh["region"].get("topology_match") is False and mask.show_viewport, mesh.get("region"))
+        body.modifiers.remove(mask)
         pb.rotation_euler = (0, 0, 0)
+        bpy.context.view_layer.update()
+        env = deformation.inspect_deformation("Rig", ["Body"], stretch=True)
+        st = env["structuredContent"]["data"]["meshes"][0].get("stretch", {})
+        check("stretch_rest_pose_zero", st.get("stretched_edges") == 0 and st.get("compressed_edges") == 0, st)
+        env = deformation.inspect_deformation("Rig", ["Body"])
+        check("stretch_opt_in", "stretch" not in env["structuredContent"]["data"]["meshes"][0])
 
         # timing at character scale (~51k vertices)
         big = tube("BigBody", rings=200, segments=256)
@@ -246,9 +390,18 @@ def main():
         started = time.perf_counter()
         call(reader, "inspect_bone_weight_zone", {"object": "BigBody", "bone": "thigh.l"})
         zone_s = time.perf_counter() - started
+        started = time.perf_counter()
+        res, cw = call(reader, "check_weights", {"objects": ["BigBody"], "steps": True, "islands": True})
+        topology_s = time.perf_counter() - started
+        big.parent = rig
+        started = time.perf_counter()
+        env = deformation.inspect_deformation("Rig", ["BigBody"], stretch=True)
+        stretch_s = time.perf_counter() - started
         REPORT["timing_s"] = {"vertices": len(big.data.vertices), "asymmetry": round(asym_s, 2), "zone": round(zone_s, 2),
+                              "check_weights_steps_islands": round(topology_s, 2), "stretch": round(stretch_s, 2),
                               "pairs_checked": out.get("pairs_checked"), "asymmetric": out.get("asymmetric")}
-        check("character_scale_fast", asym_s < 10 and zone_s < 10, REPORT["timing_s"])
+        check("character_scale_fast", asym_s < 10 and zone_s < 10 and topology_s < 10 and stretch_s < 10
+              and not res.get("isError") and env.get("structuredContent", {}).get("status") == "complete", REPORT["timing_s"])
     finally:
         server.stop()
     REPORT["checks"] = CHECKS

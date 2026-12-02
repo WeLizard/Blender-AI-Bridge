@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Read-only skin-weight queries on the open scene: vertex weights with mirror pairs,
-per-vertex L/R asymmetry and the zone a bone pulls.
+per-vertex L/R asymmetry, the zone a bone pulls, hard weight steps and detached weight islands.
 
-First part of the MeshQuery idea (bounded, typed queries instead of one-off bpy scripts);
-the UV-seam part is not implemented. Every answer is compact JSON with counts, bounds and a
+Weight part of the MeshQuery idea (bounded, typed queries instead of one-off bpy scripts);
+the UV-seam part lives in ``mesh_query.py``. Every answer is compact JSON with counts, bounds and a
 top-N sample, never raw per-vertex arrays.
 
 Weights are read RAW from the authored mesh (Object Mode) or from the edit mesh (Edit Mode),
@@ -75,9 +75,126 @@ class _Skin:
         mw = np.array(obj.matrix_world, dtype=np.float64)
         self.world = self.local @ mw[:3, :3].T + mw[:3, 3]
         self.count = len(self.weights)
+        self._edges = None
 
     def space(self, space):
         return self.world if space == "world" else self.local
+
+    def edges(self):
+        """(E, 2) vertex-index pairs of the same mesh the weights were read from."""
+        if self._edges is None:
+            me = self.obj.data
+            if self.source == "edit_mesh":
+                bm = bmesh.from_edit_mesh(me)
+                order = {v: k for k, v in enumerate(bm.verts)}
+                self._edges = np.array([(order[e.verts[0]], order[e.verts[1]]) for e in bm.edges],
+                                       dtype=np.int64).reshape(-1, 2)
+            else:
+                self._edges = mesh_edges(me)
+        return self._edges
+
+    def column(self, group):
+        return np.array([w.get(group, 0.0) for w in self.weights], dtype=np.float64)
+
+
+# ---------------------------------------------------------------- weight topology (steps, islands)
+
+def mesh_edges(me):
+    """(E, 2) vertex-index pairs of an object-mode or evaluated mesh."""
+    flat = np.empty(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get("vertices", flat)
+    return flat.reshape(-1, 2)
+
+
+def _labels(n, edges):
+    """Connected-component label per vertex (smallest-root union-find over ``edges``)."""
+    parent = list(range(n))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for a, b in edges.tolist():
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            if ra < rb:
+                parent[rb] = ra
+            else:
+                parent[ra] = rb
+    return np.array([find(a) for a in range(n)], dtype=np.int64)
+
+
+def mesh_parts(n, edges):
+    """Label of the connected mesh part (loose piece) of every vertex."""
+    return _labels(n, edges)
+
+
+def weight_steps(w, edges, world, threshold, top_n):
+    """Edges across which one group's weight jumps by at least ``threshold``.
+
+    A hard 0->1 step inside a deforming surface shows up as a crease or tear in pose; the
+    smooth falloff a joint needs spreads the same change over several edge rings."""
+    if not len(edges):
+        return {"threshold": threshold, "edges": 0, "hard_edges": 0, "max_step": 0.0, "top": []}
+    a, b = edges[:, 0], edges[:, 1]
+    dw = np.abs(w[a] - w[b])
+    hit = np.nonzero(dw >= threshold)[0]
+    order = hit[np.argsort(-dw[hit], kind="stable")[:top_n]]
+    lengths = np.linalg.norm(world[a[order]] - world[b[order]], axis=1) if len(order) else []
+    top = []
+    for k, length in zip(order.tolist(), lengths):
+        i, j = int(a[k]), int(b[k])
+        top.append({"vertices": [i, j], "weights": [_r(w[i], 3), _r(w[j], 3)], "step": _r(dw[k], 3),
+                    "edge_length": _r(length, 5), "co": _co((world[i] + world[j]) / 2)})
+    return {"threshold": threshold, "edges": int(len(hit)), "hard_edges": int((dw >= 0.9).sum()),
+            "max_step": _r(dw.max(), 3), "top": top}
+
+
+def weight_islands(w, edges, world, parts, min_weight, top_n):
+    """Pieces of one group's weight that are cut off from its main zone on the same mesh part.
+
+    Vertices with weight > ``min_weight`` are linked along mesh edges; inside every connected mesh
+    part the island with the largest weight sum is the main zone, the rest are detached islands
+    (stray paint). Islands on separate loose parts (eyes, teeth, buttons) are their own main zone."""
+    member = w > min_weight
+    idx = np.nonzero(member)[0]
+    if not len(idx):
+        return {"min_weight": min_weight, "islands": 0, "detached": 0, "detached_vertices": 0, "top": []}
+    local = np.full(len(w), -1, dtype=np.int64)
+    local[idx] = np.arange(len(idx))
+    sub = edges[member[edges[:, 0]] & member[edges[:, 1]]]
+    labels = _labels(len(idx), local[sub])
+    islands = {}
+    for v, label in zip(idx.tolist(), labels.tolist()):
+        islands.setdefault(label, []).append(v)
+    main = {}
+    rows = []
+    for label, verts in islands.items():
+        verts = np.array(verts, dtype=np.int64)
+        ws = w[verts]
+        k = int(np.argmax(ws))
+        row = {"part": int(parts[verts[0]]), "vertices": int(len(verts)), "weight_sum": float(ws.sum()),
+               "max_weight": float(ws[k]), "vertex": int(verts[k]), "verts": verts}
+        rows.append(row)
+        best = main.get(row["part"])
+        if best is None or row["weight_sum"] > best["weight_sum"]:
+            main[row["part"]] = row
+    detached = [r for r in rows if main[r["part"]] is not r]
+    detached.sort(key=lambda r: -r["weight_sum"])
+    top = []
+    for r in detached[:top_n]:
+        m = main[r["part"]]
+        centroid = world[r["verts"]].mean(axis=0)
+        main_centroid = world[m["verts"]].mean(axis=0)
+        top.append({"vertices": r["vertices"], "weight_sum": _r(r["weight_sum"], 3), "max_weight": _r(r["max_weight"], 3),
+                    "vertex": r["vertex"], "co": _co(centroid),
+                    "distance_to_main": _r(np.linalg.norm(centroid - main_centroid)),
+                    "main_zone_vertices": m["vertices"]})
+    return {"min_weight": min_weight, "islands": len(rows), "parts_with_weight": len(main),
+            "detached": len(detached), "detached_vertices": int(sum(r["vertices"] for r in detached)),
+            "detached_weight_sum": _r(sum(r["weight_sum"] for r in detached), 3), "top": top}
 
 
 def _r(value, digits=4):
@@ -317,7 +434,8 @@ def _zone_summary(skin, idx, weights):
 
 
 def inspect_bone_weight_zone(object, bone, threshold=0.01, sphere=None, box=None, armature="", top_n=10,
-                             compare_mirror=True, mirror_space="local", axis="X"):
+                             compare_mirror=True, mirror_space="local", axis="X", steps=True, islands=True,
+                             step_threshold=0.5):
     started = time.perf_counter()
     skin = _Skin(object, False, 0.0, armature)
     if bone not in {g.name for g in skin.obj.vertex_groups}:
@@ -383,10 +501,20 @@ def inspect_bone_weight_zone(object, bone, threshold=0.01, sphere=None, box=None
             out["mirror"] = {"bone": other, **summary}
         else:
             out["mirror"] = {"bone": other, "vertices": None, "note": "no mirror name or no such vertex group"}
+    if steps or islands:
+        column = skin.column(bone)
+        edges = skin.edges()
+        if steps:
+            out["steps"] = weight_steps(column, edges, skin.world, float(step_threshold), top_n)
+        if islands:
+            parts = mesh_parts(skin.count, edges)
+            out["islands"] = weight_islands(column, edges, skin.world, parts, float(threshold), top_n)
     out["revision"] = _revision()
     out["elapsed_ms"] = int((time.perf_counter() - started) * 1000)
     out["note"] = ("Raw weights of authored rest positions in world space. distance_to_bone is to the rest bone "
-                   "segment head-tail; large p99/max means the bone pulls weight far from its joint.")
+                   "segment head-tail; large p99/max means the bone pulls weight far from its joint. steps: mesh "
+                   "edges where this group's weight jumps by >= step_threshold (hard_edges: >= 0.9). islands: "
+                   "pieces of the zone (weight > threshold) cut off from the main zone on the same mesh part.")
     return out
 
 
@@ -443,7 +571,9 @@ TOOLS = {
         "description": "Where one bone's vertex group pulls: vertices above threshold, weight sum, max and its vertex, "
                        "weighted centroid, world bounds, distance to the rest bone segment (percentiles and farthest "
                        "vertices: a bone taking weight far from its joint), optional sphere/box with the weighted "
-                       "vertices outside it, and the mirror bone's zone for comparison. Read-only, compact JSON.",
+                       "vertices outside it, the mirror bone's zone for comparison, hard weight steps along mesh "
+                       "edges and detached weight islands (stray paint cut off from the main zone). Read-only, "
+                       "compact JSON.",
         "inputSchema": {"type": "object", "properties": {
             "object": _COMMON["object"], "armature": _COMMON["armature"], "axis": _COMMON["axis"],
             "bone": {"type": "string", "description": "vertex group / bone name"},
@@ -455,7 +585,11 @@ TOOLS = {
                     "required": ["min", "max"], "additionalProperties": False, "description": "world space AABB"},
             "top_n": {"type": "integer", "default": 10, "minimum": 0, "maximum": MAX_TOP},
             "compare_mirror": {"type": "boolean", "default": True},
-            "mirror_space": {"type": "string", "enum": ["local", "world"], "default": "local"}},
+            "mirror_space": {"type": "string", "enum": ["local", "world"], "default": "local"},
+            "steps": {"type": "boolean", "default": True, "description": "report hard weight steps along edges"},
+            "islands": {"type": "boolean", "default": True, "description": "report detached weight islands"},
+            "step_threshold": {"type": "number", "default": 0.5, "minimum": 0, "maximum": 1,
+                               "description": "weight jump across one edge counted as a step"}},
             "required": ["object", "bone"], "additionalProperties": False},
         "annotations": READ,
     },

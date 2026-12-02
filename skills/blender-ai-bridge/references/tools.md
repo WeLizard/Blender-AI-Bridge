@@ -835,6 +835,8 @@ works); coordinates are authored rest positions. Answers are bounded: counts, bo
 {"name": "inspect_vertex_weights", "arguments": {"object": "Body", "vertices": [5543, 1552], "selected": true}}
 {"name": "inspect_bone_weight_zone", "arguments": {"object": "Body", "bone": "thigh.l", "sphere": {"center": [0.1, 0, 0.9], "radius": 0.25}}}
 {"name": "inspect_deformation", "arguments": {"rig_id": "rig", "object_ids": ["Body"], "frame": 40, "vertex_group": "thigh.l", "min_weight": 0.1}}
+{"name": "check_weights", "arguments": {"objects": ["Body"], "steps": true, "islands": true}}
+{"name": "inspect_deformation", "arguments": {"rig_id": "rig", "object_ids": ["Body"], "stretch": true, "top_n": 10}}
 ```
 
 - Mirror pairs: nearest vertex at the reflected position (KD-tree), `axis` X by default,
@@ -848,10 +850,29 @@ works); coordinates are authored rest positions. Answers are bounded: counts, bo
 - `inspect_bone_weight_zone`: vertices above `threshold`, weight sum, max, weighted centroid,
   bounds, distance to the rest bone segment (p50/p90/p99, `farthest`: a bone pulling weight far
   from its joint), optional world `sphere` or `box` with the weighted vertices outside it, and
-  the mirror bone's zone with `centroid_mirror_offset`.
+  the mirror bone's zone with `centroid_mirror_offset`. It also returns `steps` and `islands`
+  for that bone (switch off with `steps: false` / `islands: false`).
+- Hard steps: mesh edges across which one group's weight jumps by at least `step_threshold`
+  (0.5); `hard_edges` count jumps of 0.9 or more (a 0 -> 1 cut that creases or tears in pose).
+  `top` gives both vertices, both weights, the edge length and the world midpoint.
+- Detached islands: vertices with weight above the zone `threshold` (`island_min_weight` in
+  `check_weights`) linked along mesh edges. On every connected mesh part the island with the
+  largest weight sum is the main zone; the others are detached (stray paint), with size, weight
+  sum, max vertex, centroid and distance to the main zone. Loose parts (eyes, teeth, buttons)
+  are their own main zone, not islands.
+- `check_weights` with `steps: true` / `islands: true` adds `weight_steps` and
+  `weight_islands`: the same signatures for every deform group, groups sorted by hard steps and
+  by detached weight. They do not change `ok`: a rigid part may be cut on purpose.
 - `inspect_deformation` with `vertex_group` adds a `region` block: max/mean/top displacement of
   that group's vertices (weight > `min_weight`) between REST and POSE at `frame`. It switches
   frame and pose_position and restores them, so it needs a write lease.
+- `inspect_deformation` with `stretch: true` adds a `stretch` block per mesh: posed/rest ratio of
+  every edge length and polygon area, counts beyond `stretch_tolerance` (0.2: edges outside
+  0.8..1.2, areas outside 0.64..1.44), strain p50/p99, the worst stretched and compressed edges
+  and faces with world positions and dominant deform bones, and `by_bone`. With `vertex_group`
+  it is limited to that group's vertices. Mask modifiers are switched off while measuring
+  (`ignore_masks`, default true; listed in `masks_ignored`) so vertex ids and regions stay in
+  authored order; they are switched back on afterwards.
 - `revision.last_observed` is the last lease revision without re-fingerprinting the scene, a hint
   only; `changed_since: true` means something changed after it.
 

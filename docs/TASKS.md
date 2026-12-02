@@ -243,7 +243,13 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
   signatures: hard 0→1 steps at joints, leak hot spots, unweighted vertices, L/R asymmetry
   (raw sum/≤4-joint validation already exists in `verify_geometry`). Partial (BAB-51): numeric
   per-vertex L/R asymmetry, bone zones with far-from-joint outliers and posed region
-  displacement; heatmap renders, before/after views and the hard-step detector remain.
+  displacement. Partial (2026-12-02): hard weight steps and detached weight islands
+  (`inspect_bone_weight_zone`, `check_weights` `steps`/`islands`) and rest-vs-pose edge/face
+  stretch with dominant bones (`inspect_deformation` `stretch`; mask modifiers switched off while
+  measuring, which also makes `vertex_group` regions work on masked bodies).
+  `skin_query_blender.py` 57/57 (51k vertices: steps+islands 0.5 s, stretch 0.3 s). Live on an
+  11.5k-vertex character copy: 0.8 s for all groups, 0.15-0.28 s per bone, 0.19-0.39 s per
+  pose. Heatmap renders and before/after views remain.
 - [ ] **BAB-36 Corrective shape-key inspection [P2].** Per-key delta (`key.co - basis.co`):
   affected set, max/mean displacement, delta bbox and heatmap; isolate-render of one key at its
   trigger pose (vertex-group mask respected).

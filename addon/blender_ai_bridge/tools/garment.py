@@ -129,8 +129,50 @@ def _sample(indices, limit):
 
 # ---------------------------------------------------------------- check_weights
 
+def _weight_topology(obj, W, names, steps, islands, step_threshold, island_min_weight, max_report):
+    """Per-group hard steps along edges and detached weight islands of one mesh (skin_query helpers)."""
+    from .skin_query import mesh_edges, mesh_parts, weight_islands, weight_steps
+    me = obj.data
+    edges = mesh_edges(me)
+    flat = np.empty(len(me.vertices) * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", flat)
+    mw = np.array(obj.matrix_world, dtype=np.float64)
+    world = flat.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3]
+    parts = mesh_parts(len(world), edges) if islands else None
+    step_rows, island_rows = [], []
+    for k, name in enumerate(names):
+        column = W[:, k]
+        if not column.any():
+            continue
+        if steps:
+            r = weight_steps(column, edges, world, step_threshold, 3)
+            if r["edges"]:
+                step_rows.append({"group": name, "edges": r["edges"], "hard_edges": r["hard_edges"],
+                                  "max_step": r["max_step"], "top": r["top"]})
+        if islands:
+            r = weight_islands(column, edges, world, parts, island_min_weight, 3)
+            if r["detached"]:
+                island_rows.append({"group": name, "detached": r["detached"],
+                                    "detached_vertices": r["detached_vertices"],
+                                    "detached_weight_sum": r["detached_weight_sum"], "top": r["top"]})
+    out = {}
+    if steps:
+        step_rows.sort(key=lambda r: (-r["hard_edges"], -r["edges"]))
+        out["weight_steps"] = {"threshold": step_threshold, "groups_with_steps": len(step_rows),
+                               "edges": sum(r["edges"] for r in step_rows),
+                               "hard_edges": sum(r["hard_edges"] for r in step_rows),
+                               "groups": step_rows[:max_report]}
+    if islands:
+        island_rows.sort(key=lambda r: -r["detached_weight_sum"])
+        out["weight_islands"] = {"min_weight": island_min_weight, "groups_with_detached": len(island_rows),
+                                 "detached_islands": sum(r["detached"] for r in island_rows),
+                                 "groups": island_rows[:max_report]}
+    return out
+
+
 def check_weights(objects, armature="", max_influences=4, epsilon=0.0001, normalize_tolerance=0.01,
-                  symmetry_tolerance=0.1, max_report=20, overlay=False):
+                  symmetry_tolerance=0.1, max_report=20, overlay=False, steps=False, islands=False,
+                  step_threshold=0.5, island_min_weight=0.01):
     max_report = max(0, min(int(max_report), MAX_REPORT))
     report = []
     overlay_points = []
@@ -195,6 +237,9 @@ def check_weights(objects, armature="", max_influences=4, epsilon=0.0001, normal
                              "vertices": [c, c2]})
         item["asymmetric_pairs"] = asym[:max_report]
         item["ok"] = not (len(unweighted) or len(unnormalized) or len(over) or asym or item["unapplied_scale"])
+        if steps or islands:
+            item.update(_weight_topology(obj, W, names, steps, islands, float(step_threshold),
+                                         float(island_min_weight), max_report))
         report.append(item)
         if overlay:
             mw = obj.matrix_world
@@ -512,7 +557,9 @@ TOOLS = {
                        "limit (Unity: 4), empty deform groups, groups of non-deform bones and which non-deform or "
                        "non-bone groups still carry weight (vertex count, max), unapplied scale, L/R pair imbalance by "
                        "group totals (per-vertex: inspect_weight_asymmetry). Deform bones only. overlay=true marks "
-                       "bad vertices with overlay_draw points.",
+                       "bad vertices with overlay_draw points. steps=true adds per-group hard weight steps along "
+                       "edges (|dw| >= step_threshold), islands=true per-group detached weight islands (stray paint); "
+                       "neither changes ok. One bone in detail: inspect_bone_weight_zone.",
         "inputSchema": {"type": "object", "properties": {
             "objects": _NAMES,
             "armature": {"type": "string", "default": ""},
@@ -521,7 +568,11 @@ TOOLS = {
             "normalize_tolerance": {"type": "number", "default": 0.01, "minimum": 0},
             "symmetry_tolerance": {"type": "number", "default": 0.1, "minimum": 0},
             "max_report": {"type": "integer", "default": 20, "minimum": 0, "maximum": MAX_REPORT},
-            "overlay": {"type": "boolean", "default": False}},
+            "overlay": {"type": "boolean", "default": False},
+            "steps": {"type": "boolean", "default": False},
+            "islands": {"type": "boolean", "default": False},
+            "step_threshold": {"type": "number", "default": 0.5, "minimum": 0, "maximum": 1},
+            "island_min_weight": {"type": "number", "default": 0.01, "minimum": 0, "maximum": 1}},
             "required": ["objects"], "additionalProperties": False},
         "annotations": READ,
     },

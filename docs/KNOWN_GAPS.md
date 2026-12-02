@@ -105,10 +105,12 @@ items is queued in [TASKS](TASKS.md).
   selected vertices, Edit Mode included, with KD-tree mirror pairs and L/R-swapped per-group
   delta), `inspect_weight_asymmetry` (per-vertex mirror comparison with counts, top-N,
   by-group and by-height breakdown, unpaired vertices) and `inspect_bone_weight_zone` (zone
-  stats, distance to the rest bone segment, sphere/box outliers, mirror zone). Raw authored
-  weights and rest positions; bounded JSON. `check_weights` also lists non-deform groups that
-  carry weight; `inspect_deformation` accepts a `vertex_group` region. No weight heatmap
-  renders, no posed before/after views and no hard-step/leak detector yet (BAB-35).
+  stats, distance to the rest bone segment, sphere/box outliers, mirror zone, hard weight
+  steps along edges and detached weight islands). Raw authored weights and rest positions;
+  bounded JSON. `check_weights` also lists non-deform groups that carry weight and, on request,
+  per-group hard steps and detached islands; `inspect_deformation` accepts a `vertex_group`
+  region and measures edge/face stretch in pose (`stretch`), with mask modifiers switched off
+  while measuring. No weight heatmap renders and no posed before/after views yet (BAB-35).
 - Image color spaces: the shared bridge helper supports `srgb` and `data` roles.
   Its sRGB role resolves through `interop_id='srgb'` or
   `srgb_rec709_scene`/`srgb_rec709_display` when the active OCIO config lacks the
