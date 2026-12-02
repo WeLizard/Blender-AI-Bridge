@@ -65,8 +65,11 @@ Disk…**; the legacy path uses the add-ons folder. Restart/reload Blender after
 server-side changes.
 
 For package smoke, run `tests/package_install_blender.py` in a factory-startup
-background Blender with `-- --zip <absolute-zip> --outdir <new-F:-directory>`.
-It installs into that isolated directory and checks the live tool registry.
+background Blender with `-- --zip <absolute-zip> --outdir <new-F:-directory>` and
+`BLENDER_USER_EXTENSIONS` set to an empty folder on F:. It installs into that isolated
+directory and checks the live tool registry. Without the variable the test refuses to run:
+installing an extension makes Blender sync `<user extensions>/.local` with the enabled
+extensions, and under factory startup that deletes the owner's extension dependencies.
 
 ## Live reload
 

@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Install a built Bridge ZIP into an isolated extension repository on F:."""
+"""Install a built Bridge ZIP into an isolated extension repository on F:.
+
+Run with BLENDER_USER_EXTENSIONS pointing at an empty temporary folder. Installing an extension
+makes Blender sync the wheels in <user extensions>/.local with the enabled extensions; under
+--factory-startup none of the owner's extensions are enabled, so without that variable the sync
+deletes their dependencies (seen 2026-12-02: cv2, PIL, networkx, requests, opencc removed).
+"""
 
 import argparse
 import importlib
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -16,6 +23,11 @@ def main():
     parser.add_argument("--zip", type=Path, required=True)
     parser.add_argument("--outdir", type=Path, required=True)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    user_extensions = Path(bpy.utils.user_resource("EXTENSIONS")).resolve()
+    if not os.environ.get("BLENDER_USER_EXTENSIONS") or user_extensions.drive.upper() != "F:":
+        print("PACKAGE_INSTALL_REFUSED set BLENDER_USER_EXTENSIONS to an empty folder on F: (now "
+              f"{user_extensions}); the extension wheel sync would delete the owner's extension dependencies")
+        raise SystemExit(2)
     output = args.outdir.resolve()
     if output.drive.upper() != "F:":
         raise AssertionError("Isolated install output must be on F:")

@@ -127,6 +127,10 @@ Two or more agents may work in this checkout at once (learned 2026-12-02).
   `BLENDER_AI_BRIDGE_SLOT_ROOT`, `BLENDER_AI_BRIDGE_CANDIDATE_ROOT`,
   `BLENDER_AI_BRIDGE_DISCOVERY_DIR`, `BLENDER_AI_BRIDGE_OPERATIONS_LOG`, `TEMP` and `TMP`
   at a fresh directory of your own.
+- Never install an extension into a factory-startup Blender that uses the owner's user
+  folders: Blender then syncs `<user extensions>/.local` with the enabled extensions and
+  deletes the owner's extension dependencies. Set `BLENDER_USER_EXTENSIONS` to an empty folder
+  (`tests/package_install_blender.py` refuses to run without it).
 
 ## Contract rules
 
