@@ -195,6 +195,14 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   shading, `selected_by`, instance, file). Rendered areas are captured from the screen
   (`render_mode: viewport_screenshot`); a Rendered area outside camera view gives a final camera
   render for `view="camera"`. Portable `test_viewport_focus` and `test_legacy_render_cancel`.
+- [x] **BAB-50 OCIO-aware image color spaces** (2026-11-28; committed 2026-12-02 in 0.4.99). Added one bridge-owned
+  image color-space helper for Blender 5.3 configs without generic `interop_id='srgb'`;
+  it selects sRGB Rec709 scene/display fallbacks, supports the legacy name/is_data API,
+  and fails closed for incompatible spaces. Material image masks use separate non-color
+  datablocks, terrain heightmaps are read as linear data, and `inspect_material` reports
+  `interop_id`/`is_data`. Headless Blender 5.3 `color_management_blender.py` passes 12/12;
+  portable suite runs 397 tests with 392 passed, two skipped and only the three known
+  BAB-42 errors. Skill and docs are aligned.
 - [x] **BAB-51 Skin-weight queries (MeshQuery, weights part)** (2026-12-02, 0.4.99). Read-only
   `inspect_vertex_weights`, `inspect_weight_asymmetry`, `inspect_bone_weight_zone` in
   `tools/skin_query.py` replace one-off background-Blender weight scripts; `check_weights` gains
@@ -204,9 +212,11 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   `garment_blender.py` 22/22. Live: stdio MCP proxy on a headless bridge with the character
   file open read-only lists 161 tools; asymmetry of an 11.5k-vertex body answers in 0.14 s.
 - [ ] **BAB-47 Migrate old native tests to S3 leases [P2].** `r1_blender.py`, `features_blender.py`,
-  `operations_blender.py`, `script_policy_blender.py` and `viewport_headless.py` call write tools
-  without a principal or lease and fail the same way at 0.4.95 (`LEASE_REQUIRED`,
-  `KeyError: 'success'`).
+  `operations_blender.py`, `script_policy_blender.py`, `viewport_headless.py`,
+  `smoke_blender.py`, `materials_blender.py`, `material_layers_blender.py`,
+  `paint_masks_blender.py` and `terrain_blender.py` call write tools without a principal
+  or lease and fail the same way at 0.4.95 (`CREDENTIAL_REQUIRED`, `LEASE_REQUIRED`, or
+  follow-on empty-result assertions).
 - [ ] **BAB-45 Next-stage tools [P2].** Bake job, export readiness check, shape-key deltas,
   pose sets, motion checks, spring chains — order in [NEXT_STAGE_TOOLS](NEXT_STAGE_TOOLS_2026-11-21.md).
 - [ ] **BAB-42 Fix ImagePixelFingerprint test mocks [P2].** `tests/test_revision_receipt.py`

@@ -109,6 +109,15 @@ items is queued in [TASKS](TASKS.md).
   weights and rest positions; bounded JSON. `check_weights` also lists non-deform groups that
   carry weight; `inspect_deformation` accepts a `vertex_group` region. No weight heatmap
   renders, no posed before/after views and no hard-step/leak detector yet (BAB-35).
+- Image color spaces: the shared bridge helper supports `srgb` and `data` roles.
+  Its sRGB role resolves through `interop_id='srgb'` or
+  `srgb_rec709_scene`/`srgb_rec709_display` when the active OCIO config lacks the
+  generic identifier, and fails closed if neither resolves. Blender versions without
+  `interop_id` use the validated legacy `name`/`is_data` path. Bridge-created material
+  masks and terrain heightmaps use the data role (`is_data=True`) so masks are not
+  color-transformed and height values are read linearly. Image masks use separate
+  datablocks and do not repurpose an existing color image. `inspect_material` reports
+  `colorspace`, `interop_id` and `is_data` for reachable images.
 - Assembly inspection: parent/child tree, transforms, world/overall bounds, bottom
   Z, constraints, modifiers, mesh/armature stats and duplicate mesh parts, with
   depth/child limits. It is not a constraint solver or physical-fit validator.

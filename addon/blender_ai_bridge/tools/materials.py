@@ -12,6 +12,7 @@ from collections import deque
 
 import bpy
 
+from .color_management import image_colorspace_info
 from .contract import _error, _request, _result
 from .errors import ToolError
 from .vision_contract import envelope
@@ -59,6 +60,7 @@ def _image_info(image):
     if image is None:
         return None
     filepath = image.filepath or ""
+    colorspace = image_colorspace_info(image)
     return {
         "name": image.name,
         "source": image.source,
@@ -68,7 +70,9 @@ def _image_info(image):
         "channels": int(image.channels),
         "is_float": bool(image.is_float),
         "packed": bool(image.packed_file),
-        "colorspace": image.colorspace_settings.name if getattr(image, "colorspace_settings", None) else None,
+        "colorspace": colorspace["name"] if colorspace else None,
+        "interop_id": colorspace["interop_id"] if colorspace else None,
+        "is_data": colorspace["is_data"] if colorspace else None,
         "alpha_mode": getattr(image, "alpha_mode", None),
     }
 

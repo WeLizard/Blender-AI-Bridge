@@ -329,22 +329,19 @@ apply them yourself when the task matches.
 
 ## Materials and paint channels
 
-`inspect_material` reports nodes, Principled inputs, reachable textures/images,
-UV maps and image settings. `inspect_paint_channels` adds mesh color attributes and
-texture channels. `inspect_paint_layer_stack` is a **node-graph heuristic** for
-image textures reaching Base Color; it is not Mixar Paint. `create_layered_material`
-builds local RGB/Mix node layers into Base Color; `set_paint_layer` and
-`remove_paint_layer` edit that node chain; layers can carry noise/checker/image
-masks (scale/contrast/detail/UV map) driving the mix factor and any available float,
-color or vector Principled channel override (roughness, metallic, coats, sheen,
-transmission, IOR, emission strength, tints, subsurface radius, tangent and similar)
-and normal bumps. `create_procedural_material`
-builds a local Blender texture preset (noise/wood/marble/checker/gradient/brick) with
-colors, scale, detail, roughness, metallic and optional slot assignment. These are
-Blender procedural/node layers, not Mixar Paint projects, channel-override systems
-or AI generation. `save_paint_project`/`list_paint_projects`/`load_paint_project`/
-`remove_paint_project` persist and replay the node-layer stack as local JSON presets
-(image masks reference paths; pixels are not copied).
+`inspect_material` reports nodes, Principled inputs, reachable images, UV maps and image
+settings, including `colorspace`, `interop_id` and `is_data`. The shared bridge helper
+supports sRGB Rec709 and non-color data roles; masks and heightmaps use the data role.
+Missing compatible OCIO space fails closed instead of using AP1/P3. `inspect_paint_channels` adds mesh color
+attributes and texture channels. `inspect_paint_layer_stack` is a **node-graph heuristic**
+for image textures reaching Base Color, not Mixar Paint. `create_layered_material` builds
+local RGB/Mix layers; `set_paint_layer`/`remove_paint_layer` edit the chain. Layers carry
+noise/checker/image masks (scale/contrast/detail/UV map) and any available float/color/vector
+Principled override (roughness, metallic, coats, sheen, transmission, IOR, emission strength,
+tints, subsurface radius, tangent and similar) or normal bumps. `create_procedural_material`
+builds noise/wood/marble/checker/gradient/brick presets with optional slot assignment. These
+are local Blender node layers, not Mixar Paint or AI generation. Paint-project tools persist
+and replay the stack as local JSON presets; image masks reference paths, not pixels.
 
 ## Assembly
 

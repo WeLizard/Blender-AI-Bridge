@@ -45,6 +45,7 @@ def main():
     for name in ("principal_auth.py", "authority_guard.py", "effect_manifest.py", "private_http.py", "write_leases.py", "revision_context.py"):
         assert (package_root / name).is_file(), name
     assert (package_root / "tools" / "lease_tools.py").is_file(), "tools/lease_tools.py"
+    assert (package_root / "tools" / "color_management.py").is_file(), "tools/color_management.py"
     for name in ("candidate_state.py", "candidate_store.py", "candidate_tasks.py",
                  "candidate_worker.py", "worker_admission.py", "slot_worker.py", "slots.py", "slot_jobs.py", "slot_render.py", "heavy_admission.py", "slot_snapshot.py", "slot_store.py", "slot_config.py", "slot_policy.py", "slot_operations.py", "slot_lock.py",
                  "gpu_config.py", "gpu_scheduler.py", "gpu_worker.py"):

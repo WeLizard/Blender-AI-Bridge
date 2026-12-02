@@ -13,6 +13,7 @@ from functools import lru_cache
 
 import bpy
 
+from .color_management import set_image_colorspace
 from .contract import _error, _request, _result
 from .render import _scene_revision
 from .vision_contract import envelope
@@ -148,7 +149,8 @@ def _build_mask(nodes, links, material, spec, layer_name, index, factor_socket, 
     else:
         texture = nodes.new("ShaderNodeTexImage")
         texture.name = f"Layer {index + 1} {_slug(layer_name)} Mask Image"
-        image = bpy.data.images.load(spec["image_path"], check_existing=True)
+        image = bpy.data.images.load(spec["image_path"], check_existing=False)
+        set_image_colorspace(image, "data")
         texture.image = image
         value = texture.outputs["Color"]
     created.append(texture)

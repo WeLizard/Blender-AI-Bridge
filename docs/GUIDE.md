@@ -339,8 +339,9 @@ bridge temp folder before a child Blender rewrites the library. Passing an empty
 `list_terrain_assets` lists local heightmap images (png/jpg/tif/exr/bmp) with
 dimensions; `import_terrain_asset` builds a subdivided grid mesh from the image's
 luminance with `size`, `subdivisions` and `height_scale`, assigns a simple terrain
-material, and never saves the current file. This is local heightmap import, not a
-cloud terrain catalog.
+material, and never saves the current file. The heightmap is treated as non-color
+data, so its values are sampled linearly rather than sRGB-to-linear converted. This
+is local heightmap import, not a cloud terrain catalog.
 
 This is local-only: cloud catalogs, BlenderKit, remote libraries, catalog assignment
 writes and terrain imports are not queried; preview availability and size are
@@ -393,7 +394,7 @@ not implemented.
 
 `inspect_material` reports one material or all materials on an object: node and
 link counts, Principled inputs, reachable image textures, UV maps, image
-size/colorspace/packing and links. `inspect_paint_channels` reports texture channels
+size/colorspace/packing, `interop_id`, `is_data` and links. `inspect_paint_channels` reports texture channels
 and mesh color attributes.
 
 `inspect_paint_layer_stack` is a **node-graph heuristic**, not Mixar Paint: it lists
@@ -403,7 +404,8 @@ this as exact paint-layer parity. `create_layered_material` builds a local
 Blender RGB/Mix node chain and assigns it to an object; `set_paint_layer` and
 `remove_paint_layer` edit that chain by layer name. A layer can carry a local
 noise, checker or image mask driving its mix factor, with scale/contrast/detail and
-an optional UV map; the layer `factor` multiplies the mask. Layers can also override
+an optional UV map; image masks are loaded as separate non-color data images without
+changing existing color images, and the layer `factor` multiplies the mask. Layers can also override
 any available float, color or vector Principled input through factor/mask-driven Mix chains,
 addressed by alias (`roughness`, `coat_weight`, `ior`, `transmission_weight`,
 `emission_strength`, `emission_color`, `coat_tint`, `subsurface_radius`, `tangent` and

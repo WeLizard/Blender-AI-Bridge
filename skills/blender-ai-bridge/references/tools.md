@@ -549,8 +549,9 @@ save the current file. `OBJECT_NOT_FOUND` means the named datablock is absent.
 `~/.blender-ai-bridge/terrain`) for png/jpg/tif/exr/bmp heightmaps and returns
 dimensions/size. `import_terrain_asset` builds a `(subdivisions+1)^2` vertex grid
 from image luminance, centers it on X/Y, applies `height_scale`, assigns a simple
-material and never saves the file. This is local heightmap import, not a cloud
-terrain catalog.
+material and never saves the file. The heightmap is marked as non-color data, so
+its values are sampled linearly rather than sRGB-to-linear converted. This is local
+heightmap import, not a cloud terrain catalog.
 
 ```json
 {"name": "assign_asset_catalog", "arguments": {"blend_path": "F:/Assets/props.blend", "name": "Crate", "asset_type": "OBJECT", "catalog_id": "1111...", "confirm": true}}
@@ -682,8 +683,9 @@ override the evaluated result; check `constrained_objects`.
 ```
 
 `inspect_material` returns node/link counts, Principled inputs, reachable image
-textures, UV maps, image settings and links. `inspect_paint_channels` adds texture
-channels and mesh color attributes. `inspect_paint_layer_stack` is a heuristic from
+textures, UV maps, image settings and links. Image settings include `colorspace`,
+`interop_id` and `is_data`; use these to verify sRGB color textures versus non-color
+data maps. `inspect_paint_channels` adds texture channels and mesh color attributes. `inspect_paint_layer_stack` is a heuristic from
 image-texture/mix-node paths to Base Color, not a Mixar Paint stack; report it as
 approximate.
 
@@ -697,7 +699,9 @@ approximate.
 
 These edit local RGB/Mix node layers into Base Color. A layer `mask` can be
 `noise`/`checker`/`image` with `scale`, `contrast`, `detail`, `image_path` and
-`uv_map`; the mask output multiplies the layer `factor`. A layer `channels` object
+`uv_map`; the mask output multiplies the layer `factor`. Image masks are loaded as
+separate non-color data images (`is_data=True`), leaving any existing color image
+unchanged and avoiding an sRGB transfer function on mask values. A layer `channels` object
 can override any available float, color or vector Principled input by alias
 (`roughness`, `metallic`, `coat_weight`, `sheen_weight`, `transmission_weight`, `ior`,
 `emission_strength`, `emission_color`, `coat_tint`, `subsurface_radius`, `tangent`,

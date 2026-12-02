@@ -13,6 +13,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 
+from .color_management import set_image_colorspace
 from .contract import _error, _request, _result
 from .render import _scene_revision
 from .vision_contract import envelope
@@ -107,6 +108,7 @@ def import_terrain_asset(heightmap_path, name="", size=10.0, subdivisions=64, he
     try:
         image = bpy.data.images.load(str(path), check_existing=False)
         try:
+            set_image_colorspace(image, "data")
             width, height = (int(value) for value in image.size)
             channels = int(image.channels)
             if width < 2 or height < 2 or channels < 1:

@@ -103,6 +103,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_catalogs_blender.py
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/asset_inspect_blender.py
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/terrain_blender.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/color_management_blender.py
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/animation_blender.py
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/node_tree_blender.py
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/checkpoints_blender.py
@@ -168,6 +169,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 | `asset_catalogs_blender` | catalog parsing, ALL entry, parse error, missing library, confirmed catalog assignment/persistence/idempotence/clear, stale SHA, unknown catalog, outside-library refusal and unchanged parent |
 | `asset_inspect_blender` | child-process asset metadata (description/author/tags/preview availability), stored-preview PNG export (dimensions/SHA-256/mean RGBA), no-preview asset, object/material stats, missing asset/type/path and parent scene unchanged |
 | `terrain_blender` | local heightmap list/dimensions, displaced-grid import counts/bounds/active object/material, missing path and invalid subdivisions |
+| `color_management_blender` | OCIO-aware sRGB fallback, data masks, material inspection fields and linear heightmap sampling |
 | `animation_blender` | action/slot/fcurve/keyframe summary, optional fcurve details, NLA, drivers, shape keys, armature pose paths and missing object/action errors |
 | `node_tree_blender` | material/world shader and geometry-group node/link summaries, socket defaults/links, bounds/truncation and missing/unknown owner errors |
 | `checkpoints_blender` | recovery copy, metadata/SHA-256, readability, listing and deferred restore preflight/scheduling |
@@ -365,7 +367,7 @@ Run `python tests/test_agent_slots.py` for portable ownership/control regression
 
 ## Current candidate and separate qualification commands
 
-The 0.4.99 development candidate declares 155 add-on tools plus six proxy tools (161 total), with 100 runtime and 21 documentation package entries. [Retained recovery](RECOVERY.md) is implemented; source implementation, CPU checks, package validation/install, native acceptance and normal-profile activation remain separate evidence states. Qualification is recorded per exact source/archive/run; implementation alone is not qualification. Bind results to the exact source/archive/run. Historical Phase B/C totals describe their own freezes, not a current runner total.
+The 0.4.99 development candidate declares 155 add-on tools plus six proxy tools (161 total), with 101 runtime and 21 documentation package entries. [Retained recovery](RECOVERY.md) is implemented; source implementation, CPU checks, package validation/install, native acceptance and normal-profile activation remain separate evidence states. Qualification is recorded per exact source/archive/run; implementation alone is not qualification. Bind results to the exact source/archive/run. Historical Phase B/C totals describe their own freezes, not a current runner total.
 
 The public portable runner uses an explicit 31-module allowlist: the 25 core modules plus six extras (`test_conformance_phases`, `test_portable_runner`, `test_recovery_callbacks`, `test_recovery`, `test_s3_preflight`, and `test_revision_receipt`). It performs no test discovery or native startup. Use an existing caller-owned temporary directory and an existing report parent; the report filename must be fresh:
 

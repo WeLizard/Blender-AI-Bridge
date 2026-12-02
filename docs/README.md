@@ -6,7 +6,7 @@ and release rules, and the known gaps.
 
 **Development candidate:** 0.4.99 · 161 declared tools (155 add-on + 6 proxy) · Blender 5.2.x LTS. Retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification. Normal-profile activation remains separate. Historical Phase C qualification belongs to 0.4.87.
 
-Current public portable runner: 30 explicit modules (24 core + 6 extra); see [DEVELOPMENT](DEVELOPMENT.md) for scope and invocation.
+Current public portable runner: 31 explicit modules (25 core + 6 extra); see [DEVELOPMENT](DEVELOPMENT.md) for scope and invocation.
 
 0.4.87 adds per-launch principals and mandatory host write leases. The [S3 authority guide](S3_AUTHORITY.md) documents grant/revoke, credentials, the five lease APIs, policy boundaries and lifecycle. The shared GPU admission added in 0.4.86 remains a separate subsystem. See [S1 client identity, pins and history](CLIENT_CONTEXT.md) and [candidate job control](CANDIDATE_JOB_CONTROL.md) for the 0.4.83 changes.
 
