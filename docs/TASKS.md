@@ -219,8 +219,8 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   follow-on empty-result assertions).
 - [ ] **BAB-45 Next-stage tools [P2].** Bake job, export readiness check, shape-key deltas,
   pose sets, motion checks, spring chains — order in [NEXT_STAGE_TOOLS](NEXT_STAGE_TOOLS_2026-11-21.md).
-- [ ] **BAB-42 Fix ImagePixelFingerprint test mocks [P2].** `tests/test_revision_receipt.py`
-  mocks lack `image.source`/`filepath_raw`/`is_dirty` used since 0.4.93; 3 portable errors.
+- [x] **BAB-42 Fix ImagePixelFingerprint test mocks [P2]** (2026-12-03). The generated
+  image fixture declares its Blender metadata and checks the corresponding fingerprint.
 - [ ] **BAB-29 Agent UX:** `outputSchema`, progressive tool discovery, actionable `remediation`,
   prompt-injection labeling, a benchmark suite, UI wait/receipts.
 
@@ -236,9 +236,9 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
   `overlay_draw` labels cover the live viewport only.
 - [ ] **BAB-34 Sections and UV artefacts [P1].** `bmesh.ops.bisect_plane` section view on an
   evaluated copy; UV layout export (PNG/SVG); stretch heatmap; per-island texel-density labels.
-  Partial: `overlay_draw` `faces` + `face_colors` paint per-face colors over the live viewport,
-  enough for a stretch heatmap computed by an agent; render-side heatmaps and UV layout export
-  are still open.
+  Partial (2026-12-03): `inspect_uv_artifacts` returns a PNG layout and relative area stretch
+  PNG for a named authored UV layer. Sections, SVG, per-island texel-density labels and
+  evaluated-topology artifacts remain open.
 - [ ] **BAB-35 Weight QA [P1].** Weight heatmap renders, posed before/after views; defect
   signatures: hard 0→1 steps at joints, leak hot spots, unweighted vertices, L/R asymmetry
   (raw sum/≤4-joint validation already exists in `verify_geometry`). Partial (BAB-51): numeric

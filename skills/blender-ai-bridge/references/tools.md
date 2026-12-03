@@ -148,6 +148,7 @@ Islands are welded by equal UV coordinates.
 ```json
 {"name": "inspect_uv_overlap", "arguments": {"object_id": "Head", "uv_set": "", "resolution": 256, "max_pairs": 100}}
 {"name": "inspect_uv_metrics", "arguments": {"object_id": "Head", "uv_set": "", "texel_resolution": 4096}}
+{"name": "inspect_uv_artifacts", "arguments": {"object_id": "Head", "uv_set": "FacePaint", "resolution": 512}}
 ```
 
 `inspect_uv_overlap` samples UV cell centres and reports occupied/overlap cells, an
@@ -156,7 +157,17 @@ bounded by a cell budget and may return `status: "partial"` when truncated.
 `inspect_uv_metrics` clips UV triangles from different polygons for exact overlap
 area/pairs, and reports UV/world area and texel density
 (`sqrt(UV area / world area) * texel_resolution`) within triangle/pair budgets.
-Self-overlap within one polygon is not counted; neither tool is a renderer UV check.
+Self-overlap within one polygon is excluded.
+
+`inspect_uv_artifacts` reads exactly the existing authored `uv_set`. It returns the
+polygon layout and relative UV area stretch as inline PNGs. The map's value of 1
+is the island baseline. Blue/neutral/orange correspond to 0.5/1/1.5, with color
+interpolation and clamping. Magenta marks overlap at sampled pixel centers, gray
+marks an undefined ratio. `data.images` maps PNG roles to MCP content indexes.
+`data.faces` reports numeric ratios for the authored tessellation, including small
+faces with no pixel representation. The world areas use the object transform.
+The limit is 20,000 triangles and 24 million raster samples at resolutions
+64–1,024. Edit Mode and a missing UV layer return explicit errors.
 
 ## Pixel and crop
 

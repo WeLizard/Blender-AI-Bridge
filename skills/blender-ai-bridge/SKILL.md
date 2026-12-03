@@ -99,7 +99,7 @@ If the project has no established log, report the limitation in the task result.
 | Area | Tools |
 |---|---|
 | Orientation | `get_capabilities`, `scene_overview`, `scene_hierarchy`, `scene_graph_query`, `list_scene_meshes`, `get_object_details`, `search_documentation` |
-| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations` |
+| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `inspect_uv_artifacts`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations` |
 | Observation | `observe_scene`, `capture_views`, `crop_observation`, `transform_observation`, `pick_surface`, `compare_observations`, `plan_next_view`, `validate_task_result` |
 | Editing | `execute_bpy_script`, `call_addon_operator`, `list_addons`, `inspect_addon`, `set_addon_preferences`, `move_groups` |
 | Agent desk | `ws` in scripts (owner-enabled folder), `overlay_draw`, `overlay_clear`, `overlay_list`, `edit_journal` — see [tools](references/tools.md#agent-desk) |
@@ -214,10 +214,10 @@ string `observation`, or extra properties. They return `INVALID_INPUT` with a
   so a shell touching another at one UV point counts as one island.
   `inspect_uv_overlap` is a sampled grid estimate; `inspect_uv_metrics` gives exact
   triangle-clipping overlap, UV/world area and texel density within a work budget
-  (self-overlap within one polygon is not counted).
-  In Edit Mode, `inspect_uv_metrics`, `inspect_uv_overlap`, `inspect_uv_map` and
-  `inspect_mesh_seams` return `CAPABILITY_UNAVAILABLE`; the owner must exit Edit
-  Mode for authored data, and the tools do not change the mode automatically.
+  (self-overlap within one polygon is not counted). For PNGs of an existing unwrap,
+  call `inspect_uv_artifacts` with its exact `uv_set`. Use `seams.trial()` for
+  proposed unwraps or live overlays. In Edit Mode, the authored UV tools return
+  `CAPABILITY_UNAVAILABLE` and leave the mode unchanged.
 
 ## GUI viewport
 

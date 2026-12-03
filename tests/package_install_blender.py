@@ -48,12 +48,14 @@ def main():
     assert Path(module.__file__).resolve().is_relative_to(repository)
     tools = importlib.import_module(module.__name__ + ".tools")
     count = len(tools.list_tools())
-    assert count == 155, count
-    assert addon_utils.module_bl_info(module)["version"] == (0, 4, 99)
+    assert count == 156, count
+    assert addon_utils.module_bl_info(module)["version"] == (0, 4, 100)
     names = {tool["name"] for tool in tools.list_tools()}
+    assert "inspect_uv_artifacts" in names
     assert {"slot_open", "save_scene_copy", "render_views", "slot_job_status", "slot_set_pose", "slot_measure"} <= names
     assert {"candidate_inspect", "candidate_translate", "candidate_status", "candidate_accept"} <= names
     package_root = Path(module.__file__).resolve().parent
+    assert (package_root / "tools" / "uv_artifacts.py").is_file(), "tools/uv_artifacts.py"
     for name in ("principal_auth.py", "authority_guard.py", "effect_manifest.py", "private_http.py", "write_leases.py", "revision_context.py"):
         assert (package_root / name).is_file(), name
     assert (package_root / "tools" / "lease_tools.py").is_file(), "tools/lease_tools.py"

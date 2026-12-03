@@ -4,13 +4,13 @@ This file is the truthful status board. If a feature is not listed as implemente
 do not describe it as working in the guide, skill or chat. Work on the open
 items is queued in [TASKS](TASKS.md).
 
-**Development candidate:** 0.4.99. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
+**Development candidate:** 0.4.100. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
 
 ## Implemented and verified
 
 - Localhost MCP bridge with bearer auth, discovery, stdio proxy, legacy and
   MCP 2026-07-28 discovery, stale-port recovery.
-- The 0.4.99 development registry declares 161 tools: 155 add-on tools plus six proxy tools. This count is not a claim of native coverage; supported recovery and its evidence limits are documented in [RECOVERY](RECOVERY.md).
+- The 0.4.100 development registry declares 162 tools: 156 add-on tools plus six proxy tools. This count is not a claim of native coverage; supported recovery and its evidence limits are documented in [RECOVERY](RECOVERY.md).
 - 0.4.89 candidate P1 corrections: known no-effect observation/render rejections may preserve a
   lease; any failure once execution has begun or may have begun closes/drains the lease. Typed slot pose/shape writes check
   requested RNA channels and fail closed on ambiguity; active pose constraints remain blocked.
@@ -81,6 +81,9 @@ items is queued in [TASKS](TASKS.md).
   `inspect_uv_metrics` computes exact triangle overlap by clipping, UV/world area
   and texel density within triangle/pair budgets. It does not count self-overlap
   within one polygon; evaluated-topology overlap remains outside this metric.
+- BAB-34 authored UV PNGs: `inspect_uv_artifacts` returns the layout and relative area
+  stretch map for one named layer. The Windows headless MCP test checks both PNGs,
+  the authored UV values and preservation of selection, UV layers and mode.
 - Durable render jobs: single frame, PNG sequence and MP4, temp snapshot, child
   Blender process, persisted JSON records, per-frame progress, `BUSY` guard,
   FIFO queue via `queue=true`, cancel of running or queued jobs, attached-process

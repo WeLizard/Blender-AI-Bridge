@@ -3,7 +3,7 @@
 bl_info = {
     "name": "Blender AI Bridge",
     "author": "Lizard",
-    "version": (0, 4, 99),
+    "version": (0, 4, 100),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > AI",
     "description": "Local MCP bridge exposing Blender scene, scripting, render and export tools to external AI agents",

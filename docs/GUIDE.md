@@ -13,7 +13,7 @@ to them instead of duplicating every field.
 ## 1. What the system is
 
 - A free GPL-3.0-or-later Blender add-on runs a **localhost HTTP bridge**.
-- A stdlib-only **stdio MCP proxy** declares 155 add-on tools and 6 connection/status tools in the 0.4.99 development candidate to the client.
+- A stdlib-only **stdio MCP proxy** declares 156 add-on tools and 6 connection/status tools in the 0.4.100 development candidate to the client.
 - Optional shared GPU coordination is available only to participating Bridge runtimes configured with the same explicit persistent root; it does not control manual or foreign GPU work. See [Shared GPU admission](SHARED_GPU.md).
 - Live writes require an authenticated per-launch principal and a host write lease; default local discovery is admin, while owner-granted credential files can select explicit roles. Raw Python remains admin-only and lease-gated. See [S3 authority](S3_AUTHORITY.md).
 - The add-on executes tools on Blender's **main thread** and returns an Agent Eyes
@@ -24,7 +24,7 @@ to them instead of duplicating every field.
 
 There is no hosted backend, account or in-addon LLM.
 
-The 0.4.99 candidate includes retained recovery controls. Qualification is bound to exact source/archive and run reports; implementation and build/install examples do not authorize replacing the owner's loaded add-on or establish native acceptance. See [release criteria](RELEASE_CRITERIA.md) for proposed engineering gates and evidence boundaries.
+The 0.4.100 candidate includes retained recovery controls. Qualification is bound to exact source/archive and run reports; implementation and build/install examples do not authorize replacing the owner's loaded add-on or establish native acceptance. See [release criteria](RELEASE_CRITERIA.md) for proposed engineering gates and evidence boundaries.
 
 ## 2. Install and connect
 
@@ -32,7 +32,7 @@ The quick start is in the [README](../README.md). In short:
 
 ```bash
 python package_extension.py
-# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.99.zip
+# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.100.zip
 # or: python install.py --blender-version 5.2
 ```
 
@@ -298,6 +298,18 @@ map. All three tools are read-only and work in background mode. In Edit Mode,
 `inspect_mesh_seams` return `CAPABILITY_UNAVAILABLE`; the owner must exit Edit
 Mode for authored data, and the tools do not change the mode automatically.
 
+`inspect_uv_artifacts` takes one explicitly named `uv_set` and returns two inline
+PNGs on the same UV canvas. The layout draws authored polygon edges. The area map
+divides each face's UV/world area ratio by the ratio of summed UV area to summed
+world area within its island. A value of 1 matches the island, below 1 uses less
+UV area per world unit and above 1 uses more. Islands connect along shared mesh
+edges with matching UV endpoints. The response includes the layer, UV-to-pixel
+transform, palette and per-face/island values. The map measures relative area.
+Angular distortion and absolute texel density are separate metrics. Missing layers
+return `UV_UNAVAILABLE` and Edit Mode returns `CAPABILITY_UNAVAILABLE`.
+Use the separate workspace `seams.trial()` workflow for a proposed unwrap and live
+overlay.
+
 ## 8d. Scene tabs
 
 `list_scenes` reports every local scene with its window bindings, object count,
@@ -508,7 +520,7 @@ Video is not streamed, and there is no generation or cloud moodboard.
 | Area | Tools |
 |---|---|
 | Orientation | `get_capabilities`, `scene_overview`, `scene_hierarchy`, `scene_graph_query`, `list_scene_meshes`, `get_object_details` |
-| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations` |
+| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `inspect_uv_artifacts`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations` |
 | Observation | `observe_scene`, `capture_views`, `crop_observation`, `transform_observation`, `pick_surface`, `compare_observations`, `plan_next_view`, `validate_task_result` |
 | Editing | `execute_bpy_script`, `call_addon_operator`, `list_addons`, `inspect_addon`, `set_addon_preferences`, `move_groups` |
 | Agent desk | `ws` in scripts (owner-enabled folder), `overlay_draw`, `overlay_clear`, `overlay_list`, `edit_journal` |

@@ -92,6 +92,11 @@ def _clip(subject, clip):
     return polygon
 
 
+def _triangle_areas(uv, world):
+    a, b, c = world
+    return _area(uv), ((b - a).cross(c - a)).length / 2.0
+
+
 def _triangles(mesh, layer, matrix_world):
     triangles = []
     for polygon in mesh.polygons:
@@ -106,13 +111,12 @@ def _triangles(mesh, layer, matrix_world):
             world.append(matrix_world @ mesh.vertices[mesh.loops[loop_index].vertex_index].co)
         for index in range(1, len(loops) - 1):
             tri_uv = (uv[0], uv[index], uv[index + 1])
-            a, b, c = world[0], world[index], world[index + 1]
-            world_area = ((b - a).cross(c - a)).length / 2.0
+            uv_area, world_area = _triangle_areas(tri_uv, (world[0], world[index], world[index + 1]))
             triangles.append(
                 {
                     "polygon": polygon.index,
                     "uv": tri_uv,
-                    "uv_area": _area(tri_uv),
+                    "uv_area": uv_area,
                     "world_area": world_area,
                     "bbox": (
                         min(point[0] for point in tri_uv),
@@ -134,27 +138,35 @@ def _boxes_overlap(first, second):
     )
 
 
-def inspect_uv_metrics(object_id, uv_set="", texel_resolution=1024, max_pairs=100):
-    request_id = _request()
+def _authored_uv_source(object_id, uv_set, request_id):
     obj = _find_object(object_id)
     if obj is None:
-        return _error("OBJECT_NOT_FOUND", f"Object '{object_id}' not found", {}, request_id)
+        return None, _error("OBJECT_NOT_FOUND", f"Object '{object_id}' not found", {}, request_id)
     if obj.type != "MESH" or obj.data is None:
-        return _error("OBJECT_NOT_FOUND", f"'{obj.name}' is {obj.type}, not a mesh", {}, request_id)
+        return None, _error("OBJECT_NOT_FOUND", f"'{obj.name}' is {obj.type}, not a mesh", {}, request_id)
     mesh = obj.data
     mode_error = _authored_uv_edit_mode_error(obj, mesh, request_id)
     if mode_error is not None:
-        return mode_error
+        return None, mode_error
     layer = mesh.uv_layers.get(uv_set) if uv_set else mesh.uv_layers.active
     if layer is None:
-        return _error(
+        return None, _error(
             "UV_UNAVAILABLE",
             f"UV layer '{uv_set}' is unavailable" if uv_set else "The mesh has no active UV layer",
             {"available": [item.name for item in mesh.uv_layers]},
             request_id,
         )
     if not mesh.polygons:
-        return _error("CAPABILITY_UNAVAILABLE", "The mesh has no polygons", {}, request_id)
+        return None, _error("CAPABILITY_UNAVAILABLE", "The mesh has no polygons", {}, request_id)
+    return (obj, mesh, layer), None
+
+
+def inspect_uv_metrics(object_id, uv_set="", texel_resolution=1024, max_pairs=100):
+    request_id = _request()
+    source, failure = _authored_uv_source(object_id, uv_set, request_id)
+    if failure is not None:
+        return failure
+    obj, mesh, layer = source
     try:
         texel_resolution = max(1, min(int(texel_resolution), 16384))
         max_pairs = max(1, min(int(max_pairs), 500))

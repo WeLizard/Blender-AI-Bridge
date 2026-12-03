@@ -138,7 +138,10 @@ class ImagePixelFingerprint(unittest.TestCase):
                 if self.fail:raise RuntimeError('RNA pixel read failed')
                 return self.values[key]
         pixels=Pixels()
-        self.images[:]=[types.SimpleNamespace(name='image',size=(count,1),pixels=pixels)]
+        self.images[:] = [types.SimpleNamespace(
+            name='image', size=(count, 1), source='GENERATED', filepath_raw='',
+            is_dirty=False, packed_file=None, pixels=pixels,
+        )]
         return pixels
     def test_literal_sample_indices_and_full_fingerprint_use_one_bounded_read(self):
         import json
@@ -148,7 +151,9 @@ class ImagePixelFingerprint(unittest.TestCase):
             with self.subTest(count=count):
                 pixels=self.install(count)
                 selected=[-0.0 if i==0 else float(i) for i in indices]
-                payload=json.dumps(['image',(count,1),count,selected]).encode()
+                payload = json.dumps([
+                    'image', (count, 1), 'GENERATED', '', False, False, selected,
+                ]).encode()
                 expected=hashlib.blake2b(b'leaf-42',digest_size=16);expected.update(payload)
                 self.assertEqual(self.revision._fingerprint(self.scene),expected.hexdigest())
                 if count:
