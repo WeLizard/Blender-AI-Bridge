@@ -224,6 +224,10 @@ roadmap stage is in brackets. Order inside a section is not a priority.
 - [ ] **BAB-29 Agent UX:** `outputSchema`, progressive tool discovery, actionable `remediation`,
   prompt-injection labeling, a benchmark suite, UI wait/receipts.
 
+- [x] **BAB-52 ProPBR local jobs** (2026-12-04). Optional owner-configured worker in
+  the Bridge FIFO. Inspect, Scan, Bake, Audit and Seams from the Blender panel or
+  MCP, with pinned inputs, retained jobs and no source or scene writes.
+
 ## Vision audit registry (2026-11-20)
 
 Weaknesses found by the code audit plus research (SpatialVLM/SpatialRGPT, Set-of-Mark, glTF

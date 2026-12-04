@@ -5,7 +5,7 @@ import json
 
 import bpy
 
-from . import server
+from . import propbr_ui, server
 
 
 class BLENDER_AI_BRIDGE_OT_start(bpy.types.Operator):
@@ -115,6 +115,7 @@ class VIEW3D_PT_blender_ai_bridge(bpy.types.Panel):
             layout.operator("blender_ai_bridge.revoke_credential")
         layout.operator("blender_ai_bridge.copy_config", icon="COPYDOWN")
         layout.operator("blender_ai_bridge.copy_data_path", icon="FILE_FOLDER")
+        propbr_ui.draw_panel(layout)
         if state["last_error"]:
             layout.label(text="Last error:", icon="ERROR")
             layout.label(text=str(state["last_error"])[:200])
@@ -131,5 +132,6 @@ CLASSES = (
     BLENDER_AI_BRIDGE_OT_stop,
     BLENDER_AI_BRIDGE_OT_copy_config,
     BLENDER_AI_BRIDGE_OT_copy_data_path,
+    *propbr_ui.CLASSES,
     VIEW3D_PT_blender_ai_bridge,
 )

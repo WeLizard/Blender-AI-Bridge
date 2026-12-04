@@ -13,7 +13,7 @@ to them instead of duplicating every field.
 ## 1. What the system is
 
 - A free GPL-3.0-or-later Blender add-on runs a **localhost HTTP bridge**.
-- A stdlib-only **stdio MCP proxy** declares 156 add-on tools and 6 connection/status tools in the 0.4.100 development candidate to the client.
+- A stdlib-only **stdio MCP proxy** declares 158 add-on tools and 6 connection/status tools in the 0.4.101 development candidate to the client.
 - Optional shared GPU coordination is available only to participating Bridge runtimes configured with the same explicit persistent root; it does not control manual or foreign GPU work. See [Shared GPU admission](SHARED_GPU.md).
 - Live writes require an authenticated per-launch principal and a host write lease; default local discovery is admin, while owner-granted credential files can select explicit roles. Raw Python remains admin-only and lease-gated. See [S3 authority](S3_AUTHORITY.md).
 - The add-on executes tools on Blender's **main thread** and returns an Agent Eyes
@@ -24,7 +24,7 @@ to them instead of duplicating every field.
 
 There is no hosted backend, account or in-addon LLM.
 
-The 0.4.100 candidate includes retained recovery controls. Qualification is bound to exact source/archive and run reports; implementation and build/install examples do not authorize replacing the owner's loaded add-on or establish native acceptance. See [release criteria](RELEASE_CRITERIA.md) for proposed engineering gates and evidence boundaries.
+The 0.4.101 candidate includes retained recovery controls. Qualification is bound to exact source/archive and run reports; implementation and build/install examples do not authorize replacing the owner's loaded add-on or establish native acceptance. See [release criteria](RELEASE_CRITERIA.md) for proposed engineering gates and evidence boundaries.
 
 ## 2. Install and connect
 
@@ -32,7 +32,7 @@ The quick start is in the [README](../README.md). In short:
 
 ```bash
 python package_extension.py
-# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.100.zip
+# Blender: Preferences > Get Extensions > Install from Disk… > dist/blender_ai_bridge-0.4.101.zip
 # or: python install.py --blender-version 5.2
 ```
 
@@ -54,7 +54,7 @@ The proxy supports the legacy MCP handshake and the stateless MCP 2026-07-28
 discovery flow. It advertises the `io.modelcontextprotocol/tasks` extension.
 A modern client can opt in per request via
 `_meta.io.modelcontextprotocol/clientCapabilities.extensions`; `submit_render_job`,
-`submit_export_job` and `submit_comfy_workflow` then return `resultType: "task"`
+`submit_export_job`, `submit_propbr_job` and `submit_comfy_workflow` then return `resultType: "task"`
 with a `taskId`. `tasks/get` polls the durable job with `resultType: "complete"`;
 `tasks/cancel` and `tasks/update` acknowledge with an empty complete result per the
 extension (cancel is cooperative, update has no outstanding input requests).
@@ -402,6 +402,25 @@ templates and MCP task handles/status notifications exist; other model-specific
 graphs, unattached-child cancellation and per-percent progress notifications are
 not implemented.
 
+### ProPBR on a local GLB copy
+
+Install the ProPBR worker in a local virtual environment and set **ProPBR
+Python** in Blender AI Bridge Add-on Preferences to that environment's Python
+executable. Start the bridge and open **3D Viewport > Sidebar > AI > Run ProPBR
+Job**. Select Inspect, Scan, Bake, Audit or Seams and choose the requested files.
+The panel checks their SHA-256 in the background. Use **Last ProPBR Job** to see
+the status and open the job folder.
+
+Inspect lists keyed zones such as `n3.p0`. Use a zone from that report for Scan
+or Seams. Bake takes the Scan Bundle ZIP and a paint recipe. Audit takes the Scan
+and Bake Bundle ZIPs. Keep each ZIP intact so its manifests keep their PNGs.
+An audit with mismatches still produces a report. Look for `passed: false`.
+
+The worker reads verified copies of the input files and writes a new output
+directory inside the job folder. Changing the open Blender scene or applying
+the generated maps is a separate action. Use the regular Bridge instance for
+ProPBR. Managed slots and shared GPU profiles refuse these jobs.
+
 ## 8h. Materials and paint channels
 
 `inspect_material` reports one material or all materials on an object: node and
@@ -536,7 +555,7 @@ Video is not streamed, and there is no generation or cloud moodboard.
 | Moodboard | `add_moodboard_image`, `list_moodboard_images`, `inspect_moodboard_image`, `crop_moodboard_image`, `arrange_moodboard_grid`, `view_moodboard_video` |
 | Assets | `list_asset_libraries`, `list_asset_catalogs`, `search_asset_library`, `inspect_asset`, `assign_asset_catalog`, `append_library_asset`, `list_terrain_assets`, `import_terrain_asset` |
 | Recovery | `create_checkpoint`, `list_checkpoints`, `restore_checkpoint` |
-| Jobs | `submit_render_job`, `submit_export_job`, `get_render_job`, `list_render_jobs`, `cancel_render_job` |
+| Jobs | `submit_render_job`, `submit_export_job`, `describe_propbr_operation`, `submit_propbr_job`, `get_render_job`, `list_render_jobs`, `cancel_render_job` |
 | Materials | `inspect_material`, `inspect_paint_channels`, `inspect_paint_layer_stack`, `create_layered_material`, `create_procedural_material`, `set_paint_layer`, `remove_paint_layer` |
 | Proxy / instances | `bridge_list_instances`, `bridge_select_instance`, `bridge_release_instance`, `bridge_pin_scene`, `bridge_release_scene` |
 | ComfyUI | `analyze_reference`, `segment_reference`, `comfy_queue`, `submit_comfy_workflow`, `get_comfy_job`, `cancel_comfy_job`, `list_comfy_templates`, `submit_comfy_template` |

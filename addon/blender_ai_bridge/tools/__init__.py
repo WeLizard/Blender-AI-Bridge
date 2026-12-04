@@ -10,7 +10,7 @@ import traceback
 
 from .errors import ToolError
 from .. import authority_guard, effect_manifest
-from . import lease_tools, recovery
+from . import lease_tools, propbr_jobs, recovery
 from . import agent_desk, bridge_admin, garment
 from . import slots, slot_jobs, slot_operations, candidate_tasks
 from . import addons, animation, api, assembly, asset_catalogs, assets, character_acceptance, checkpoints, comfy_jobs, comfy_queue, comfy_templates, contract, contract_extra, deformation, diagnostic, documentation, export_scene, geometry, glb_character, inspection, material_layers, materials, mesh_inspect, moodboard, node_trees, observation_transform, operations, paint_projects, projects, render, render_jobs, rig_studio, rules, scene, scene_graph, scenes, schema, script, skin_query, spatial, terrain, ui, uv_artifacts, uv_metrics, uv_overlap, verify, viewport, vision
@@ -55,6 +55,7 @@ _GROUPS = (
     rules.TOOLS,
     moodboard.TOOLS,
     render_jobs.TOOLS,
+    propbr_jobs.TOOLS,
     materials.TOOLS,
     material_layers.TOOLS,
     paint_projects.TOOLS,
@@ -96,6 +97,7 @@ CONTRACT_TOOLS = {
     "create_checkpoint", "list_checkpoints", "restore_checkpoint", "transform_observation",
     "inspect_uv_overlap", "inspect_uv_metrics", "inspect_uv_artifacts", "inspect_evaluated_mesh",
     "submit_render_job", "submit_export_job", "get_render_job", "list_render_jobs", "cancel_render_job",
+    "describe_propbr_operation", "submit_propbr_job",
     "inspect_material", "inspect_paint_channels", "inspect_paint_layer_stack",
     "inspect_assembly", "inspect_spatial_constraints", "measure_groups", "move_groups",
     "scene_graph_query", "list_recent_projects",

@@ -509,7 +509,13 @@ def _refresh(record):
             except Exception: pass  # Unconfirmed exit retains both original handle and blocker.
         return record
     changed = False
-    if progress_path.is_file():
+    propbr = record.get("kind") == "propbr"
+    if propbr and process.poll() is not None:
+        from . import propbr_jobs
+        record.update(finished_at=_now(), exit_code=process.returncode)
+        record.update(propbr_jobs.finish(record, job_dir, process.returncode))
+        changed = True
+    if not propbr and progress_path.is_file():
         try:
             progress = json.loads(progress_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -517,7 +523,7 @@ def _refresh(record):
         if progress and progress != record.get("progress"):
             record["progress"] = progress
             changed = True
-    if result_path.is_file():
+    if not propbr and result_path.is_file():
         try:
             result = json.loads(result_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -530,7 +536,7 @@ def _refresh(record):
             record["status"] = "completed" if result.get("ok") else "failed"
             record["error"] = result.get("error")
             changed = True
-    if process is not None and process.poll() is not None and record.get("status") not in TERMINAL:
+    if not propbr and process.poll() is not None and record.get("status") not in TERMINAL:
         record["finished_at"] = record.get("finished_at") or _now()
         record["exit_code"] = process.returncode
         record["status"] = "completed" if process.returncode == 0 else "failed"
@@ -550,6 +556,8 @@ def _refresh(record):
             record["status"] = "timeout"
             record["finished_at"] = _now()
             record["error"] = f"Job exceeded {record.get('timeout_seconds')} seconds"
+            if propbr:
+                record["result"] = None
         changed = True
     if changed:
         _write_record(record,owned=process)
@@ -643,6 +651,9 @@ def _launch(record):
         _write_record(record)
         return record
     try:
+        if record.get("kind") == "propbr":
+            from . import propbr_jobs
+            propbr_jobs.validate_launch(record, job_dir)
         with log_path.open("wb") as log:
             process = subprocess.Popen(
                 record.get("command") or [],
@@ -650,6 +661,7 @@ def _launch(record):
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
+                shell=False,
                 creationflags=CREATE_NO_WINDOW,
             )
     except Exception as exc:
@@ -660,6 +672,7 @@ def _launch(record):
         return record
     process._bridge_legacy_writer = {'job_id':job_id,'root':str(JOB_ROOT.resolve()),'writer_host_epoch':record['writer_host_epoch'],
                                      'creator':dict(record['creator']),'compat_identity':record['compat_identity']}
+    process._bridge_legacy_kind = record.get("kind")
     ACTIVE[job_id] = process
     if original_binding["digest"] is not None:
         RECOVERY_ORIGINALS[job_id] = {"process": process, "root": JOB_ROOT.resolve(), "binding": original_binding["digest"], "origin": original_binding["origin"]}
@@ -685,19 +698,68 @@ def _start_next_queued():
     return None
 
 
+def _propbr_needs_settlement():
+    # A child can exit between _start_next_queued and this test. Keep its
+    # timer until the record is terminal, even when no process remains live.
+    for job_id, process in ACTIVE.items():
+        if getattr(process, "_bridge_legacy_kind", None) != "propbr":
+            continue
+        record = _read_record(job_id)
+        if (record and record.get("status") not in TERMINAL
+                and _owned_association(record, process) and not _recovery_resolved(record)):
+            return True
+    return False
+
+
+def stop_owned_propbr():
+    """Settle locally owned children and queued ProPBR jobs before disabling the add-on."""
+    for job_id, process in list(ACTIVE.items()):
+        if getattr(process, "_bridge_legacy_kind", None) != "propbr":
+            continue
+        try:
+            record = _refresh(_read_record(job_id))
+            if not record or record["status"] in TERMINAL or not _owned_association(record, process):
+                continue
+            _writer_guard(record, process)
+            exit_code = _stop_owned(process)
+            record.update(status="cancelled", finished_at=_now(), exit_code=exit_code,
+                          error="Bridge stopped", result=None)
+            _write_record(record, owned=process)
+            _project_compat_terminal(record, process)
+        except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+            print(f"[blender_ai_bridge] ProPBR job {job_id} retained during shutdown: {exc}")
+    try:
+        waiting = _queued_records()
+    except (ValueError, OSError) as exc:
+        print(f"[blender_ai_bridge] ProPBR queue retained during shutdown: {exc}")
+        return
+    for record in waiting:
+        if record.get("kind") != "propbr":
+            continue
+        try:
+            _writer_guard(record)
+            record.update(status="cancelled", finished_at=_now(), error="Bridge stopped before start")
+            _write_record(record)
+        except (ValueError, OSError) as exc:
+            print(f"[blender_ai_bridge] Queued ProPBR job {record['job_id']} retained during shutdown: {exc}")
+    if not _propbr_needs_settlement() and all(record.get("kind") == "propbr" for record in waiting) and not _queued_records():
+        if bpy.app.timers.is_registered(_queue_tick):
+            bpy.app.timers.unregister(_queue_tick)
+        QUEUE_TIMER["scheduled"] = False
+
+
 def _queue_tick():
-    QUEUE_TIMER["scheduled"] = False
     _start_next_queued()
-    if _queued_records():
-        _schedule_queue_timer()
+    if _queued_records() or _propbr_needs_settlement():
+        return 0.5
+    QUEUE_TIMER["scheduled"] = False
     return None
 
 
 def _schedule_queue_timer():
-    if QUEUE_TIMER["scheduled"]:
-        return
     try:
-        bpy.app.timers.register(_queue_tick, first_interval=0.5)
+        if not bpy.app.timers.is_registered(_queue_tick):
+            bpy.app.timers.register(_queue_tick, first_interval=0.5, persistent=True)
         QUEUE_TIMER["scheduled"] = True
     except Exception:
         pass
@@ -1078,7 +1140,7 @@ TOOLS = {
     },
     "get_render_job": {
         "fn": get_render_job,
-        "description": "Read a render job record and refresh its status from the child process/result file, including output path and errors.",
+        "description": "Read an owned child job record and refresh its status from the child process/result file, including output path and errors.",
         "inputSchema": {
             "type": "object",
             "properties": {"job_id": {"type": "string", "minLength": 1}},
@@ -1089,7 +1151,7 @@ TOOLS = {
     },
     "list_render_jobs": {
         "fn": list_render_jobs,
-        "description": "List durable render and export jobs from the bridge temp folder, newest first, with optional status filter and refreshed state.",
+        "description": "List durable render, export and ProPBR jobs from the bridge temp folder, newest first, with optional status filter and refreshed state.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1120,7 +1182,7 @@ TOOLS = {
     },
     "cancel_render_job": {
         "fn": cancel_render_job,
-        "description": "Cancel a render job owned by this bridge instance. An unattached child after a bridge reload cannot be safely cancelled here; the recorded pid is returned.",
+        "description": "Cancel a child job owned by this bridge instance. An unattached child after a bridge reload cannot be safely cancelled here; the recorded pid is returned.",
         "inputSchema": {
             "type": "object",
             "properties": {"job_id": {"type": "string", "minLength": 1}},

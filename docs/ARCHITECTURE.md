@@ -68,7 +68,8 @@ Each Blender launch owns its principal authority and host-wide write lease. The 
 | Asset catalogs | `tools/asset_catalogs.py` | parse `blender_assets.cats.txt` UUID/path/name entries |
 | Checkpoints | `tools/checkpoints.py` | recovery copies, metadata/SHA-256, listing and deferred restore |
 | UV overlap | `tools/uv_overlap.py` | bounded UV-grid overlap estimate and polygon pairs |
-| Render jobs | `tools/render_jobs.py` | temp snapshot, child Blender render, durable records, BUSY/cancel |
+| Child jobs | `tools/render_jobs.py` | Blender render/export and optional ProPBR, durable FIFO, owned process cancellation |
+| ProPBR adapter | `tools/propbr_jobs.py` | typed inputs, external worker and validated receipts |
 | Materials | `tools/materials.py` | material graph/texture channels and heuristic Base Color layers |
 | Material layers | `tools/material_layers.py` | local RGB/Mix node-layer build, edit and remove |
 | Assembly | `tools/assembly.py` | parent/child tree, bounds, constraints and duplicate parts |

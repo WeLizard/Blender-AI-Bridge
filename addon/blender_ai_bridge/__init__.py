@@ -3,7 +3,7 @@
 bl_info = {
     "name": "Blender AI Bridge",
     "author": "Lizard",
-    "version": (0, 4, 100),
+    "version": (0, 4, 101),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > AI",
     "description": "Local MCP bridge exposing Blender scene, scripting, render and export tools to external AI agents",
@@ -12,7 +12,7 @@ bl_info = {
 
 import bpy
 
-from . import prefs, presence, server, ui
+from . import prefs, presence, server, propbr_ui, ui
 from .tools import agent_desk, candidate_tasks, slots
 from bpy.app.handlers import persistent
 
@@ -42,6 +42,7 @@ def register():
 
 
 def unregister():
+    propbr_ui.shutdown()
     agent_desk.unregister()
     presence.unregister()
     slots.shutdown()

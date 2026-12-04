@@ -27,7 +27,7 @@ DEFAULT_TIMEOUT = 610
 PROTOCOL_VERSION = "2025-03-26"
 MODERN_PROTOCOL_VERSION = "2026-07-28"
 SUPPORTED_VERSIONS = (PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION)
-SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.100"}
+SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.101"}
 TOOLS_TTL_MS = 60000
 TASK_TTL_MS = 3600000
 TASK_POLL_MS = 1000
@@ -38,7 +38,7 @@ HEALTH_CACHE_MAX = 128
 _HEALTH_CACHE = {}
 SELECTED_HEALTH_TIMEOUT = 2.0
 AUTO_HEALTH_TIMEOUT = 0.35
-TASK_TOOLS = {"submit_render_job": "render", "submit_export_job": "export", "submit_comfy_workflow": "comfy"}
+TASK_TOOLS = {"submit_render_job": "render", "submit_export_job": "export", "submit_propbr_job": "propbr", "submit_comfy_workflow": "comfy"}
 PROXY_TOOLS = [
     {
         "name": "bridge_list_instances",
@@ -703,7 +703,7 @@ class Stdio:
         if "-" not in task_id:
             return None
         kind, identifier = task_id.split("-", 1)
-        if kind in {"render", "export"}:
+        if kind in {"render", "export", "propbr"}:
             result = self.forward(
                 {"jsonrpc": "2.0", "id": 0, "method": "tools/call", "params": {"name": "get_render_job", "arguments": {"job_id": identifier}}}
             )
@@ -746,7 +746,7 @@ class Stdio:
         if "-" not in task_id:
             return False
         kind, identifier = task_id.split("-", 1)
-        if kind in {"render", "export"}:
+        if kind in {"render", "export", "propbr"}:
             result = self.forward(
                 {"jsonrpc": "2.0", "id": 0, "method": "tools/call", "params": {"name": "cancel_render_job", "arguments": {"job_id": identifier}}}
             )

@@ -223,6 +223,7 @@ def _active_rule_list():
 
 
 def get_capabilities(session_id="blender", client_profile_id=""):
+    from . import propbr_jobs
     engines = _engine_ids()
     gpu = {}
     try:
@@ -345,6 +346,7 @@ def get_capabilities(session_id="blender", client_profile_id=""):
         "units": scene.unit_settings.system if scene else "NONE",
         "unit_scale": float(scene.unit_settings.scale_length) if scene else 1.0,
         "gpu": gpu,
+        "propbr": propbr_jobs.capability(),
         "scene": scene.name if scene else None,
         "scene_revision": _scene_revision(),
         "session": {
@@ -353,7 +355,7 @@ def get_capabilities(session_id="blender", client_profile_id=""):
             "application": "Blender",
             "application_version": bpy.app.version_string,
             "build_hash": build_hash,
-            "adapter_revision": "0.4.100",
+            "adapter_revision": "0.4.101",
             "backend": "localhost_http",
             "created_at": session["created_at"],
             "last_seen_at": session["last_seen_at"],
@@ -417,6 +419,8 @@ def get_capabilities(session_id="blender", client_profile_id=""):
             "search_documentation",
             "submit_render_job",
             "submit_export_job",
+            "describe_propbr_operation",
+            "submit_propbr_job",
             "get_render_job",
             "list_render_jobs",
             "cancel_render_job",

@@ -76,6 +76,13 @@ class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
         max=256,
     )
 
+    propbr_python: StringProperty(
+        name="ProPBR Python",
+        description="Absolute path to the Python executable in the local ProPBR virtual environment",
+        subtype="FILE_PATH",
+        default="",
+    )
+
     agent_workspace_dir: StringProperty(
         name="Agent workspace folder",
         description=(
@@ -117,6 +124,7 @@ class BlenderAIBridgePreferences(bpy.types.AddonPreferences):
         layout.prop(self, "preferred_port")
         layout.prop(self, "request_timeout")
         layout.prop(self, "max_script_kb")
+        layout.prop(self, "propbr_python")
         layout.prop(self, "agent_workspace_dir")
         if self.agent_workspace_dir:
             layout.label(text="Modules in the agent folder run unsandboxed in this Blender.", icon="ERROR")

@@ -594,6 +594,27 @@ unchanged. `list_checkpoints` lists those copies. `restore_checkpoint` requires
 serving (verified headless). Re-read `list_scenes`/`inspect_scene` before claiming
 the restored state; rediscover only if the connection actually dropped.
 
+## ProPBR jobs
+
+- `get_capabilities.data.propbr` lists the configuration state and operations.
+  `describe_propbr_operation({operation:"scan"})` returns the schema and fixed
+  artifact paths for one operation.
+- `submit_propbr_job` requires `operation`, `inputs` and `params`. An input
+  record contains `path` (absolute local regular file) and `sha256` (64 lowercase
+  hexadecimal digits). Every operation requires `glb`; Bake also requires
+  `scan_bundle` and `recipe`, and Audit requires `scan_bundle` and `bake_bundle`.
+  Pass the full bundle ZIP rather than an extracted manifest. The recipe is an
+  inline JSON file or a ZIP with its referenced PNGs. Worker input limits are
+  512 MiB per GLB or ZIP, 64 KiB for a JSON recipe, and 4096 px per PNG side.
+- Scan and Seams require the `zone` returned by Inspect. Bake and Audit take
+  empty `params`. Use Describe to read the accepted parameters for Inspect,
+  Scan and Seams. The default timeout is 600 seconds. Pass `queue:true` to append
+  behind an active child.
+- Poll the returned job ID with `get_render_job` or cancel an owned job with
+  `cancel_render_job`. MCP tasks use `propbr-<job_id>`. A completed Audit can
+  return `audit_failed` and `passed:false` with its report. Artifact paths are
+  relative to the job's `output_path` and come with worker SHA-256 values.
+
 ## Durable render jobs
 
 ```json

@@ -180,7 +180,7 @@ def _dispatch_scoped(request):
             "result": {
                 "protocolVersion": params.get("protocolVersion") or "2025-03-26",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.100"},
+                "serverInfo": {"name": "blender-ai-bridge", "version": "0.4.101"},
             },
         }
     if method == "tools/list":
@@ -501,6 +501,15 @@ def stop():
     server = STATE.get("server")
     if server is None:
         return False
+    from .tools import render_jobs
+    try:
+        render_jobs.stop_owned_propbr()
+    finally:
+        _stop_http(server)
+    return True
+
+
+def _stop_http(server):
     try:
         server.shutdown()
         server.server_close()
@@ -523,7 +532,6 @@ def stop():
                 "started_at": None,
             }
         )
-    return True
 
 
 def _timer():

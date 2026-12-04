@@ -112,13 +112,15 @@ If the project has no established log, report the limitation in the task result.
 | Moodboard | `add_moodboard_image`, `list_moodboard_images`, `inspect_moodboard_image`, `crop_moodboard_image`, `arrange_moodboard_grid`, `view_moodboard_video` |
 | Assets | `list_asset_libraries`, `list_asset_catalogs`, `search_asset_library`, `inspect_asset`, `append_library_asset` |
 | Recovery | `create_checkpoint`, `list_checkpoints`, `restore_checkpoint` |
-| Jobs | `submit_render_job`, `submit_export_job`, `get_render_job`, `list_render_jobs`, `cancel_render_job` |
+| Jobs | `submit_render_job`, `submit_export_job`, `describe_propbr_operation`, `submit_propbr_job`, `get_render_job`, `list_render_jobs`, `cancel_render_job` |
 | Materials | `inspect_material`, `inspect_paint_channels`, `inspect_paint_layer_stack`, `create_layered_material`, `create_procedural_material`, `set_paint_layer`, `remove_paint_layer` |
 | Proxy / instances | `bridge_list_instances`, `bridge_select_instance`, `bridge_release_instance`, `bridge_pin_scene`, `bridge_release_scene` |
 | ComfyUI | `analyze_reference`, `segment_reference`, `comfy_queue`, `submit_comfy_workflow`, `get_comfy_job`, `cancel_comfy_job`, `list_comfy_templates`, `submit_comfy_template` |
 | Export | `export_scene` |
 
 Detailed call examples are in [references/tools.md](references/tools.md).
+
+See [ProPBR jobs](references/tools.md#propbr-jobs) for hashed GLB inputs and audit results.
 
 ## Strict arguments (0.4.7+)
 

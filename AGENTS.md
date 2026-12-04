@@ -168,6 +168,14 @@ Two or more agents may work in this checkout at once (learned 2026-12-02).
 
 ## Testing and claims
 
+- On Windows, compare `Path.stat` snapshots to other path snapshots and
+  `os.fstat` snapshots to other handle snapshots. An unchanged file can have
+  different ctime values across those APIs. Check file identity, size and mtime
+  across APIs. `tests/propbr_jobs_blender.py` covers the regression.
+- When a GUI job submission fails, inspect the panel status, input check,
+  timer and operation history before retrying. A missing last job ID alone
+  cannot explain the refusal.
+
 - Do not claim a feature works because a tool returned `success: true`. Verify with
   a test and, for visual work, an observation/compare or a returned image.
 - Separate changed vs researched vs not done in reports. Include commands and

@@ -48,7 +48,7 @@ python package_extension.py
 ```
 
 1. **Blender → Edit → Preferences → Get Extensions → Install from Disk…** and pick
-   `dist/blender_ai_bridge-0.4.100.zip`.
+   `dist/blender_ai_bridge-0.4.101.zip`.
 2. Enable the add-on and start the bridge from its panel; copy the printed token.
 3. Point your MCP client at the stdio proxy with that token — the agent is in.
 
@@ -66,7 +66,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.100 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 156 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
+| Legacy Blender AI Bridge 0.4.101 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 158 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -117,7 +117,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.100.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.101.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -269,6 +269,8 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `submit_render_job` | Render a frame, PNG sequence or MP4 in a child Blender from a temp snapshot; `queue=true` appends instead of `BUSY` |
 | `submit_export_job` | Export scene/selected/named objects in a child Blender from a temp snapshot; shares the FIFO queue |
 | `get_render_job` / `list_render_jobs` | Poll/refresh durable render and export job state, output and errors |
+| `describe_propbr_operation` | Read the selected ProPBR operation from a local worker |
+| `submit_propbr_job` | Queue Inspect, Scan, Bake, Audit or Seams on a pinned GLB copy |
 | `cancel_render_job` | Cancel a running child or remove a queued job owned by this bridge |
 | `inspect_material` | Material graph, Principled inputs, textures, UV maps, image colorspace/interop_id/is_data |
 | `inspect_paint_channels` | Texture channels and color attributes on a mesh |
@@ -487,6 +489,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/uv_metrics_blender.py    # exact UV overlap/texel density
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/uv_artifacts_blender.py  # authored UV layout and area-stretch PNGs via MCP
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/render_jobs_blender.py  # PNG/MP4 jobs, BUSY, FIFO queue, cancel
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/propbr_jobs_blender.py  # ProPBR queue and receipt
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/materials_blender.py    # material/paint inspection
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/material_layers_blender.py  # node-layer create/edit/remove
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/paint_masks_blender.py  # noise/checker masks
