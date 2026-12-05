@@ -66,7 +66,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.101 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 158 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
+| Legacy Blender AI Bridge 0.4.101 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 167 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;

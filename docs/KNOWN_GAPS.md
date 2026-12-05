@@ -10,7 +10,7 @@ items is queued in [TASKS](TASKS.md).
 
 - Localhost MCP bridge with bearer auth, discovery, stdio proxy, legacy and
   MCP 2026-07-28 discovery, stale-port recovery.
-- The 0.4.101 development registry declares 164 tools: 158 add-on tools plus six proxy tools. This count is not a claim of native coverage; supported recovery and its evidence limits are documented in [RECOVERY](RECOVERY.md).
+- The 0.4.101 development registry declares 173 tools: 167 add-on tools plus six proxy tools. This count is not a claim of native coverage; supported recovery and its evidence limits are documented in [RECOVERY](RECOVERY.md).
 - 0.4.89 candidate P1 corrections: known no-effect observation/render rejections may preserve a
   lease; any failure once execution has begun or may have begun closes/drains the lease. Typed slot pose/shape writes check
   requested RNA channels and fail closed on ambiguity; active pose constraints remain blocked.
@@ -107,6 +107,49 @@ items is queued in [TASKS](TASKS.md).
   `remove_paint_project` store and replay the node-layer stack as local JSON presets
   (image masks reference paths; pixels are not copied). No Mixar Paint project layer
   objects or AI material generation.
+- Image color spaces: the shared bridge helper supports `srgb` and `data` roles.
+  Its sRGB role resolves through `interop_id='srgb'` or
+  `srgb_rec709_scene`/`srgb_rec709_display` when the active OCIO config lacks the
+  generic identifier, and fails closed if neither resolves. Blender versions without
+  `interop_id` use the validated legacy `name`/`is_data` path. Bridge-created material
+  masks and terrain heightmaps use the data role (`is_data=True`) so masks are not
+  color-transformed and height values are read linearly. Image masks use separate
+  datablocks and do not repurpose an existing color image. `inspect_material` reports
+  `colorspace`, `interop_id` and `is_data` for reachable images.
+- Mid-Poly PBR validation and Tripo salvage (`TZ_MIDPOLY_PAINTING.md` Phase 1):
+  `pbr_validate` (read-only, `reader` role, no lease or undo) evaluates Principled
+  inputs across `midpoly_tripo`/`relaxed`/`stylized` profiles: Base Color `[30, 230]`
+  sRGB bounds and normal-correlated baked-lighting gradients (for meshes with ≥24 unique
+  normals), Roughness std/entropy/`[0.20, 0.85]` corridor, border-aware binary Metallic,
+  Normal Map strength and FWN compatibility (materials without a Normal Map pass), M-01
+  colorspace/UV checks, and bmesh face orientation. `rebuild_pbr_from_source` (`writer`
+  with S3 lease, `dry_run`, undo) preserves Base Color and UVs bit-for-bit, clamps/keeps
+  an optional Normal Map, and builds procedural Roughness/Metallic/Bump/Bevel inside an
+  idempotent `BAB_REBUILT_PBR` node group. Procedural outputs are for Cycles/lookdev and
+  must be baked before glTF/GLB or Unity export (`M-07`). Verified in Blender 5.3
+  headless `tests/pbr_midpoly_blender.py` (26/26 checks, including Cycles CPU `EMIT` bake
+  of Roughness and binary Metallic).
+- MeshQuery UV-seam vertical slice (`GEO-08`, `tools/mesh_query.py` +
+  `tools/mesh_query_unwrap_worker.py`): `mesh_snapshot` (read-only Object/Edit Mode
+  in-memory SQLite edge/face index, separate `topology_hash`/`geometry_hash`/`uv_hash`/
+  `transform_hash`/`seam_hash`, part provenance), `mesh_query` (parameterized `SELECT` filters,
+  aggregates, lease-gated overlay), `mesh_path_candidates` (K-diverse scale-invariant paths,
+  visibility exposure, forbidden region avoidance, mirror coverage), `mesh_loop_candidates`
+  (honest quad/boundary trace stopping cleanly on `pole_hit`/`non_quad_hit`/`constraint_hit`),
+  `mesh_uv_trial` (exact split-vertex Euler topology `χ = V - E + F`, borders, genus,
+  `disk`/`annulus`/`closed_sphere`, scale-invariant `bab_meshquery.seam_ratio_v1`, background
+  Blender unwrap + Jacobian/overlap QA, `failed_candidate` gates, baseline delta), and
+  `mesh_uv_commit` (S3-leased guarded commit to `UV_MeshQuery_Candidate` preserving geometry,
+  weights, shape keys, material slots and source UVs). Verified in Blender 5.3 headless
+  `tests/mesh_query_blender.py` (38/38 checks).
+- Mid-Poly PBR Phase 2 (`bake_mesh_maps` T1, `tools/bake_maps.py` + `tools/bake_maps_worker.py`):
+  `writer`/`admin` S3-leased durable Cycles bake job running on a temp snapshot in `render_jobs`
+  FIFO queue (supports `get_render_job` / `list_render_jobs` / `cancel_render_job` and MCP
+  `bake-*` tasks) without mutating the open scene or filepath. Bakes `curvature`
+  (`approximation: true`, world-space bmesh mean-curvature tanh encoding), `ao`, `ws_normal`,
+  `position`, `thickness` (`approximation: true`, inside-raycast AO), `ts_normal`, and Principled
+  `pbr_base_color`/`pbr_roughness`/`pbr_metallic` to `PNG16`/`PNG8`/`EXR` with `sha256` and
+  `pixel_stats`. Verified in Blender 5.3 headless `tests/bake_maps_blender.py` (25/25 checks).
 - Skin-weight queries (read-only, reader role, no lease): `inspect_vertex_weights` (given or
   selected vertices, Edit Mode included, with KD-tree mirror pairs and L/R-swapped per-group
   delta), `inspect_weight_asymmetry` (per-vertex mirror comparison with counts, top-N,
@@ -119,15 +162,6 @@ items is queued in [TASKS](TASKS.md).
   driver states in pose (`shape_keys`), with mask modifiers switched off while measuring.
   `render_diagnostic_pass` renders the matching heatmaps (`weight`, `stretch`, `shape_key`).
   Before/after views are two calls on two copies; no side-by-side composite (BAB-35).
-- Image color spaces: the shared bridge helper supports `srgb` and `data` roles.
-  Its sRGB role resolves through `interop_id='srgb'` or
-  `srgb_rec709_scene`/`srgb_rec709_display` when the active OCIO config lacks the
-  generic identifier, and fails closed if neither resolves. Blender versions without
-  `interop_id` use the validated legacy `name`/`is_data` path. Bridge-created material
-  masks and terrain heightmaps use the data role (`is_data=True`) so masks are not
-  color-transformed and height values are read linearly. Image masks use separate
-  datablocks and do not repurpose an existing color image. `inspect_material` reports
-  `colorspace`, `interop_id` and `is_data` for reachable images.
 - Assembly inspection: parent/child tree, transforms, world/overall bounds, bottom
   Z, constraints, modifiers, mesh/armature stats and duplicate mesh parts, with
   depth/child limits. It is not a constraint solver or physical-fit validator.

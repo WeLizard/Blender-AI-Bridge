@@ -763,6 +763,39 @@ roughness and metallic, and can create a material only or assign/replace an obje
 slot. It is procedural, not Mixar Paint or AI generation: no image masks, channel
 overrides or Paint projects.
 
+### Mid-Poly PBR validation and Tripo salvage
+
+```json
+{"name": "pbr_validate", "arguments": {"object_id": "Prop", "profile": "midpoly_tripo", "include_mesh_checks": true}}
+{"name": "rebuild_pbr_from_source", "arguments": {"object_id": "Prop", "dry_run": true}}
+{"name": "rebuild_pbr_from_source", "arguments": {"object_id": "Prop", "metal_threshold": 0.72, "rough_min": 0.22, "rough_max": 0.82}}
+```
+
+- `pbr_validate` (read-only, `reader` role, no lease, no undo): evaluates `Principled BSDF`
+  inputs (constants, OCIO-aware image textures, and procedural/group graphs) and checks:
+  - **Albedo**: `[30, 230]` sRGB bounds (`midpoly_tripo`), mean saturation, and normal-correlated
+    baked lighting gradients on UV meshes with ≥24 unique normals.
+  - **Roughness**: `[0.20, 0.85]` corridor, `std` (`< 0.02` flat fail in `midpoly_tripo`) and entropy.
+  - **Metallic**: binary mask (`0/1`) excluding 3×3 neighborhood anti-aliased transition borders.
+  - **Normal & FWN**: flags direct `TEX_IMAGE → Normal` (`fail`), warns when `Normal Map` strength
+    exceeds `0.50`, and passes FWN/procedural materials without a Normal Map.
+  - **M-01 contract & mesh**: checks color-vs-data `is_data` flags, missing `uv_map` names, non-finite
+    pixels, and read-only bmesh face-orientation / inverted closed-component volumes.
+  - Profiles: `midpoly_tripo` (default), `relaxed` (warns instead of failing on flat roughness or
+    intermediate metallic), `stylized` (skips baked-lighting check).
+- `rebuild_pbr_from_source` (`writer`/`admin`, requires write lease, undoable): keeps `Base Color`
+  and UVs untouched, strips previous `Roughness`/`Metallic` links, builds procedural Roughness
+  (`ColorRamp` + `Noise` `RGBA OVERLAY`), binary `CONSTANT` Metallic mask, `Bevel` and micro-`Bump`
+  inside an idempotent `BAB_REBUILT_PBR` node group, and optionally preserves/clamps an upstream
+  `Normal Map` (`<= normal_strength_max`, default `0.45`). Note (`M-07`): `BAB_REBUILT_PBR` uses
+  procedural nodes for Cycles/lookdev; bake Roughness, Metallic and Normal before glTF/Unity export.
+- `bake_mesh_maps` (`writer`/`admin`, requires write lease, durable FIFO `render_jobs` worker):
+  bakes `curvature` (`approximation: true`), `ao`, `ws_normal`, `position`, `thickness`
+  (`approximation: true`), `ts_normal`, `pbr_base_color`, `pbr_roughness`, `pbr_metallic` on a temp
+  snapshot in a child Blender without touching live scene objects, materials, slots or filepath.
+  Saves linear 16-bit/8-bit PNG or 32-bit EXR (`PNG16`/`PNG8`/`EXR`), reports `sha256` and
+  `pixel_stats`; poll via `get_render_job(job_id)` / cancel via `cancel_render_job(job_id)`.
+
 ## Render and export
 
 ```json
@@ -855,6 +888,23 @@ model-estimated and must not be called native geometry.
 - `garment_penetration`: signed depth of every garment vertex under the body surface at REST,
   given frames and the current pose; `deeper_than_rest` separates new problems from what the
   source mesh already had. Negative `max_depth_mm` is the clearance.
+
+## MeshQuery UV-seam tools
+
+Typed, revision-guarded UV-seam planning (`tools/mesh_query.py`, works in Object Mode and live Edit Mode without mode switching):
+
+```json
+{"name": "mesh_snapshot", "arguments": {"object_id": "Body", "part_annotations": {"material_names": {"MatBoot": "boot"}}}}
+{"name": "mesh_query", "arguments": {"snapshot_id": "mq_...", "target": "edges", "filters": {"part_label": "boot", "rel_z": {"min": 0.2, "max": 0.6}}}}
+{"name": "mesh_path_candidates", "arguments": {"snapshot_id": "mq_...", "start_point": [0, 0, 0.2], "end_point": [0, 0, 0.8], "k": 3, "visibility_direction": [0, -1, 0]}}
+{"name": "mesh_loop_candidates", "arguments": {"snapshot_id": "mq_...", "seed_edge_ids": [42]}}
+{"name": "mesh_uv_trial", "arguments": {"snapshot_id": "mq_...", "seam_edge_ids": [1, 2, 3], "unwrap": true, "compare_baseline": true}}
+{"name": "mesh_uv_commit", "arguments": {"trial_id": "mqt_...", "expected_topology_hash": "...", "expected_geometry_hash": "..."}}
+```
+
+- **Roles & leases**: `mesh_snapshot`, `mesh_query`, `mesh_path_candidates`, `mesh_loop_candidates`, and `mesh_uv_trial(unwrap=false)` run as `reader` without a write lease; `mesh_uv_trial(unwrap=true)` runs a disposable background Blender as `writer`/`admin` without mutating the open scene; `overlay=true` and `mesh_uv_commit` require `writer`/`admin` + an S3 write lease.
+- **Hashes**: separate `topology_hash`, `geometry_hash`, `uv_hash`, `transform_hash`, `seam_hash`. Topology changes return `STALE_SNAPSHOT`; `mesh_uv_commit` requires matching `expected_topology_hash` + `expected_geometry_hash` and refuses Edit Mode (`CAPABILITY_UNAVAILABLE`) or failed gates (`TRIAL_GATES_FAILED`).
+- **Topology & metrics**: computes exact cut-chart split-vertex Euler characteristic (`χ = V - E + F`), `borders`, `orientable`, `genus`, `is_disk`, `topology_class` (`disk` vs `annulus` vs `closed_sphere`), scale-invariant `bab_meshquery.seam_ratio_v1`, honest loop stops (`closed`/`boundary_hit`/`pole_hit`/`non_quad_hit`/`ambiguous_junction`/`constraint_hit`), and non-destructive commit into `UV_MeshQuery_Candidate` (preserving geometry, weights, shape keys, material slots and source UVs).
 
 ## Skin-weight queries (read-only, no lease)
 

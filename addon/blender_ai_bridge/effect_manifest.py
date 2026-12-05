@@ -25,7 +25,7 @@ _declare('''execute_bpy_script call_addon_operator rig_studio_command''',('admin
 _declare('viewport_frame viewport_navigate',('transient_live_write',))
 _declare('ui_act',('admin_opaque','transient_live_write'),('admin',))
 _declare('''open_recent_project restore_checkpoint''',('live_write',),completion='deferred_unsupported')
-_declare('''submit_render_job submit_export_job submit_comfy_workflow submit_comfy_template analyze_reference segment_reference''',('external_write',),completion='owned_job')
+_declare('''submit_render_job submit_export_job bake_mesh_maps submit_comfy_workflow submit_comfy_template analyze_reference segment_reference''',('external_write',),completion='owned_job')
 _declare('describe_propbr_operation',('live_read',),('reader','writer','admin'))
 _declare('submit_propbr_job',('private_workspace_write',),target='private_workspace',completion='owned_job')
 _declare('''get_render_job list_render_jobs get_comfy_job ui_call_status''',('job_status',),('reader','writer','admin'),target='owned_job')
@@ -46,12 +46,18 @@ _declare('overlay_draw overlay_clear',('transient_live_write',))
 _declare('set_addon_preferences',('live_write','external_write'))
 _declare('check_weights',('live_read',),('reader','writer','admin'))
 _declare('inspect_vertex_weights inspect_weight_asymmetry inspect_bone_weight_zone',('live_read',),('reader','writer','admin'))
+_declare('pbr_validate',('live_read',),('reader','writer','admin'))
 _declare('garment_penetration',('live_read','transient_live_write'))
 _declare('transfer_weights_robust',('live_write',))
+_declare('rebuild_pbr_from_source',('live_write',))
+_declare('mesh_snapshot mesh_query mesh_path_candidates mesh_loop_candidates',('live_read',),('reader','writer','admin'))
+_declare('mesh_uv_trial',('live_read','private_workspace_write'),('writer','admin'),target='private_workspace')
+_declare('mesh_uv_commit',('live_write',))
 _declare('reload_bridge',('admin_opaque','authority_control'),('admin',))
 MANIFEST=MappingProxyType(_ROWS)
 CHILD_ALLOWED=frozenset('''get_capabilities scene_overview scene_hierarchy get_object_details list_scene_meshes inspect_object inspect_rig inspect_geometry inspect_animation inspect_deformation inspect_assembly
-inspect_spatial_constraints measure_groups scene_graph_query inspect_evaluated_mesh inspect_uv_map inspect_mesh_seams inspect_uv_metrics inspect_uv_overlap inspect_material inspect_node_tree
+inspect_spatial_constraints measure_groups scene_graph_query inspect_evaluated_mesh inspect_uv_map inspect_mesh_seams inspect_uv_metrics inspect_uv_overlap inspect_material inspect_node_tree pbr_validate
+mesh_snapshot mesh_query mesh_path_candidates mesh_loop_candidates
 inspect_vertex_weights inspect_weight_asymmetry inspect_bone_weight_zone observe_write_context slot_transform slot_set_pose slot_set_shape_keys slot_set_visibility slot_measure slot_publish render_views slot_job_status slot_job_cancel slot_job_cleanup'''.split())
 
 # execute_bpy_script with read_only=true is an inspection: it keeps the admin role (opaque code)
@@ -59,11 +65,19 @@ inspect_vertex_weights inspect_weight_asymmetry inspect_bone_weight_zone observe
 # reports a bounded-diff mutation as READ_ONLY_SCRIPT_CHANGED_SCENE.
 _READ_ONLY_SCRIPT=MappingProxyType({'effects':('admin_opaque_read','live_read'),'roles':frozenset(('admin',)),
                                     'target':'live','completion_mode':'synchronous'})
+_OVERLAY_READ=MappingProxyType({'effects':('live_read','transient_live_write'),'roles':frozenset(('writer','admin')),
+                                'target':'live','completion_mode':'synchronous'})
+_PURE_LIVE_READ=MappingProxyType({'effects':('live_read',),'roles':frozenset(('reader','writer','admin')),
+                                  'target':'live','completion_mode':'synchronous'})
 
 def declaration_for(name,arguments=None):
     """Trusted declaration of this call: argument-dependent variants resolved, no role checks."""
     if name=='execute_bpy_script' and isinstance(arguments,dict) and arguments.get('read_only') is True:
         return _READ_ONLY_SCRIPT
+    if name in {'mesh_query','mesh_path_candidates','mesh_loop_candidates'} and isinstance(arguments,dict) and arguments.get('overlay') is True:
+        return _OVERLAY_READ
+    if name=='mesh_uv_trial' and isinstance(arguments,dict) and arguments.get('unwrap') is False:
+        return _PURE_LIVE_READ
     return MANIFEST.get(name)
 
 def authorize(name,principal,arguments=None):

@@ -48,7 +48,7 @@ def main():
     assert Path(module.__file__).resolve().is_relative_to(repository)
     tools = importlib.import_module(module.__name__ + ".tools")
     count = len(tools.list_tools())
-    assert count == 158, count
+    assert count == 167, count
     assert addon_utils.module_bl_info(module)["version"] == (0, 4, 101)
     names = {tool["name"] for tool in tools.list_tools()}
     assert "inspect_uv_artifacts" in names
@@ -56,6 +56,8 @@ def main():
     assert bpy.ops.blender_ai_bridge.propbr_submit.get_rna_type().identifier.endswith("_OT_propbr_submit")
     assert {"slot_open", "save_scene_copy", "render_views", "slot_job_status", "slot_set_pose", "slot_measure"} <= names
     assert {"candidate_inspect", "candidate_translate", "candidate_status", "candidate_accept"} <= names
+    assert {"pbr_validate", "rebuild_pbr_from_source", "bake_mesh_maps"} <= names
+    assert {"mesh_snapshot", "mesh_query", "mesh_path_candidates", "mesh_loop_candidates", "mesh_uv_trial", "mesh_uv_commit"} <= names
     package_root = Path(module.__file__).resolve().parent
     assert (package_root / "tools" / "uv_artifacts.py").is_file(), "tools/uv_artifacts.py"
     assert (package_root / "tools" / "propbr_jobs.py").is_file(), "tools/propbr_jobs.py"
@@ -63,6 +65,11 @@ def main():
         assert (package_root / name).is_file(), name
     assert (package_root / "tools" / "lease_tools.py").is_file(), "tools/lease_tools.py"
     assert (package_root / "tools" / "color_management.py").is_file(), "tools/color_management.py"
+    assert (package_root / "tools" / "pbr_midpoly.py").is_file(), "tools/pbr_midpoly.py"
+    assert (package_root / "tools" / "bake_maps.py").is_file(), "tools/bake_maps.py"
+    assert (package_root / "tools" / "bake_maps_worker.py").is_file(), "tools/bake_maps_worker.py"
+    assert (package_root / "tools" / "mesh_query.py").is_file(), "tools/mesh_query.py"
+    assert (package_root / "tools" / "mesh_query_unwrap_worker.py").is_file(), "tools/mesh_query_unwrap_worker.py"
     for name in ("candidate_state.py", "candidate_store.py", "candidate_tasks.py",
                  "candidate_worker.py", "worker_admission.py", "slot_worker.py", "slots.py", "slot_jobs.py", "slot_render.py", "heavy_admission.py", "slot_snapshot.py", "slot_store.py", "slot_config.py", "slot_policy.py", "slot_operations.py", "slot_lock.py",
                  "gpu_config.py", "gpu_scheduler.py", "gpu_worker.py"):

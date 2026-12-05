@@ -406,7 +406,7 @@ Run `python tests/test_agent_slots.py` for portable ownership/control regression
 
 ## Current candidate and separate qualification commands
 
-The 0.4.101 development candidate declares 158 add-on tools plus six proxy tools (164 total), with 104 runtime and 21 documentation package entries. [Retained recovery](RECOVERY.md) is implemented; source implementation, CPU checks, package validation/install, native acceptance and normal-profile activation remain separate evidence states. Qualification is recorded per exact source/archive/run; implementation alone is not qualification. Bind results to the exact source/archive/run. Historical Phase B/C totals describe their own freezes, not a current runner total.
+The 0.4.101 development candidate declares 158 add-on tools plus six proxy tools (164 total), with 104 runtime and 22 documentation package entries. [Retained recovery](RECOVERY.md) is implemented; source implementation, CPU checks, package validation/install, native acceptance and normal-profile activation remain separate evidence states. Qualification is recorded per exact source/archive/run; implementation alone is not qualification. Bind results to the exact source/archive/run. Historical Phase B/C totals describe their own freezes, not a current runner total.
 
 The public portable runner uses an explicit 31-module allowlist: the 25 core modules plus six extras (`test_conformance_phases`, `test_portable_runner`, `test_recovery_callbacks`, `test_recovery`, `test_s3_preflight`, and `test_revision_receipt`). It performs no test discovery or native startup. Use an existing caller-owned temporary directory and an existing report parent; the report filename must be fresh:
 

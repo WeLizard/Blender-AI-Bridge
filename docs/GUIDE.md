@@ -13,7 +13,7 @@ to them instead of duplicating every field.
 ## 1. What the system is
 
 - A free GPL-3.0-or-later Blender add-on runs a **localhost HTTP bridge**.
-- A stdlib-only **stdio MCP proxy** declares 158 add-on tools and 6 connection/status tools in the 0.4.101 development candidate to the client.
+- A stdlib-only **stdio MCP proxy** declares 167 add-on tools and 6 connection/status tools in the 0.4.101 development candidate to the client.
 - Optional shared GPU coordination is available only to participating Bridge runtimes configured with the same explicit persistent root; it does not control manual or foreign GPU work. See [Shared GPU admission](SHARED_GPU.md).
 - Live writes require an authenticated per-launch principal and a host write lease; default local discovery is admin, while owner-granted credential files can select explicit roles. Raw Python remains admin-only and lease-gated. See [S3 authority](S3_AUTHORITY.md).
 - The add-on executes tools on Blender's **main thread** and returns an Agent Eyes
@@ -457,6 +457,15 @@ builds a local Blender texture-node preset (`noise`, `wood`, `marble`, `checker`
 it can create a material only or append/replace an object slot. It is procedural,
 not AI generation.
 
+For Mid-Poly PBR QA and Tripo salvage, `pbr_validate` performs read-only numerical checks
+on Albedo sRGB limits (`[30, 230]`), baked-lighting gradients, Roughness variation,
+border-aware binary Metallic, Normal chain strength (passing FWN setups without Normal Maps),
+M-01 colorspace/UV contracts and face orientation across `midpoly_tripo`, `relaxed` and
+`stylized` profiles. `rebuild_pbr_from_source` strips incoming Roughness/Metallic links and
+builds procedural Roughness, binary Metallic, micro-Bump and Bevel inside an idempotent
+`BAB_REBUILT_PBR` group while leaving Base Color and UVs untouched; bake the procedural
+outputs before exporting to glTF/GLB or Unity.
+
 ## 8i. Assembly inspection
 
 `inspect_assembly` walks the parent/child tree from a root (default: active
@@ -556,7 +565,7 @@ Video is not streamed, and there is no generation or cloud moodboard.
 | Assets | `list_asset_libraries`, `list_asset_catalogs`, `search_asset_library`, `inspect_asset`, `assign_asset_catalog`, `append_library_asset`, `list_terrain_assets`, `import_terrain_asset` |
 | Recovery | `create_checkpoint`, `list_checkpoints`, `restore_checkpoint` |
 | Jobs | `submit_render_job`, `submit_export_job`, `describe_propbr_operation`, `submit_propbr_job`, `get_render_job`, `list_render_jobs`, `cancel_render_job` |
-| Materials | `inspect_material`, `inspect_paint_channels`, `inspect_paint_layer_stack`, `create_layered_material`, `create_procedural_material`, `set_paint_layer`, `remove_paint_layer` |
+| Materials | `inspect_material`, `inspect_paint_channels`, `inspect_paint_layer_stack`, `create_layered_material`, `create_procedural_material`, `set_paint_layer`, `remove_paint_layer`, `pbr_validate`, `rebuild_pbr_from_source` |
 | Proxy / instances | `bridge_list_instances`, `bridge_select_instance`, `bridge_release_instance`, `bridge_pin_scene`, `bridge_release_scene` |
 | ComfyUI | `analyze_reference`, `segment_reference`, `comfy_queue`, `submit_comfy_workflow`, `get_comfy_job`, `cancel_comfy_job`, `list_comfy_templates`, `submit_comfy_template` |
 | Authority | `observe_write_context`, `write_lease_acquire`, `write_lease_renew`, `write_lease_release`, `write_lease_status` |

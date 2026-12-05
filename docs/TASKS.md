@@ -206,11 +206,37 @@ roadmap stage is in brackets. Order inside a section is not a priority.
 - [x] **BAB-51 Skin-weight queries (MeshQuery, weights part)** (2026-12-02, 0.4.99). Read-only
   `inspect_vertex_weights`, `inspect_weight_asymmetry`, `inspect_bone_weight_zone` in
   `tools/skin_query.py` replace one-off background-Blender weight scripts; `check_weights` gains
-  `weighted_non_deform_groups`; `inspect_deformation` gains a `vertex_group` region. UV-seam part
-  of MeshQuery is not done. `skin_query_blender.py` 34/34 (51k vertices: asymmetry 0.5 s);
+  `weighted_non_deform_groups`; `inspect_deformation` gains a `vertex_group` region. UV-seam
+  vertical slice is now in `tools/mesh_query.py` (see entry below). `skin_query_blender.py` 34/34 (51k vertices: asymmetry 0.5 s);
   `deformation_blender.py` moved to an admin principal under a write lease and passes;
   `garment_blender.py` 22/22. Live: stdio MCP proxy on a headless bridge with the character
   file open read-only lists 161 tools; asymmetry of an 11.5k-vertex body answers in 0.14 s.
+- [x] **Mid-Poly PBR Phase 1 (`pbr_validate` T2 + `rebuild_pbr_from_source` T3)** (2026-12-02, 0.4.99+,
+  [TZ_MIDPOLY_PAINTING](TZ_MIDPOLY_PAINTING.md)). Added `tools/pbr_midpoly.py`: read-only
+  `pbr_validate` (`midpoly_tripo`/`relaxed`/`stylized` profiles, sRGB `[30, 230]` + baked-lighting
+  normal correlation, Roughness std/entropy/`[0.20, 0.85]`, border-aware binary Metallic, Normal/FWN
+  and M-01 colorspace/UV checks, bmesh face orientation) and S3-leased `rebuild_pbr_from_source`
+  (idempotent `BAB_REBUILT_PBR` group preserving Base Color/UVs and clamping optional Normal Map;
+  Cycles/lookdev only until baked for glTF/Unity). Headless Blender 5.3 `pbr_midpoly_blender.py`
+  passes 26/26 (including Cycles CPU `EMIT` bake cross-check). Registry: 157 add-on + 6 proxy = 163 tools.
+- [x] **MeshQuery UV-seam vertical slice (`GEO-08`)** (2026-12-02, 0.4.99+). Added
+  `tools/mesh_query.py` and `tools/mesh_query_unwrap_worker.py`: `mesh_snapshot`, `mesh_query`
+  (parameterized in-memory SQLite over Object/Edit Mode mesh, part provenance), `mesh_path_candidates`,
+  `mesh_loop_candidates` (honest stops: `closed`/`boundary_hit`/`pole_hit`/`non_quad_hit`/
+  `constraint_hit`), `mesh_uv_trial` (exact split-vertex Euler topology `χ = V - E + F`, borders,
+  genus, `disk` vs `annulus`, `bab_meshquery.seam_ratio_v1`, disposable background Blender unwrap +
+  Jacobian stretch/conformal/foldover/overlap QA, `failed_candidate` gates, baseline delta), and
+  S3-leased `mesh_uv_commit` (writes `UV_MeshQuery_Candidate`, preserves geometry/weights/shape keys/
+  material slots/source UVs, hash-guarded). Headless Blender 5.3 `tests/mesh_query_blender.py` passes
+  38/38. Registry: 163 add-on + 6 proxy = 169 tools.
+- [x] **Mid-Poly PBR Phase 2 (`bake_mesh_maps` T1)** (2026-12-02, 0.4.99+,
+  [TZ_MIDPOLY_PAINTING](TZ_MIDPOLY_PAINTING.md)). Added `tools/bake_maps.py` and
+  `tools/bake_maps_worker.py`: durable FIFO `render_jobs` child-Blender Cycles baker (`writer`/`admin`,
+  S3 lease, MCP `bake-*` task support, cancellable) keeping the live scene untouched. Bakes
+  `curvature` (`approximation: true`), `ao`, `ws_normal`, `position`, `thickness`
+  (`approximation: true`), `ts_normal`, `pbr_base_color`, `pbr_roughness`, `pbr_metallic` to linear
+  `PNG16`/`PNG8`/`EXR` with `sha256` and `pixel_stats`. Headless Blender 5.3
+  `tests/bake_maps_blender.py` passes 25/25. Registry: 164 add-on + 6 proxy = 170 tools.
 - [ ] **BAB-47 Migrate old native tests to S3 leases [P2].** `r1_blender.py`, `features_blender.py`,
   `operations_blender.py`, `script_policy_blender.py`, `viewport_headless.py`,
   `smoke_blender.py`, `materials_blender.py`, `material_layers_blender.py`,

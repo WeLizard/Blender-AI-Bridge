@@ -99,7 +99,7 @@ If the project has no established log, report the limitation in the task result.
 | Area | Tools |
 |---|---|
 | Orientation | `get_capabilities`, `scene_overview`, `scene_hierarchy`, `scene_graph_query`, `list_scene_meshes`, `get_object_details`, `search_documentation` |
-| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `inspect_uv_artifacts`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations` |
+| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `inspect_uv_artifacts`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations`, `mesh_snapshot`, `mesh_query`, `mesh_path_candidates`, `mesh_loop_candidates`, `mesh_uv_trial`, `mesh_uv_commit` |
 | Observation | `observe_scene`, `capture_views`, `crop_observation`, `transform_observation`, `pick_surface`, `compare_observations`, `plan_next_view`, `validate_task_result` |
 | Editing | `execute_bpy_script`, `call_addon_operator`, `list_addons`, `inspect_addon`, `set_addon_preferences`, `move_groups` |
 | Agent desk | `ws` in scripts (owner-enabled folder), `overlay_draw`, `overlay_clear`, `overlay_list`, `edit_journal` — see [tools](references/tools.md#agent-desk) |
@@ -112,8 +112,8 @@ If the project has no established log, report the limitation in the task result.
 | Moodboard | `add_moodboard_image`, `list_moodboard_images`, `inspect_moodboard_image`, `crop_moodboard_image`, `arrange_moodboard_grid`, `view_moodboard_video` |
 | Assets | `list_asset_libraries`, `list_asset_catalogs`, `search_asset_library`, `inspect_asset`, `append_library_asset` |
 | Recovery | `create_checkpoint`, `list_checkpoints`, `restore_checkpoint` |
-| Jobs | `submit_render_job`, `submit_export_job`, `describe_propbr_operation`, `submit_propbr_job`, `get_render_job`, `list_render_jobs`, `cancel_render_job` |
-| Materials | `inspect_material`, `inspect_paint_channels`, `inspect_paint_layer_stack`, `create_layered_material`, `create_procedural_material`, `set_paint_layer`, `remove_paint_layer` |
+| Jobs | `submit_render_job`, `submit_export_job`, `describe_propbr_operation`, `submit_propbr_job`, `bake_mesh_maps`, `get_render_job`, `list_render_jobs`, `cancel_render_job` |
+| Materials | `inspect_material`, `inspect_paint_channels`, `inspect_paint_layer_stack`, `create_layered_material`, `create_procedural_material`, `set_paint_layer`, `remove_paint_layer`, `pbr_validate`, `rebuild_pbr_from_source` |
 | Proxy / instances | `bridge_list_instances`, `bridge_select_instance`, `bridge_release_instance`, `bridge_pin_scene`, `bridge_release_scene` |
 | ComfyUI | `analyze_reference`, `segment_reference`, `comfy_queue`, `submit_comfy_workflow`, `get_comfy_job`, `cancel_comfy_job`, `list_comfy_templates`, `submit_comfy_template` |
 | Export | `export_scene` |

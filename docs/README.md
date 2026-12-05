@@ -4,7 +4,7 @@ This is the entry point for the documentation system. It connects the quick star
 the full user/agent guide, the canonical agent skill, the architecture, development
 and release rules, and the known gaps.
 
-**Development candidate:** 0.4.99 · 161 declared tools (155 add-on + 6 proxy) · Blender 5.2.x LTS. Retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification. Normal-profile activation remains separate. Historical Phase C qualification belongs to 0.4.87.
+**Development candidate:** 0.4.99 · 170 declared tools (164 add-on + 6 proxy) · Blender 5.2.x LTS. Retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification. Normal-profile activation remains separate. Historical Phase C qualification belongs to 0.4.87.
 
 Current public portable runner: 31 explicit modules (25 core + 6 extra); see [DEVELOPMENT](DEVELOPMENT.md) for scope and invocation.
 
@@ -43,7 +43,7 @@ flowchart LR
     C --> P[stdio proxy]
     P -->|localhost HTTP + bearer token| B[Blender AI Bridge add-on]
     B --> E[Main-thread execution queue]
-    E --> T[155 add-on tools]
+    E --> T[164 add-on tools]
     T --> O[Observation contract + registry]
     T --> S[Blender scene]
     T --> F[Local ComfyUI]
