@@ -16,3 +16,7 @@ dist/
 *.blend
 *.blend1
 *.zip
+
+# Local safety snapshots and research dumps (kept on disk, never shipped)
+data/
+docs/research/
