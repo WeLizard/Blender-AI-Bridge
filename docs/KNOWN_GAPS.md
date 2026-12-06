@@ -128,7 +128,12 @@ items is queued in [TASKS](TASKS.md).
   idempotent `BAB_REBUILT_PBR` node group. Procedural outputs are for Cycles/lookdev and
   must be baked before glTF/GLB or Unity export (`M-07`). Verified in Blender 5.3
   headless `tests/pbr_midpoly_blender.py` (26/26 checks, including Cycles CPU `EMIT` bake
-  of Roughness and binary Metallic).
+  of Roughness and binary Metallic). Limits: the profile numbers (`metal_threshold=0.72`,
+  `roughness_min_std=0.02`, `albedo_out_warn=0.02`, `noise_scale=45.0`, `bump_distance=0.002`,
+  `bevel_radius=0.004`, `normal_strength_max=0.45`) were tuned on one known Neiri costume, so a
+  uniform leather strap with metal hardware reads as metal, and a clean uniform material is
+  reported as needing noise. Validation is technical plus plausibility only; it is not an artistic
+  verdict (BAB-56, [audit](audits/2026-12-06-meshquery/README.md)).
 - MeshQuery UV-seam vertical slice (`GEO-08`, `tools/mesh_query.py` +
   `tools/mesh_query_unwrap_worker.py`): `mesh_snapshot` (read-only Object/Edit Mode
   in-memory SQLite edge/face index, separate `topology_hash`/`geometry_hash`/`uv_hash`/
@@ -141,7 +146,13 @@ items is queued in [TASKS](TASKS.md).
   Blender unwrap + Jacobian/overlap QA, `failed_candidate` gates, baseline delta), and
   `mesh_uv_commit` (S3-leased guarded commit to `UV_MeshQuery_Candidate` preserving geometry,
   weights, shape keys, material slots and source UVs). Verified in Blender 5.3 headless
-  `tests/mesh_query_blender.py` (38/38 checks).
+  `tests/mesh_query_blender.py` (38/38 checks). Limits measured by the
+  [MeshQuery audit](audits/2026-12-06-meshquery/README.md) (2026-12-06, Blender 4.3.2): part labels
+  derive from material names, sculpt face sets or component numbers with hardcoded confidence, the
+  snapshot hashes carry no `material_hash`, so a material rename, a faces→slot reassignment or a
+  face-set edit leaves an old snapshot valid (BAB-54); `material_name` filters apply to
+  `target="faces"` only (BAB-53); `overlap_truncated` gates nothing, `parts_summary` stops at 40
+  without a flag and path cost omits the turn penalty above 50k edges (BAB-55).
 - Mid-Poly PBR Phase 2 (`bake_mesh_maps` T1, `tools/bake_maps.py` + `tools/bake_maps_worker.py`):
   `writer`/`admin` S3-leased durable Cycles bake job running on a temp snapshot in `render_jobs`
   FIFO queue (supports `get_render_job` / `list_render_jobs` / `cancel_render_job` and MCP
@@ -424,6 +435,16 @@ Opt-in family coordination is implemented for participating Bridge workers and v
   `ui_call_status` covers in-process action receipts only.
 - Promptable SAM3 inside `analyze_reference`; use `segment_reference`.
 - That `execute_bpy_script` is a hostile-code sandbox.
+- That MeshQuery recognizes parts of an unlabeled model: `part_label` comes from material names,
+  face sets or component numbers at a hardcoded confidence, and a snapshot keeps answering the old
+  label after a rename or a faces→slot edit (BAB-54). See the
+  [MeshQuery audit](audits/2026-12-06-meshquery/README.md).
+- That every `mesh_query` filter is honored: `material_name` only affects `target="faces"`
+  (BAB-53).
+- That `policy_cost` is complete on meshes above 50k edges: the turn penalty is skipped there
+  (BAB-55).
+- That the `pbr_validate` profile thresholds are properties of materials: they are one Neiri
+  costume's tuning, and brightness is not metal (BAB-56).
 - Absolute metric depth read off the depth image alone; the metric bounds live in the pass
   `detail`, and AO on an isolated object carries no occlusion information by construction.
 
