@@ -1,0 +1,25 @@
+{
+  "command": [
+    "/usr/bin/blender",
+    "--background",
+    "--factory-startup",
+    "--disable-autoexec",
+    "--python-exit-code",
+    "1",
+    "--python",
+    "/workspace/scratch/2729fa2f4ef3/meshquery_audit/Blender-AI-Bridge/tests/mesh_query_blender.py"
+  ],
+  "exit_code": 0,
+  "seconds": 6.23,
+  "log": "/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/mesh_query_blender.log",
+  "env_isolation": {
+    "BLENDER_AI_BRIDGE_SLOT_ROOT": "/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/slots",
+    "BLENDER_AI_BRIDGE_CANDIDATE_ROOT": "/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/candidates",
+    "BLENDER_AI_BRIDGE_DISCOVERY_DIR": "/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/discovery",
+    "BLENDER_USER_EXTENSIONS": "/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/extensions",
+    "BLENDER_USER_CONFIG": "/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/config",
+    "BLENDER_USER_SCRIPTS": "/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/scripts",
+    "BLENDER_USER_DATAFILES": "/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/datafiles",
+    "BLENDER_AI_BRIDGE_OPERATIONS_LOG": "/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/operations.jsonl"
+  }
+}

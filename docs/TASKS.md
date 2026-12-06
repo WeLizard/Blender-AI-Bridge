@@ -23,6 +23,11 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   them in the owner's loaded profile is a session-boundary owner action.
 - [!] **BAB-03 Observer native acceptance.** Blender/GPU runtime, add-on installation and
   external MCP-client acceptance of Observer 0.2 are still unperformed.
+- [!] **BAB-64 Decisions gating the S4 audit follow-up.** Three are the owner's, not the agent's:
+  whether `docs/MIGRATION_2026-11-04.md` (a record of where directories were physically moved) is
+  exempt from the BAB-62 path sweep or scrubbed too; whether TZ §8 sources become public URLs or a
+  narrow `.gitignore` exception; and whether code work starts on BAB-53/BAB-54/BAB-55 now or after
+  the region contract (BAB-57) is read.
 
 ## R1 — scene revision
 
@@ -219,6 +224,10 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   (idempotent `BAB_REBUILT_PBR` group preserving Base Color/UVs and clamping optional Normal Map;
   Cycles/lookdev only until baked for glTF/Unity). Headless Blender 5.3 `pbr_midpoly_blender.py`
   passes 26/26 (including Cycles CPU `EMIT` bake cross-check). Registry: 157 add-on + 6 proxy = 163 tools.
+  Limitations (same audit): the profile numbers are calibrated on one known Neiri costume, not
+  measured properties of materials — `metal_threshold=0.72` reads albedo brightness as metal, and
+  `roughness_min_std=0.02` forces noise onto an already uniform correct material
+  (`tools/pbr_midpoly.py:39`, `:49`, `:1539-1553`). See BAB-56.
 - [x] **MeshQuery UV-seam vertical slice (`GEO-08`)** (2026-12-02, 0.4.99+). Added
   `tools/mesh_query.py` and `tools/mesh_query_unwrap_worker.py`: `mesh_snapshot`, `mesh_query`
   (parameterized in-memory SQLite over Object/Edit Mode mesh, part provenance), `mesh_path_candidates`,
@@ -229,6 +238,13 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   S3-leased `mesh_uv_commit` (writes `UV_MeshQuery_Candidate`, preserves geometry/weights/shape keys/
   material slots/source UVs, hash-guarded). Headless Blender 5.3 `tests/mesh_query_blender.py` passes
   38/38. Registry: 163 add-on + 6 proxy = 169 tools.
+  Limitations (MeshQuery audit 2026-12-06, [report](audits/2026-12-06-meshquery/README.md)):
+  the slice was verified for seam/UV planning, not for part recognition. `material_name` is
+  silently dropped outside `target="faces"` (BAB-53), `mesh_snapshot` hashes only
+  topology/geometry/uv/transform/seam so a material rename or face-set edit keeps an old
+  `part_label` valid (BAB-54), `overlap_truncated` is computed but gates nothing,
+  `parts_summary[:40]` truncates without a flag and `policy_cost` omits the turn penalty above
+  50k edges (BAB-55).
 - [x] **Mid-Poly PBR Phase 2 (`bake_mesh_maps` T1)** (2026-12-02, 0.4.99+,
   [TZ_MIDPOLY_PAINTING](TZ_MIDPOLY_PAINTING.md)). Added `tools/bake_maps.py` and
   `tools/bake_maps_worker.py`: durable FIFO `render_jobs` child-Blender Cycles baker (`writer`/`admin`,
@@ -237,6 +253,8 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   (`approximation: true`), `ts_normal`, `pbr_base_color`, `pbr_roughness`, `pbr_metallic` to linear
   `PNG16`/`PNG8`/`EXR` with `sha256` and `pixel_stats`. Headless Blender 5.3
   `tests/bake_maps_blender.py` passes 25/25. Registry: 164 add-on + 6 proxy = 170 tools.
+  Limitation (same audit): the baker is verified by hashes and pixel statistics, not by whether the
+  baked set reads correctly on an asset nobody labeled — that claim belongs to BAB-57.
 - [ ] **BAB-47 Migrate old native tests to S3 leases [P2].** `r1_blender.py`, `features_blender.py`,
   `operations_blender.py`, `script_policy_blender.py`, `viewport_headless.py`,
   `smoke_blender.py`, `materials_blender.py`, `material_layers_blender.py`,
@@ -253,6 +271,98 @@ roadmap stage is in brackets. Order inside a section is not a priority.
 - [x] **BAB-52 ProPBR local jobs** (2026-12-04). Optional owner-configured worker in
   the Bridge FIFO. Inspect, Scan, Bake, Audit and Seams from the Blender panel or
   MCP, with pinned inputs, retained jobs and no source or scene writes.
+
+## S4 — MeshQuery semantic audit (2026-12-06)
+
+Report and reproducible evidence: [docs/audits/2026-12-06-meshquery](audits/2026-12-06-meshquery/README.md)
+(head `b27bf0b`, report sha256 `90e6f95541bcf16e777ae04b60d23a69899456ad5b4bf5be0ea58dacd0f52b54`).
+The tests passed 38/38 and the defects below were reproduced, so the integration is real and the
+goal is not: an agent still cannot reliably name a part of an unlabeled model, bound it to an
+exact surface region and edit only that. The nearest goal these items serve is the audit's route
+"unlabeled model → observations → found part → exact surface region → reviewed preview → change
+only that region". Thresholds that have no measured baseline are written as "fixed at closing"
+instead of invented.
+
+- [ ] **BAB-53 Filters never silently drop [P0].** `material_name` is applied only in the
+  `target="faces"` branch (`tools/mesh_query.py:1333` vs `:1387-1391`), so an edge or path query
+  with a material filter answers as if the filter were absent. Either support it on every target
+  or reject the call with `INVALID_INPUT` naming the filter. — how to verify: a `target × filter`
+  matrix in `tests/mesh_query_blender.py` where every unsupported pair returns an error with text,
+  plus the audit case (`repro/semantic_regression_probe.py`, `edge_material_filter`) flipped from
+  `bug_reproduced: true` to a passing assertion.
+- [ ] **BAB-54 Semantic metadata is part of snapshot freshness [P0].**
+  `_hash_topology_geometry` (`tools/mesh_query.py:80`, keys at `:105-119`) hashes
+  topology/geometry/uv/transform/seam only, so `STALE_SNAPSHOT` (`:329-331`, commit gates
+  `:2480-2491`) ignores a material rename, a faces→slot reassignment and a sculpt face-set edit;
+  the stale snapshot keeps returning the old `part_label`, which is derived from the material name.
+  Add a `material_hash`, compare it where topology is compared, and report `part_origin`,
+  `part_confidence` and `stale_fields` in provenance. — how to verify: the three reproduced
+  regressions (material_rename, material_reassignment, face_set) change the hash and refuse the
+  stale snapshot in `tests/mesh_query_blender.py`.
+- [ ] **BAB-55 Report limits and real costs instead of hiding them [P0].** Above
+  `MAX_PATH_EDGES_FOR_TURN = 50000` (`:45`, used at `:1757`) the turn penalty is skipped, so
+  `policy_cost` (`:1785-1792`) understates any route that needs a turn; `overlap_truncated`
+  (`:1081`) is computed and never used; `parts_summary[:40]` (`:1210`) truncates silently. Publish
+  a turn-inclusive cost with a `turn_cost_omitted` flag, and surface every limit as
+  `truncated`/`limit_hit` that validation gates actually read. — how to verify: on a grid above
+  50k edges the published cost equals a re-summed cost; above 40 parts the answer carries
+  `parts_truncated: true`.
+- [ ] **BAB-56 PBR gates derived from input statistics [P0].** `metal_threshold=0.72`
+  (`tools/pbr_midpoly.py:1539`, schema default `:1660`) decides metal from albedo brightness, and
+  `roughness_min_std: 0.02` (`:49`) with `noise_scale=45.0` (`:1544`) demands noise even when the
+  source is uniform and correct; `bump_distance`/`bevel_radius`/`normal_strength_max`
+  (`:1549-1553`) are one costume's tuning presented as rules, which contradicts
+  [TZ_MIDPOLY_PAINTING](TZ_MIDPOLY_PAINTING.md) §3. Derive the decision from evidence
+  (annotation, specular channel, owner confirmation), warn instead of blocking on uniform input,
+  and return the numbers actually used. — how to verify: fixtures skin / skin+hardware / steel /
+  aluminium in `tests/pbr_midpoly_blender.py`; the strap case no longer resolves to `metal=1`.
+- [ ] **BAB-57 Region contract before new code [P0].** Adopt the audit's §5 contract as the shape
+  of a semantic region: stable `region_id`, name and synonyms, parent part, side, adjacency;
+  object/source mesh/snapshot with revisions and raw-vs-evaluated stated; face IDs plus boundary
+  edges plus barycentric coordinates; UV/UDIM texel mask for boundaries that cross a face (one
+  identifier type cannot serve both painting and seam-cutting); the observations used, visibility
+  and coverage, confirmed versus assumed area; provenance per result; uncertainty where unknown is
+  never 1.0; preview and the operation's allowed region and protected neighbours. — how to verify:
+  accepted schema in docs plus a serialized example before any recognizer exists.
+- [ ] **BAB-58 Acceptance that tests the user goal [P0].** Use the original Neiri as the
+  regression asset, then independent models with anonymized object and material names, different
+  topology and scale, so the test cannot read hints. Tasks: "show every fingernail, leave the skin
+  unselected", "select the stocking's top edge and the adjacent cloth, separate from the thigh",
+  "the underside of the left shoe, not the upper or the heel", "find the dress where the tail
+  exits and show what the tail covers", "select the rubber grip and its boundary with the metal".
+  Measure meaning, mask IoU with boundary error separately for large and tiny parts, write
+  precision inside the allowed region, observability of hidden and uncovered area, consistency
+  across cameras, freshness after mesh/UV/material/pose edits, and behavior with no backend or a
+  timeout. Fixture, real backend and full agent scenario are three separate results. — how to
+  verify: all three published per part class; the boundary-error threshold is fixed together with
+  the reference masks, before the run, not afterwards.
+- [ ] **BAB-59 Extend observations and surface binding [P1].** Exact object/face/vertex IDs,
+  depth and coordinate transforms, verified channels, close-ups for occluded areas and correct
+  revisions, so evidence can be projected onto the source surface instead of guessed. — how to
+  verify: evaluated→source mapping is reported with its error and is never claimed exact.
+- [ ] **BAB-60 Cut the schema actually delivered to the model [P1].** 161 440 characters of tool
+  JSON was measured in characters, not tokens. Load schemas per domain with
+  `load_tool_schemas`, keep the full set reachable, and measure the real context saving. — how to
+  verify: token counts before/after in one named client, MCP version compatibility kept, every
+  feature still reachable.
+- [ ] **BAB-61 Skill loop and workflow by verifiable preconditions [P1].**
+  `skills/blender-ai-bridge/SKILL.md:66` puts `execute_bpy_script` in the core loop and
+  `mesh_query` only in the inspect row (`:102`, `:104`), which is why agents keep writing
+  one-off Python (audit §11). Add a region route (snapshot → `mesh_query` → path/loop candidates →
+  `mesh_uv_trial` → `overlay_draw`), keep raw script for what no typed tool covers, replace "two
+  mandatory tweaks" with stop criteria, and gate stages on preconditions. — how to verify:
+  `tests/skill_check.py` green and a BAB-58 run where the part task produces no self-written
+  `.py`.
+- [ ] **BAB-62 Documentation and bibliography hygiene [P2].** TZ T8 acceptance
+  ("`grep -r \"F:\\Projects\" docs README.md` empty") is not met: `README.md:78`,
+  `docs/MIGRATION_2026-11-04.md:3,4,6`, `docs/NEXT_STAGE_TOOLS_2026-11-21.md:3`, 9 lines in
+  `docs/DEVELOPMENT.md` and machine paths in 14 tracked scripts. Also `b27bf0b` gitignored
+  `docs/research/`, so the sources cited by TZ §8 resolve only on the owner's machine.
+  — how to verify: agreed sweep scope is empty, TZ §8 links resolve from a fresh clone,
+  `docs_check.py` green.
+- [ ] **BAB-63 Full MeshQuery UV planning [P2, separate goal].** Multi-island planning,
+  UDIM/mirrored cases and texel-density allocation beyond the seam vertical slice. Tracked here so
+  it is not confused with semantic recognition. — how to verify: its own acceptance sheet.
 
 ## Vision audit registry (2026-11-20)
 

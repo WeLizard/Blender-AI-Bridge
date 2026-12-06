@@ -1,0 +1,1202 @@
+{
+  "audit_date_local": "2026-12-06",
+  "timezone": "Europe/Berlin",
+  "repository": {
+    "url": "https://github.com/WeLizard/Blender-AI-Bridge",
+    "head": "b27bf0b9521b23536f2163b01e90138fdf77b33d",
+    "branch": "main",
+    "declared_version": "0.4.101",
+    "working_tree_clean_at_finish": true
+  },
+  "scope": {
+    "read_only_repository": true,
+    "user_source_sha256_unchanged": true,
+    "user_source_saved": false,
+    "external_user_windows_runtime_verified": false,
+    "external_mcp_transport_tested": false,
+    "blender_version": "4.3.2"
+  },
+  "test_summary": {
+    "existing_mesh_query_test_pass_count": 38,
+    "existing_mesh_query_test_total": 38,
+    "addon_tools": 167,
+    "proxy_tools": 6,
+    "total_tools": 173,
+    "schema_json_characters": 161440,
+    "schema_tokens_measured": false
+  },
+  "neyri_summary": {
+    "active_meshes": 16,
+    "triangles": 38186,
+    "quads": 0,
+    "parts": 17,
+    "part_origins": [
+      "material_slot"
+    ],
+    "part_confidences": [
+      0.5
+    ],
+    "snapshot_seconds_sum": 1.8201,
+    "source_sha256_at_finish": "9f071c0da7c1adbd0d3a7935173c08e474af14ee9948dc23cfbba17d7d4e23c3"
+  },
+  "confirmed_regressions": {
+    "head": "b27bf0b9521b23536f2163b01e90138fdf77b33d",
+    "blender": "4.3.2",
+    "scene": "synthetic two adjacent quads; no user scene opened or saved",
+    "edge_material_filter": {
+      "edges_absent_material": {
+        "total_matched": 7,
+        "ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "warnings": []
+      },
+      "faces_control": {
+        "total_matched": 0,
+        "ids": [],
+        "warnings": []
+      },
+      "bug_reproduced": true
+    },
+    "material_rename_stale": {
+      "old_label_query": {
+        "total_matched": 2,
+        "ids": [
+          0,
+          1
+        ],
+        "warnings": []
+      },
+      "new_name_old_snapshot": {
+        "total_matched": 0,
+        "ids": [],
+        "warnings": []
+      },
+      "new_name_fresh_snapshot": {
+        "total_matched": 2,
+        "ids": [
+          0,
+          1
+        ],
+        "warnings": []
+      },
+      "all_snapshot_hashes_equal": true,
+      "bug_reproduced": true
+    },
+    "material_reassignment_stale": {
+      "slot_old_snapshot": {
+        "total_matched": 0,
+        "ids": [],
+        "warnings": []
+      },
+      "slot_fresh_snapshot": {
+        "total_matched": 1,
+        "ids": [
+          0
+        ],
+        "warnings": []
+      },
+      "boundary_old_snapshot": {
+        "total_matched": 0,
+        "ids": [],
+        "warnings": []
+      },
+      "boundary_fresh_snapshot": {
+        "total_matched": 1,
+        "ids": [
+          2
+        ],
+        "warnings": []
+      },
+      "all_snapshot_hashes_equal": true,
+      "bug_reproduced": true
+    },
+    "face_set_stale": {
+      "old_snapshot": {
+        "total_matched": 0,
+        "ids": [],
+        "warnings": []
+      },
+      "fresh_snapshot": {
+        "total_matched": 1,
+        "ids": [
+          1
+        ],
+        "warnings": []
+      },
+      "all_snapshot_hashes_equal": true,
+      "bug_reproduced": true
+    },
+    "all_targeted_bugs_reproduced": true
+  },
+  "registry_inventory": {
+    "blender": "4.3.2",
+    "addon_count": 167,
+    "proxy_count": 6,
+    "all_names": [
+      "add_moodboard_image",
+      "add_rule",
+      "analyze_reference",
+      "append_library_asset",
+      "arrange_moodboard_grid",
+      "assign_asset_catalog",
+      "bake_mesh_maps",
+      "bridge_call_status",
+      "bridge_clients",
+      "bridge_list_instances",
+      "bridge_pin_scene",
+      "bridge_release_instance",
+      "bridge_release_scene",
+      "bridge_select_instance",
+      "call_addon_operator",
+      "cancel_comfy_job",
+      "cancel_render_job",
+      "candidate_accept",
+      "candidate_cancel",
+      "candidate_inspect",
+      "candidate_list",
+      "candidate_status",
+      "candidate_translate",
+      "capture_views",
+      "check_weights",
+      "cleanup_scene_copy",
+      "clear_operations",
+      "comfy_queue",
+      "compare_observations",
+      "create_checkpoint",
+      "create_layered_material",
+      "create_procedural_material",
+      "create_scene",
+      "crop_moodboard_image",
+      "crop_observation",
+      "describe_propbr_operation",
+      "edit_journal",
+      "execute_bpy_script",
+      "export_scene",
+      "garment_penetration",
+      "get_capabilities",
+      "get_comfy_job",
+      "get_object_details",
+      "get_operation",
+      "get_render_job",
+      "import_terrain_asset",
+      "inspect_addon",
+      "inspect_animation",
+      "inspect_api",
+      "inspect_assembly",
+      "inspect_asset",
+      "inspect_bone_weight_zone",
+      "inspect_character_source",
+      "inspect_deformation",
+      "inspect_evaluated_mesh",
+      "inspect_geometry",
+      "inspect_glb_character",
+      "inspect_material",
+      "inspect_mesh_seams",
+      "inspect_moodboard_image",
+      "inspect_node_tree",
+      "inspect_object",
+      "inspect_paint_channels",
+      "inspect_paint_layer_stack",
+      "inspect_rig",
+      "inspect_scene",
+      "inspect_spatial_constraints",
+      "inspect_uv_artifacts",
+      "inspect_uv_map",
+      "inspect_uv_metrics",
+      "inspect_uv_overlap",
+      "inspect_vertex_weights",
+      "inspect_weight_asymmetry",
+      "list_addons",
+      "list_asset_catalogs",
+      "list_asset_libraries",
+      "list_checkpoints",
+      "list_comfy_templates",
+      "list_moodboard_images",
+      "list_observations",
+      "list_operations",
+      "list_paint_projects",
+      "list_recent_projects",
+      "list_render_jobs",
+      "list_rules",
+      "list_scene_meshes",
+      "list_scenes",
+      "list_terrain_assets",
+      "load_paint_project",
+      "measure_geometry",
+      "measure_groups",
+      "mesh_loop_candidates",
+      "mesh_path_candidates",
+      "mesh_query",
+      "mesh_snapshot",
+      "mesh_uv_commit",
+      "mesh_uv_trial",
+      "move_groups",
+      "observe_scene",
+      "observe_write_context",
+      "open_recent_project",
+      "operation_history_summary",
+      "operations_for_object",
+      "overlay_clear",
+      "overlay_draw",
+      "overlay_list",
+      "pbr_validate",
+      "pick_surface",
+      "place_camera",
+      "plan_next_view",
+      "prune_operations",
+      "rebuild_pbr_from_source",
+      "recovery_apply",
+      "recovery_preview",
+      "reload_bridge",
+      "remove_paint_layer",
+      "remove_paint_project",
+      "remove_rule",
+      "render_diagnostic_pass",
+      "render_scene_image",
+      "render_viewport",
+      "render_views",
+      "restore_checkpoint",
+      "rig_studio_command",
+      "rig_studio_contract",
+      "save_paint_project",
+      "save_scene_copy",
+      "scene_graph_query",
+      "scene_hierarchy",
+      "scene_overview",
+      "search_asset_library",
+      "search_documentation",
+      "segment_reference",
+      "set_addon_preferences",
+      "set_operation_lease",
+      "set_paint_layer",
+      "slot_close",
+      "slot_heartbeat",
+      "slot_job_cancel",
+      "slot_job_cleanup",
+      "slot_job_status",
+      "slot_list",
+      "slot_measure",
+      "slot_open",
+      "slot_publish",
+      "slot_set_pose",
+      "slot_set_shape_keys",
+      "slot_set_visibility",
+      "slot_transform",
+      "submit_comfy_template",
+      "submit_comfy_workflow",
+      "submit_export_job",
+      "submit_propbr_job",
+      "submit_render_job",
+      "switch_scene",
+      "transfer_weights_robust",
+      "transform_observation",
+      "ui_act",
+      "ui_call_status",
+      "ui_context",
+      "ui_observe",
+      "update_rule",
+      "validate_task_result",
+      "verify_geometry",
+      "view_image",
+      "view_moodboard_video",
+      "viewport_frame",
+      "viewport_navigate",
+      "viewport_state",
+      "write_lease_acquire",
+      "write_lease_release",
+      "write_lease_renew",
+      "write_lease_status"
+    ],
+    "schema_json_characters": 161440
+  },
+  "neyri_snapshot_probe": {
+    "blender": "4.3.2",
+    "source": "/workspace/scratch/2729fa2f4ef3/upload/minimaxtest_32572_autosave.glb",
+    "sha256": "9f071c0da7c1adbd0d3a7935173c08e474af14ee9948dc23cfbba17d7d4e23c3",
+    "annotations_supplied": false,
+    "scene_saved": false,
+    "objects": [
+      {
+        "name": "a93fda57_d2dd_4a37_b639_464cca24bd08.001",
+        "seconds": 0.107,
+        "error": false,
+        "counts": {
+          "verts": 1584,
+          "edges": 4722,
+          "faces": 3140,
+          "quads": 0,
+          "tris": 3140,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 2,
+          "current_seam_edges": 0,
+          "charts": 2
+        },
+        "parts": [
+          {
+            "part_label": "mat:a93fda57_d2dd_4a37_b639_464cca24bd08.001",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 3140,
+            "world_area": 0.025687,
+            "component_ids": [
+              0,
+              1
+            ],
+            "materials": [
+              "a93fda57_d2dd_4a37_b639_464cca24bd08.001"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.4248,
+            -0.0643,
+            0.7561
+          ],
+          "max": [
+            0.4248,
+            -0.0042,
+            0.8059
+          ],
+          "diagonal": 0.85311
+        },
+        "errors": []
+      },
+      {
+        "name": "cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.001",
+        "seconds": 0.5635,
+        "error": false,
+        "counts": {
+          "verts": 6140,
+          "edges": 17652,
+          "faces": 11520,
+          "quads": 0,
+          "tris": 11520,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 8,
+          "current_seam_edges": 0,
+          "charts": 8
+        },
+        "parts": [
+          {
+            "part_label": "mat:M_Neiri_Costume",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 11520,
+            "world_area": 0.23487,
+            "component_ids": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "materials": [
+              "M_Neiri_Costume"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.3197,
+            -0.1449,
+            0.5297
+          ],
+          "max": [
+            0.3197,
+            0.0345,
+            0.8623
+          ],
+          "diagonal": 0.74276
+        },
+        "errors": []
+      },
+      {
+        "name": "cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.002",
+        "seconds": 0.6744,
+        "error": false,
+        "counts": {
+          "verts": 7163,
+          "edges": 20218,
+          "faces": 13072,
+          "quads": 0,
+          "tris": 13072,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 19,
+          "current_seam_edges": 0,
+          "charts": 19
+        },
+        "parts": [
+          {
+            "part_label": "mat:M_Neiri_Costume.001",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 13072,
+            "world_area": 0.305526,
+            "component_ids": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18
+            ],
+            "materials": [
+              "M_Neiri_Costume.001"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.1146,
+            -0.1226,
+            -0.0011
+          ],
+          "max": [
+            0.1146,
+            0.032,
+            0.6389
+          ],
+          "diagonal": 0.69721
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.002",
+        "seconds": 0.0353,
+        "error": false,
+        "counts": {
+          "verts": 502,
+          "edges": 1368,
+          "faces": 867,
+          "quads": 0,
+          "tris": 867,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 1,
+          "current_seam_edges": 0,
+          "charts": 1
+        },
+        "parts": [
+          {
+            "part_label": "mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 867,
+            "world_area": 0.004323,
+            "component_ids": [
+              0
+            ],
+            "materials": [
+              "cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0359,
+            -0.1019,
+            0.916
+          ],
+          "max": [
+            0.035,
+            -0.0711,
+            0.9766
+          ],
+          "diagonal": 0.09817
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.003",
+        "seconds": 0.223,
+        "error": false,
+        "counts": {
+          "verts": 3054,
+          "edges": 8845,
+          "faces": 5802,
+          "quads": 0,
+          "tris": 5802,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 22,
+          "current_seam_edges": 0,
+          "charts": 22
+        },
+        "parts": [
+          {
+            "part_label": "mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 5543,
+            "world_area": 0.237206,
+            "component_ids": [
+              0,
+              1,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20
+            ],
+            "materials": [
+              "cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3"
+            ]
+          },
+          {
+            "part_label": "mat:a93fda57_d2dd_4a37_b639_464cca24bd08",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 259,
+            "world_area": 0.002864,
+            "component_ids": [
+              2,
+              3,
+              21
+            ],
+            "materials": [
+              "a93fda57_d2dd_4a37_b639_464cca24bd08"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.139,
+            -0.0633,
+            0.6014
+          ],
+          "max": [
+            0.1365,
+            0.0911,
+            0.9932
+          ],
+          "diagonal": 0.50324
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.004",
+        "seconds": 0.0152,
+        "error": false,
+        "counts": {
+          "verts": 211,
+          "edges": 590,
+          "faces": 380,
+          "quads": 0,
+          "tris": 380,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 1,
+          "current_seam_edges": 0,
+          "charts": 1
+        },
+        "parts": [
+          {
+            "part_label": "mat:M_Neiri_Horn",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 380,
+            "world_area": 0.003974,
+            "component_ids": [
+              0
+            ],
+            "materials": [
+              "M_Neiri_Horn"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0603,
+            -0.0692,
+            0.9355
+          ],
+          "max": [
+            -0.0261,
+            -0.0293,
+            0.9988
+          ],
+          "diagonal": 0.08222
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.005",
+        "seconds": 0.031,
+        "error": false,
+        "counts": {
+          "verts": 429,
+          "edges": 1196,
+          "faces": 768,
+          "quads": 0,
+          "tris": 768,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 1,
+          "current_seam_edges": 0,
+          "charts": 1
+        },
+        "parts": [
+          {
+            "part_label": "mat:M_Neiri_Earring",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 768,
+            "world_area": 0.00017,
+            "component_ids": [
+              0
+            ],
+            "materials": [
+              "M_Neiri_Earring"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0581,
+            -0.0425,
+            0.8928
+          ],
+          "max": [
+            -0.0503,
+            -0.0335,
+            0.9024
+          ],
+          "diagonal": 0.01526
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.007",
+        "seconds": 0.0052,
+        "error": false,
+        "counts": {
+          "verts": 92,
+          "edges": 214,
+          "faces": 124,
+          "quads": 0,
+          "tris": 124,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 2,
+          "current_seam_edges": 0,
+          "charts": 2
+        },
+        "parts": [
+          {
+            "part_label": "mat:M_Neiri_TailTip",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 124,
+            "world_area": 0.005274,
+            "component_ids": [
+              0,
+              1
+            ],
+            "materials": [
+              "M_Neiri_TailTip"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0333,
+            0.0882,
+            0.2032
+          ],
+          "max": [
+            0.0336,
+            0.1255,
+            0.277
+          ],
+          "diagonal": 0.1064
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.008",
+        "seconds": 0.009,
+        "error": false,
+        "counts": {
+          "verts": 106,
+          "edges": 300,
+          "faces": 197,
+          "quads": 0,
+          "tris": 197,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 3,
+          "current_seam_edges": 0,
+          "charts": 3
+        },
+        "parts": [
+          {
+            "part_label": "mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 197,
+            "world_area": 0.008,
+            "component_ids": [
+              0,
+              1,
+              2
+            ],
+            "materials": [
+              "cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0765,
+            -0.0266,
+            0.6263
+          ],
+          "max": [
+            -0.0354,
+            0.0398,
+            0.9189
+          ],
+          "diagonal": 0.30286
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.009",
+        "seconds": 0.016,
+        "error": false,
+        "counts": {
+          "verts": 211,
+          "edges": 590,
+          "faces": 380,
+          "quads": 0,
+          "tris": 380,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 1,
+          "current_seam_edges": 0,
+          "charts": 1
+        },
+        "parts": [
+          {
+            "part_label": "mat:M_Neiri_Horn",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 380,
+            "world_area": 0.003962,
+            "component_ids": [
+              0
+            ],
+            "materials": [
+              "M_Neiri_Horn"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            0.0261,
+            -0.0692,
+            0.9355
+          ],
+          "max": [
+            0.0603,
+            -0.0293,
+            0.9986
+          ],
+          "diagonal": 0.08211
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.011",
+        "seconds": 0.0959,
+        "error": false,
+        "counts": {
+          "verts": 429,
+          "edges": 1196,
+          "faces": 768,
+          "quads": 0,
+          "tris": 768,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 1,
+          "current_seam_edges": 0,
+          "charts": 1
+        },
+        "parts": [
+          {
+            "part_label": "mat:M_Neiri_Earring",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 768,
+            "world_area": 0.000151,
+            "component_ids": [
+              0
+            ],
+            "materials": [
+              "M_Neiri_Earring"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            0.0495,
+            -0.0454,
+            0.8913
+          ],
+          "max": [
+            0.0545,
+            -0.0357,
+            0.9007
+          ],
+          "diagonal": 0.01439
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.012",
+        "seconds": 0.0093,
+        "error": false,
+        "counts": {
+          "verts": 133,
+          "edges": 392,
+          "faces": 260,
+          "quads": 0,
+          "tris": 260,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 1,
+          "current_seam_edges": 0,
+          "charts": 1
+        },
+        "parts": [
+          {
+            "part_label": "mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 260,
+            "world_area": 0.023172,
+            "component_ids": [
+              0
+            ],
+            "materials": [
+              "cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0154,
+            -0.0149,
+            0.6004
+          ],
+          "max": [
+            0.0286,
+            0.0769,
+            0.9238
+          ],
+          "diagonal": 0.33905
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.013",
+        "seconds": 0.0065,
+        "error": false,
+        "counts": {
+          "verts": 103,
+          "edges": 303,
+          "faces": 201,
+          "quads": 0,
+          "tris": 201,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 1,
+          "current_seam_edges": 0,
+          "charts": 1
+        },
+        "parts": [
+          {
+            "part_label": "mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 201,
+            "world_area": 0.00793,
+            "component_ids": [
+              0
+            ],
+            "materials": [
+              "cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            0.0344,
+            -0.0266,
+            0.6253
+          ],
+          "max": [
+            0.0701,
+            0.0408,
+            0.9189
+          ],
+          "diagonal": 0.30334
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.014",
+        "seconds": 0.0046,
+        "error": false,
+        "counts": {
+          "verts": 54,
+          "edges": 131,
+          "faces": 83,
+          "quads": 0,
+          "tris": 83,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 5,
+          "current_seam_edges": 0,
+          "charts": 5
+        },
+        "parts": [
+          {
+            "part_label": "mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 83,
+            "world_area": 0.000182,
+            "component_ids": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ],
+            "materials": [
+              "cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            0.0642,
+            0.0178,
+            0.6331
+          ],
+          "max": [
+            0.0755,
+            0.0232,
+            0.6795
+          ],
+          "diagonal": 0.04805
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.015",
+        "seconds": 0.0115,
+        "error": false,
+        "counts": {
+          "verts": 180,
+          "edges": 483,
+          "faces": 304,
+          "quads": 0,
+          "tris": 304,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 1,
+          "current_seam_edges": 0,
+          "charts": 1
+        },
+        "parts": [
+          {
+            "part_label": "mat:M_Neiri_Tail",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 304,
+            "world_area": 0.022604,
+            "component_ids": [
+              0
+            ],
+            "materials": [
+              "M_Neiri_Tail"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0115,
+            -0.0232,
+            0.2374
+          ],
+          "max": [
+            0.0129,
+            0.1419,
+            0.6268
+          ],
+          "diagonal": 0.42362
+        },
+        "errors": []
+      },
+      {
+        "name": "SRC_succubus.016",
+        "seconds": 0.0127,
+        "error": false,
+        "counts": {
+          "verts": 254,
+          "edges": 568,
+          "faces": 320,
+          "quads": 0,
+          "tris": 320,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "components": 6,
+          "current_seam_edges": 0,
+          "charts": 6
+        },
+        "parts": [
+          {
+            "part_label": "mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3",
+            "origin": "material_slot",
+            "confidence": 0.5,
+            "face_count": 320,
+            "world_area": 0.000615,
+            "component_ids": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "materials": [
+              "cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3"
+            ]
+          }
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0457,
+            -0.0508,
+            0.8759
+          ],
+          "max": [
+            0.0457,
+            -0.0382,
+            0.8945
+          ],
+          "diagonal": 0.09414
+        },
+        "errors": []
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "relative_path": "integration_test_run/receipt.json",
+      "sha256": "0cd084cb67e3d867f616db4df4127e1fc354ed6c283977b2c034793849d49d23",
+      "size_bytes": 1360,
+      "content_utf8": "{\n  \"command\": [\n    \"/usr/bin/blender\",\n    \"--background\",\n    \"--factory-startup\",\n    \"--disable-autoexec\",\n    \"--python-exit-code\",\n    \"1\",\n    \"--python\",\n    \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/Blender-AI-Bridge/tests/mesh_query_blender.py\"\n  ],\n  \"exit_code\": 0,\n  \"seconds\": 6.23,\n  \"log\": \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/mesh_query_blender.log\",\n  \"env_isolation\": {\n    \"BLENDER_AI_BRIDGE_SLOT_ROOT\": \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/slots\",\n    \"BLENDER_AI_BRIDGE_CANDIDATE_ROOT\": \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/candidates\",\n    \"BLENDER_AI_BRIDGE_DISCOVERY_DIR\": \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/discovery\",\n    \"BLENDER_USER_EXTENSIONS\": \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/extensions\",\n    \"BLENDER_USER_CONFIG\": \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/config\",\n    \"BLENDER_USER_SCRIPTS\": \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/scripts\",\n    \"BLENDER_USER_DATAFILES\": \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/datafiles\",\n    \"BLENDER_AI_BRIDGE_OPERATIONS_LOG\": \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/operations.jsonl\"\n  }\n}"
+    },
+    {
+      "relative_path": "integration_test_run/mesh_query_blender.log",
+      "sha256": "86da5cfb194743d414c77e377a821f3ae0316e1dca17d2b2d55e29cdd9755147",
+      "size_bytes": 2788,
+      "content_utf8": "PASS tools_registered_and_manifest\nPASS reader_snapshot_ok\nPASS closed_sphere_euler_qa\nPASS reader_denied_overlay\nPASS writer_overlay_requires_lease\nPASS reader_trial_no_unwrap_ok\nPASS reader_denied_trial_unwrap\nPASS scoped_child_effect_boundary\nPASS closed_sphere_trial_fails_gates\nPASS tri_mesh_loop_non_quad_hit\nPASS torus_uncut_higher_genus\nPASS torus_one_cut_annulus\nPASS torus_two_cuts_disk_passes_unwrap\nPASS quad_pole_hit\nPASS quad_grid_boundary_hit\nPASS two_parts_and_annotations\nPASS sql_query_part_and_relz\nPASS sql_query_dihedral_buckle\nPASS sql_query_normal_dot_and_exclude_faces\nPASS cylinder_circumference_closed_loop\nPASS loop_stops_on_constraint_hit\nPASS path_avoids_forbidden_faces_and_diverse\nPASS path_visibility_routes_to_back_side\nPASS path_blocked_by_constraints\nPASS cut_cylinder_passes_with_baseline_delta\nPASS mirror_symmetric_coverage_1\nPASS edit_mode_snapshot_keeps_edit_mode\nPASS overlay_with_lease_ok\nPASS commit_refuses_edit_mode\nPASS commit_dry_run_no_mutation\nPASS commit_refuses_failed_gates\nPASS commit_succeeds_and_preserves_all\nPASS commit_refuses_existing_uv_layer\nPASS seam_ratio_scale_invariant\nPASS geometry_drift_warns_query\nPASS commit_refuses_geometry_drift\nPASS mirror_asymmetric_warning_detected\nPASS query_refuses_topology_change\n{\"passed\": 38, \"total\": 38, \"checks\": {\"tools_registered_and_manifest\": true, \"reader_snapshot_ok\": true, \"closed_sphere_euler_qa\": true, \"reader_denied_overlay\": true, \"writer_overlay_requires_lease\": true, \"reader_trial_no_unwrap_ok\": true, \"reader_denied_trial_unwrap\": true, \"scoped_child_effect_boundary\": true, \"closed_sphere_trial_fails_gates\": true, \"tri_mesh_loop_non_quad_hit\": true, \"torus_uncut_higher_genus\": true, \"torus_one_cut_annulus\": true, \"torus_two_cuts_disk_passes_unwrap\": true, \"quad_pole_hit\": true, \"quad_grid_boundary_hit\": true, \"two_parts_and_annotations\": true, \"sql_query_part_and_relz\": true, \"sql_query_dihedral_buckle\": true, \"sql_query_normal_dot_and_exclude_faces\": true, \"cylinder_circumference_closed_loop\": true, \"loop_stops_on_constraint_hit\": true, \"path_avoids_forbidden_faces_and_diverse\": true, \"path_visibility_routes_to_back_side\": true, \"path_blocked_by_constraints\": true, \"cut_cylinder_passes_with_baseline_delta\": true, \"mirror_symmetric_coverage_1\": true, \"edit_mode_snapshot_keeps_edit_mode\": true, \"overlay_with_lease_ok\": true, \"commit_refuses_edit_mode\": true, \"commit_dry_run_no_mutation\": true, \"commit_refuses_failed_gates\": true, \"commit_succeeds_and_preserves_all\": true, \"commit_refuses_existing_uv_layer\": true, \"seam_ratio_scale_invariant\": true, \"geometry_drift_warns_query\": true, \"commit_refuses_geometry_drift\": true, \"mirror_asymmetric_warning_detected\": true, \"query_refuses_topology_change\": true}}\nMESH_QUERY_OK\nBlender 4.3.2\n\nBlender quit\n"
+    },
+    {
+      "relative_path": "integration_test_run/neyri_probe.py",
+      "sha256": "05bff086cb9b1aa19e80bda99528224c06c518f945726c2b3f3d4f36489adc90",
+      "size_bytes": 1644,
+      "content_utf8": "import sys,json,time,hashlib\nfrom pathlib import Path\nrepo=Path('/workspace/scratch/2729fa2f4ef3/meshquery_audit/Blender-AI-Bridge')\nsys.path.insert(0,str(repo/'addon'))\nimport bpy\nimport blender_ai_bridge\nfrom blender_ai_bridge import principal_auth,server\nfrom blender_ai_bridge.tools import call_tool\nasset=Path('/workspace/scratch/2729fa2f4ef3/upload/minimaxtest_32572_autosave.glb')\nbpy.ops.wm.read_factory_settings(use_empty=True)\nbpy.ops.import_scene.gltf(filepath=str(asset))\nblender_ai_bridge.register();server.start()\nreader=principal_auth.AUTHORITY.authenticate(principal_auth.AUTHORITY.grant('reader')['credential'])\nrows=[]\ntry:\n    for ob in bpy.context.scene.objects:\n        if ob.type!='MESH' or ob.name=='Neiri_Body':continue\n        started=time.perf_counter()\n        with principal_auth.scope(reader):res=call_tool('mesh_snapshot',{'object_id':ob.name})\n        payload=res.get('structuredContent',{});d=payload.get('data',payload)\n        rows.append({'name':ob.name,'seconds':round(time.perf_counter()-started,4),'error':bool(res.get('isError')),'counts':d.get('counts'),'parts':d.get('parts'),'bounds_world':d.get('bounds_world'),'errors':payload.get('errors',[])})\n    report={'blender':bpy.app.version_string,'source':str(asset),'sha256':hashlib.sha256(asset.read_bytes()).hexdigest(),'annotations_supplied':False,'scene_saved':False,'objects':rows}\n    target=Path('/workspace/scratch/2729fa2f4ef3/meshquery_audit/integration_test_run/neyri_snapshot_probe.json');target.write_text(json.dumps(report,indent=2,ensure_ascii=False))\n    print(json.dumps(report,ensure_ascii=False))\nfinally:blender_ai_bridge.unregister()\n"
+    },
+    {
+      "relative_path": "integration_test_run/neyri_probe.log",
+      "sha256": "5ac3ca6c1cef9929d1160b5c7a08135f258e729e87e4ffc4de1cab1c171ff4f5",
+      "size_bytes": 11348,
+      "content_utf8": "03:08:15 | INFO: Data are loaded, start creating Blender stuff\n03:08:15 | INFO: Blender create Mesh node Neiri_Body\n03:08:15 | INFO: Blender create Mesh node a93fda57_d2dd_4a37_b639_464cca24bd08.027\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.067\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.068\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.036\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.037\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.038\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.039\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.041\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.042\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.043\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.045\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.046\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.047\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.048\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.049\n03:08:15 | INFO: Blender create Mesh node cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.069\n03:08:15 | INFO: glTF import finished in 0.34s\n{\"blender\": \"4.3.2\", \"source\": \"/workspace/scratch/2729fa2f4ef3/upload/minimaxtest_32572_autosave.glb\", \"sha256\": \"9f071c0da7c1adbd0d3a7935173c08e474af14ee9948dc23cfbba17d7d4e23c3\", \"annotations_supplied\": false, \"scene_saved\": false, \"objects\": [{\"name\": \"a93fda57_d2dd_4a37_b639_464cca24bd08.001\", \"seconds\": 0.107, \"error\": false, \"counts\": {\"verts\": 1584, \"edges\": 4722, \"faces\": 3140, \"quads\": 0, \"tris\": 3140, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 2, \"current_seam_edges\": 0, \"charts\": 2}, \"parts\": [{\"part_label\": \"mat:a93fda57_d2dd_4a37_b639_464cca24bd08.001\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 3140, \"world_area\": 0.025687, \"component_ids\": [0, 1], \"materials\": [\"a93fda57_d2dd_4a37_b639_464cca24bd08.001\"]}], \"bounds_world\": {\"min\": [-0.4248, -0.0643, 0.7561], \"max\": [0.4248, -0.0042, 0.8059], \"diagonal\": 0.85311}, \"errors\": []}, {\"name\": \"cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.001\", \"seconds\": 0.5635, \"error\": false, \"counts\": {\"verts\": 6140, \"edges\": 17652, \"faces\": 11520, \"quads\": 0, \"tris\": 11520, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 8, \"current_seam_edges\": 0, \"charts\": 8}, \"parts\": [{\"part_label\": \"mat:M_Neiri_Costume\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 11520, \"world_area\": 0.23487, \"component_ids\": [0, 1, 2, 3, 4, 5, 6, 7], \"materials\": [\"M_Neiri_Costume\"]}], \"bounds_world\": {\"min\": [-0.3197, -0.1449, 0.5297], \"max\": [0.3197, 0.0345, 0.8623], \"diagonal\": 0.74276}, \"errors\": []}, {\"name\": \"cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3.002\", \"seconds\": 0.6744, \"error\": false, \"counts\": {\"verts\": 7163, \"edges\": 20218, \"faces\": 13072, \"quads\": 0, \"tris\": 13072, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 19, \"current_seam_edges\": 0, \"charts\": 19}, \"parts\": [{\"part_label\": \"mat:M_Neiri_Costume.001\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 13072, \"world_area\": 0.305526, \"component_ids\": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], \"materials\": [\"M_Neiri_Costume.001\"]}], \"bounds_world\": {\"min\": [-0.1146, -0.1226, -0.0011], \"max\": [0.1146, 0.032, 0.6389], \"diagonal\": 0.69721}, \"errors\": []}, {\"name\": \"SRC_succubus.002\", \"seconds\": 0.0353, \"error\": false, \"counts\": {\"verts\": 502, \"edges\": 1368, \"faces\": 867, \"quads\": 0, \"tris\": 867, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 1, \"current_seam_edges\": 0, \"charts\": 1}, \"parts\": [{\"part_label\": \"mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 867, \"world_area\": 0.004323, \"component_ids\": [0], \"materials\": [\"cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\"]}], \"bounds_world\": {\"min\": [-0.0359, -0.1019, 0.916], \"max\": [0.035, -0.0711, 0.9766], \"diagonal\": 0.09817}, \"errors\": []}, {\"name\": \"SRC_succubus.003\", \"seconds\": 0.223, \"error\": false, \"counts\": {\"verts\": 3054, \"edges\": 8845, \"faces\": 5802, \"quads\": 0, \"tris\": 5802, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 22, \"current_seam_edges\": 0, \"charts\": 22}, \"parts\": [{\"part_label\": \"mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 5543, \"world_area\": 0.237206, \"component_ids\": [0, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], \"materials\": [\"cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\"]}, {\"part_label\": \"mat:a93fda57_d2dd_4a37_b639_464cca24bd08\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 259, \"world_area\": 0.002864, \"component_ids\": [2, 3, 21], \"materials\": [\"a93fda57_d2dd_4a37_b639_464cca24bd08\"]}], \"bounds_world\": {\"min\": [-0.139, -0.0633, 0.6014], \"max\": [0.1365, 0.0911, 0.9932], \"diagonal\": 0.50324}, \"errors\": []}, {\"name\": \"SRC_succubus.004\", \"seconds\": 0.0152, \"error\": false, \"counts\": {\"verts\": 211, \"edges\": 590, \"faces\": 380, \"quads\": 0, \"tris\": 380, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 1, \"current_seam_edges\": 0, \"charts\": 1}, \"parts\": [{\"part_label\": \"mat:M_Neiri_Horn\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 380, \"world_area\": 0.003974, \"component_ids\": [0], \"materials\": [\"M_Neiri_Horn\"]}], \"bounds_world\": {\"min\": [-0.0603, -0.0692, 0.9355], \"max\": [-0.0261, -0.0293, 0.9988], \"diagonal\": 0.08222}, \"errors\": []}, {\"name\": \"SRC_succubus.005\", \"seconds\": 0.031, \"error\": false, \"counts\": {\"verts\": 429, \"edges\": 1196, \"faces\": 768, \"quads\": 0, \"tris\": 768, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 1, \"current_seam_edges\": 0, \"charts\": 1}, \"parts\": [{\"part_label\": \"mat:M_Neiri_Earring\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 768, \"world_area\": 0.00017, \"component_ids\": [0], \"materials\": [\"M_Neiri_Earring\"]}], \"bounds_world\": {\"min\": [-0.0581, -0.0425, 0.8928], \"max\": [-0.0503, -0.0335, 0.9024], \"diagonal\": 0.01526}, \"errors\": []}, {\"name\": \"SRC_succubus.007\", \"seconds\": 0.0052, \"error\": false, \"counts\": {\"verts\": 92, \"edges\": 214, \"faces\": 124, \"quads\": 0, \"tris\": 124, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 2, \"current_seam_edges\": 0, \"charts\": 2}, \"parts\": [{\"part_label\": \"mat:M_Neiri_TailTip\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 124, \"world_area\": 0.005274, \"component_ids\": [0, 1], \"materials\": [\"M_Neiri_TailTip\"]}], \"bounds_world\": {\"min\": [-0.0333, 0.0882, 0.2032], \"max\": [0.0336, 0.1255, 0.277], \"diagonal\": 0.1064}, \"errors\": []}, {\"name\": \"SRC_succubus.008\", \"seconds\": 0.009, \"error\": false, \"counts\": {\"verts\": 106, \"edges\": 300, \"faces\": 197, \"quads\": 0, \"tris\": 197, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 3, \"current_seam_edges\": 0, \"charts\": 3}, \"parts\": [{\"part_label\": \"mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 197, \"world_area\": 0.008, \"component_ids\": [0, 1, 2], \"materials\": [\"cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\"]}], \"bounds_world\": {\"min\": [-0.0765, -0.0266, 0.6263], \"max\": [-0.0354, 0.0398, 0.9189], \"diagonal\": 0.30286}, \"errors\": []}, {\"name\": \"SRC_succubus.009\", \"seconds\": 0.016, \"error\": false, \"counts\": {\"verts\": 211, \"edges\": 590, \"faces\": 380, \"quads\": 0, \"tris\": 380, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 1, \"current_seam_edges\": 0, \"charts\": 1}, \"parts\": [{\"part_label\": \"mat:M_Neiri_Horn\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 380, \"world_area\": 0.003962, \"component_ids\": [0], \"materials\": [\"M_Neiri_Horn\"]}], \"bounds_world\": {\"min\": [0.0261, -0.0692, 0.9355], \"max\": [0.0603, -0.0293, 0.9986], \"diagonal\": 0.08211}, \"errors\": []}, {\"name\": \"SRC_succubus.011\", \"seconds\": 0.0959, \"error\": false, \"counts\": {\"verts\": 429, \"edges\": 1196, \"faces\": 768, \"quads\": 0, \"tris\": 768, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 1, \"current_seam_edges\": 0, \"charts\": 1}, \"parts\": [{\"part_label\": \"mat:M_Neiri_Earring\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 768, \"world_area\": 0.000151, \"component_ids\": [0], \"materials\": [\"M_Neiri_Earring\"]}], \"bounds_world\": {\"min\": [0.0495, -0.0454, 0.8913], \"max\": [0.0545, -0.0357, 0.9007], \"diagonal\": 0.01439}, \"errors\": []}, {\"name\": \"SRC_succubus.012\", \"seconds\": 0.0093, \"error\": false, \"counts\": {\"verts\": 133, \"edges\": 392, \"faces\": 260, \"quads\": 0, \"tris\": 260, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 1, \"current_seam_edges\": 0, \"charts\": 1}, \"parts\": [{\"part_label\": \"mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 260, \"world_area\": 0.023172, \"component_ids\": [0], \"materials\": [\"cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\"]}], \"bounds_world\": {\"min\": [-0.0154, -0.0149, 0.6004], \"max\": [0.0286, 0.0769, 0.9238], \"diagonal\": 0.33905}, \"errors\": []}, {\"name\": \"SRC_succubus.013\", \"seconds\": 0.0065, \"error\": false, \"counts\": {\"verts\": 103, \"edges\": 303, \"faces\": 201, \"quads\": 0, \"tris\": 201, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 1, \"current_seam_edges\": 0, \"charts\": 1}, \"parts\": [{\"part_label\": \"mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 201, \"world_area\": 0.00793, \"component_ids\": [0], \"materials\": [\"cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\"]}], \"bounds_world\": {\"min\": [0.0344, -0.0266, 0.6253], \"max\": [0.0701, 0.0408, 0.9189], \"diagonal\": 0.30334}, \"errors\": []}, {\"name\": \"SRC_succubus.014\", \"seconds\": 0.0046, \"error\": false, \"counts\": {\"verts\": 54, \"edges\": 131, \"faces\": 83, \"quads\": 0, \"tris\": 83, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 5, \"current_seam_edges\": 0, \"charts\": 5}, \"parts\": [{\"part_label\": \"mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 83, \"world_area\": 0.000182, \"component_ids\": [0, 1, 2, 3, 4], \"materials\": [\"cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\"]}], \"bounds_world\": {\"min\": [0.0642, 0.0178, 0.6331], \"max\": [0.0755, 0.0232, 0.6795], \"diagonal\": 0.04805}, \"errors\": []}, {\"name\": \"SRC_succubus.015\", \"seconds\": 0.0115, \"error\": false, \"counts\": {\"verts\": 180, \"edges\": 483, \"faces\": 304, \"quads\": 0, \"tris\": 304, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 1, \"current_seam_edges\": 0, \"charts\": 1}, \"parts\": [{\"part_label\": \"mat:M_Neiri_Tail\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 304, \"world_area\": 0.022604, \"component_ids\": [0], \"materials\": [\"M_Neiri_Tail\"]}], \"bounds_world\": {\"min\": [-0.0115, -0.0232, 0.2374], \"max\": [0.0129, 0.1419, 0.6268], \"diagonal\": 0.42362}, \"errors\": []}, {\"name\": \"SRC_succubus.016\", \"seconds\": 0.0127, \"error\": false, \"counts\": {\"verts\": 254, \"edges\": 568, \"faces\": 320, \"quads\": 0, \"tris\": 320, \"ngons\": 0, \"quad_ratio\": 0.0, \"components\": 6, \"current_seam_edges\": 0, \"charts\": 6}, \"parts\": [{\"part_label\": \"mat:cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\", \"origin\": \"material_slot\", \"confidence\": 0.5, \"face_count\": 320, \"world_area\": 0.000615, \"component_ids\": [0, 1, 2, 3, 4, 5], \"materials\": [\"cf8e0cd4_5c45_4d45_a2e0_1e8ddbb8c1a3\"]}], \"bounds_world\": {\"min\": [-0.0457, -0.0508, 0.8759], \"max\": [0.0457, -0.0382, 0.8945], \"diagonal\": 0.09414}, \"errors\": []}]}\nBlender 4.3.2\n\nBlender quit\n"
+    },
+    {
+      "relative_path": "semantic_regression_probe.py",
+      "sha256": "0464956b3308f8422a0d28f01e3f23638baa26c449275b09cbfa19b1bb357815",
+      "size_bytes": 4559,
+      "content_utf8": "\"\"\"Read-only-on-user-data audit repro; creates only a disposable synthetic scene.\"\"\"\nimport sys, json\nfrom pathlib import Path\n\nROOT = Path('/workspace/scratch/2729fa2f4ef3/meshquery_audit')\nREPO = ROOT / 'Blender-AI-Bridge'\nsys.path.insert(0, str(REPO / 'addon'))\nimport bpy\nimport blender_ai_bridge\nfrom blender_ai_bridge import principal_auth, server\nfrom blender_ai_bridge.tools import call_tool\n\nbpy.ops.wm.read_factory_settings(use_empty=True)\nme = bpy.data.meshes.new('AuditTwoFaces')\nme.from_pydata([(0,0,0),(1,0,0),(2,0,0),(0,1,0),(1,1,0),(2,1,0)], [], [(0,1,4,3),(1,2,5,4)])\nme.update()\nob = bpy.data.objects.new('AuditTwoFaces', me)\nbpy.context.scene.collection.objects.link(ob)\nskin = bpy.data.materials.new('AuditSkin')\nme.materials.append(skin)\n\nblender_ai_bridge.register()\nserver.start()\nreader = principal_auth.AUTHORITY.authenticate(principal_auth.AUTHORITY.grant('reader')['credential'])\n\ndef call(name, args):\n    with principal_auth.scope(reader):\n        result = call_tool(name, args)\n    payload = result.get('structuredContent', {})\n    data = payload.get('data', payload)\n    if result.get('isError'):\n        raise RuntimeError(json.dumps(result, default=str))\n    return data\n\ndef snap():\n    return call('mesh_snapshot', {'object_id': ob.name})\n\ndef query(s, target, filters):\n    data = call('mesh_query', {'snapshot_id': s['snapshot_id'], 'target': target, 'filters': filters})\n    return {k: data.get(k) for k in ('total_matched', 'ids', 'warnings')}\n\nreport = {'head': 'b27bf0b9521b23536f2163b01e90138fdf77b33d', 'blender': bpy.app.version_string,\n          'scene': 'synthetic two adjacent quads; no user scene opened or saved'}\ntry:\n    s0 = snap()\n    edge_absent = query(s0, 'edges', {'material_name': 'DefinitelyAbsent'})\n    face_absent = query(s0, 'faces', {'material_name': 'DefinitelyAbsent'})\n    report['edge_material_filter'] = {'edges_absent_material': edge_absent, 'faces_control': face_absent,\n                                     'bug_reproduced': edge_absent['total_matched'] == len(me.edges) and face_absent['total_matched'] == 0}\n\n    skin.name = 'AuditRenamedSkin'\n    s1 = snap()\n    old_label = query(s0, 'faces', {'part_label': 'mat:AuditSkin'})\n    current_name_old_snapshot = query(s0, 'faces', {'material_name': 'AuditRenamedSkin'})\n    current_name_fresh = query(s1, 'faces', {'material_name': 'AuditRenamedSkin'})\n    report['material_rename_stale'] = {'old_label_query': old_label,\n        'new_name_old_snapshot': current_name_old_snapshot, 'new_name_fresh_snapshot': current_name_fresh,\n        'all_snapshot_hashes_equal': s0['hashes'] == s1['hashes'],\n        'bug_reproduced': old_label['total_matched'] == 2 and not old_label['warnings'] and current_name_old_snapshot['total_matched'] == 0 and current_name_fresh['total_matched'] == 2}\n\n    nail = bpy.data.materials.new('AuditNail')\n    me.materials.append(nail)\n    me.polygons[0].material_index = 1\n    me.update()\n    s2 = snap()\n    before_slot = query(s1, 'faces', {'material_slot': 1})\n    after_slot = query(s2, 'faces', {'material_slot': 1})\n    before_boundary = query(s1, 'edges', {'is_part_boundary': True})\n    after_boundary = query(s2, 'edges', {'is_part_boundary': True})\n    report['material_reassignment_stale'] = {'slot_old_snapshot': before_slot, 'slot_fresh_snapshot': after_slot,\n        'boundary_old_snapshot': before_boundary, 'boundary_fresh_snapshot': after_boundary,\n        'all_snapshot_hashes_equal': s1['hashes'] == s2['hashes'],\n        'bug_reproduced': before_slot['total_matched'] == 0 and after_slot['total_matched'] == 1 and not before_slot['warnings'] and before_boundary['total_matched'] == 0 and after_boundary['total_matched'] == 1}\n\n    fs = me.attributes.new('.sculpt_face_set', 'INT', 'FACE')\n    fs.data[1].value = 7\n    me.update()\n    s3 = snap()\n    before_set = query(s2, 'faces', {'face_set': 7})\n    after_set = query(s3, 'faces', {'face_set': 7})\n    report['face_set_stale'] = {'old_snapshot': before_set, 'fresh_snapshot': after_set,\n        'all_snapshot_hashes_equal': s2['hashes'] == s3['hashes'],\n        'bug_reproduced': before_set['total_matched'] == 0 and after_set['total_matched'] == 1 and not before_set['warnings']}\n\n    report['all_targeted_bugs_reproduced'] = all(v['bug_reproduced'] for v in report.values() if isinstance(v, dict) and 'bug_reproduced' in v)\n    out = ROOT / 'semantic_regression_probe.json'\n    out.write_text(json.dumps(report, indent=2, ensure_ascii=False))\n    print(json.dumps(report, ensure_ascii=False))\nfinally:\n    blender_ai_bridge.unregister()\n"
+    },
+    {
+      "relative_path": "semantic_probe_run/receipt.json",
+      "sha256": "de350855fa9b2861d9e6f01d6c3b495076c7b4506f2079b88edd4bd2452e5965",
+      "size_bytes": 289,
+      "content_utf8": "{\n  \"command\": [\n    \"/usr/bin/blender\",\n    \"--background\",\n    \"--factory-startup\",\n    \"--disable-autoexec\",\n    \"--python-exit-code\",\n    \"1\",\n    \"--python\",\n    \"/workspace/scratch/2729fa2f4ef3/meshquery_audit/semantic_regression_probe.py\"\n  ],\n  \"exit_code\": 0,\n  \"seconds\": 3.421\n}"
+    },
+    {
+      "relative_path": "semantic_probe_run/semantic_regression_probe.log",
+      "sha256": "e3af172e057c74e6653eec8ec0ee1a0d898ba10bca229efe111f4c8507782bbd",
+      "size_bytes": 1330,
+      "content_utf8": "{\"head\": \"b27bf0b9521b23536f2163b01e90138fdf77b33d\", \"blender\": \"4.3.2\", \"scene\": \"synthetic two adjacent quads; no user scene opened or saved\", \"edge_material_filter\": {\"edges_absent_material\": {\"total_matched\": 7, \"ids\": [0, 1, 2, 3, 4, 5, 6], \"warnings\": []}, \"faces_control\": {\"total_matched\": 0, \"ids\": [], \"warnings\": []}, \"bug_reproduced\": true}, \"material_rename_stale\": {\"old_label_query\": {\"total_matched\": 2, \"ids\": [0, 1], \"warnings\": []}, \"new_name_old_snapshot\": {\"total_matched\": 0, \"ids\": [], \"warnings\": []}, \"new_name_fresh_snapshot\": {\"total_matched\": 2, \"ids\": [0, 1], \"warnings\": []}, \"all_snapshot_hashes_equal\": true, \"bug_reproduced\": true}, \"material_reassignment_stale\": {\"slot_old_snapshot\": {\"total_matched\": 0, \"ids\": [], \"warnings\": []}, \"slot_fresh_snapshot\": {\"total_matched\": 1, \"ids\": [0], \"warnings\": []}, \"boundary_old_snapshot\": {\"total_matched\": 0, \"ids\": [], \"warnings\": []}, \"boundary_fresh_snapshot\": {\"total_matched\": 1, \"ids\": [2], \"warnings\": []}, \"all_snapshot_hashes_equal\": true, \"bug_reproduced\": true}, \"face_set_stale\": {\"old_snapshot\": {\"total_matched\": 0, \"ids\": [], \"warnings\": []}, \"fresh_snapshot\": {\"total_matched\": 1, \"ids\": [1], \"warnings\": []}, \"all_snapshot_hashes_equal\": true, \"bug_reproduced\": true}, \"all_targeted_bugs_reproduced\": true}\nBlender 4.3.2\n\nBlender quit\n"
+    },
+    {
+      "relative_path": "registry_inventory_run/inventory.py",
+      "sha256": "4d815c6875ccbb66331770ce0ea9369de8941fcd7eaa13ab1d1ebfa9b5303df5",
+      "size_bytes": 580,
+      "content_utf8": "import sys,json\nfrom pathlib import Path\nsys.path.insert(0,\"/workspace/scratch/2729fa2f4ef3/meshquery_audit/Blender-AI-Bridge/addon\")\nimport bpy\nfrom blender_ai_bridge.tools import list_tools\nfrom blender_ai_bridge.mcp_server import PROXY_TOOLS\na=list_tools();b=PROXY_TOOLS\nd={\"blender\":bpy.app.version_string,\"addon_count\":len(a),\"proxy_count\":len(b),\"all_names\":sorted({x[\"name\"] for x in a+b}),\"schema_json_characters\":len(json.dumps(a+b))}\nPath(\"/workspace/scratch/2729fa2f4ef3/meshquery_audit/registry_inventory.json\").write_text(json.dumps(d,indent=2))\nprint(json.dumps(d))\n"
+    },
+    {
+      "relative_path": "registry_inventory_run/inventory.log",
+      "sha256": "d92a174ac1aa61f89e3ba9838c0d167a03ffc2e92d52b0a1c9f5e85df2b94991",
+      "size_bytes": 3705,
+      "content_utf8": "{\"blender\": \"4.3.2\", \"addon_count\": 167, \"proxy_count\": 6, \"all_names\": [\"add_moodboard_image\", \"add_rule\", \"analyze_reference\", \"append_library_asset\", \"arrange_moodboard_grid\", \"assign_asset_catalog\", \"bake_mesh_maps\", \"bridge_call_status\", \"bridge_clients\", \"bridge_list_instances\", \"bridge_pin_scene\", \"bridge_release_instance\", \"bridge_release_scene\", \"bridge_select_instance\", \"call_addon_operator\", \"cancel_comfy_job\", \"cancel_render_job\", \"candidate_accept\", \"candidate_cancel\", \"candidate_inspect\", \"candidate_list\", \"candidate_status\", \"candidate_translate\", \"capture_views\", \"check_weights\", \"cleanup_scene_copy\", \"clear_operations\", \"comfy_queue\", \"compare_observations\", \"create_checkpoint\", \"create_layered_material\", \"create_procedural_material\", \"create_scene\", \"crop_moodboard_image\", \"crop_observation\", \"describe_propbr_operation\", \"edit_journal\", \"execute_bpy_script\", \"export_scene\", \"garment_penetration\", \"get_capabilities\", \"get_comfy_job\", \"get_object_details\", \"get_operation\", \"get_render_job\", \"import_terrain_asset\", \"inspect_addon\", \"inspect_animation\", \"inspect_api\", \"inspect_assembly\", \"inspect_asset\", \"inspect_bone_weight_zone\", \"inspect_character_source\", \"inspect_deformation\", \"inspect_evaluated_mesh\", \"inspect_geometry\", \"inspect_glb_character\", \"inspect_material\", \"inspect_mesh_seams\", \"inspect_moodboard_image\", \"inspect_node_tree\", \"inspect_object\", \"inspect_paint_channels\", \"inspect_paint_layer_stack\", \"inspect_rig\", \"inspect_scene\", \"inspect_spatial_constraints\", \"inspect_uv_artifacts\", \"inspect_uv_map\", \"inspect_uv_metrics\", \"inspect_uv_overlap\", \"inspect_vertex_weights\", \"inspect_weight_asymmetry\", \"list_addons\", \"list_asset_catalogs\", \"list_asset_libraries\", \"list_checkpoints\", \"list_comfy_templates\", \"list_moodboard_images\", \"list_observations\", \"list_operations\", \"list_paint_projects\", \"list_recent_projects\", \"list_render_jobs\", \"list_rules\", \"list_scene_meshes\", \"list_scenes\", \"list_terrain_assets\", \"load_paint_project\", \"measure_geometry\", \"measure_groups\", \"mesh_loop_candidates\", \"mesh_path_candidates\", \"mesh_query\", \"mesh_snapshot\", \"mesh_uv_commit\", \"mesh_uv_trial\", \"move_groups\", \"observe_scene\", \"observe_write_context\", \"open_recent_project\", \"operation_history_summary\", \"operations_for_object\", \"overlay_clear\", \"overlay_draw\", \"overlay_list\", \"pbr_validate\", \"pick_surface\", \"place_camera\", \"plan_next_view\", \"prune_operations\", \"rebuild_pbr_from_source\", \"recovery_apply\", \"recovery_preview\", \"reload_bridge\", \"remove_paint_layer\", \"remove_paint_project\", \"remove_rule\", \"render_diagnostic_pass\", \"render_scene_image\", \"render_viewport\", \"render_views\", \"restore_checkpoint\", \"rig_studio_command\", \"rig_studio_contract\", \"save_paint_project\", \"save_scene_copy\", \"scene_graph_query\", \"scene_hierarchy\", \"scene_overview\", \"search_asset_library\", \"search_documentation\", \"segment_reference\", \"set_addon_preferences\", \"set_operation_lease\", \"set_paint_layer\", \"slot_close\", \"slot_heartbeat\", \"slot_job_cancel\", \"slot_job_cleanup\", \"slot_job_status\", \"slot_list\", \"slot_measure\", \"slot_open\", \"slot_publish\", \"slot_set_pose\", \"slot_set_shape_keys\", \"slot_set_visibility\", \"slot_transform\", \"submit_comfy_template\", \"submit_comfy_workflow\", \"submit_export_job\", \"submit_propbr_job\", \"submit_render_job\", \"switch_scene\", \"transfer_weights_robust\", \"transform_observation\", \"ui_act\", \"ui_call_status\", \"ui_context\", \"ui_observe\", \"update_rule\", \"validate_task_result\", \"verify_geometry\", \"view_image\", \"view_moodboard_video\", \"viewport_frame\", \"viewport_navigate\", \"viewport_state\", \"write_lease_acquire\", \"write_lease_release\", \"write_lease_renew\", \"write_lease_status\"], \"schema_json_characters\": 161440}\nBlender 4.3.2\n\nBlender quit\n"
+    }
+  ],
+  "report": {
+    "file_name": "Blender_AI_Bridge_MeshQuery_Audit_RU_2026-12-06.md",
+    "sha256": "90e6f95541bcf16e777ae04b60d23a69899456ad5b4bf5be0ea58dacd0f52b54"
+  },
+  "limitations": [
+    "Existing tests run via registry.call_tool, not external HTTP/stdio.",
+    "No semantic recognition model benchmark was run.",
+    "Runtime was Blender 4.3.2; no equivalence claim for 5.x.",
+    "Static source findings are distinguished from reproduced regressions in the report.",
+    "Reproduction scripts contain the original audit paths; adapt paths and use isolated Blender configuration when rerunning."
+  ]
+}

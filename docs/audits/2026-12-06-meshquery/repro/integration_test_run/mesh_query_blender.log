@@ -1,0 +1,43 @@
+PASS tools_registered_and_manifest
+PASS reader_snapshot_ok
+PASS closed_sphere_euler_qa
+PASS reader_denied_overlay
+PASS writer_overlay_requires_lease
+PASS reader_trial_no_unwrap_ok
+PASS reader_denied_trial_unwrap
+PASS scoped_child_effect_boundary
+PASS closed_sphere_trial_fails_gates
+PASS tri_mesh_loop_non_quad_hit
+PASS torus_uncut_higher_genus
+PASS torus_one_cut_annulus
+PASS torus_two_cuts_disk_passes_unwrap
+PASS quad_pole_hit
+PASS quad_grid_boundary_hit
+PASS two_parts_and_annotations
+PASS sql_query_part_and_relz
+PASS sql_query_dihedral_buckle
+PASS sql_query_normal_dot_and_exclude_faces
+PASS cylinder_circumference_closed_loop
+PASS loop_stops_on_constraint_hit
+PASS path_avoids_forbidden_faces_and_diverse
+PASS path_visibility_routes_to_back_side
+PASS path_blocked_by_constraints
+PASS cut_cylinder_passes_with_baseline_delta
+PASS mirror_symmetric_coverage_1
+PASS edit_mode_snapshot_keeps_edit_mode
+PASS overlay_with_lease_ok
+PASS commit_refuses_edit_mode
+PASS commit_dry_run_no_mutation
+PASS commit_refuses_failed_gates
+PASS commit_succeeds_and_preserves_all
+PASS commit_refuses_existing_uv_layer
+PASS seam_ratio_scale_invariant
+PASS geometry_drift_warns_query
+PASS commit_refuses_geometry_drift
+PASS mirror_asymmetric_warning_detected
+PASS query_refuses_topology_change
+{"passed": 38, "total": 38, "checks": {"tools_registered_and_manifest": true, "reader_snapshot_ok": true, "closed_sphere_euler_qa": true, "reader_denied_overlay": true, "writer_overlay_requires_lease": true, "reader_trial_no_unwrap_ok": true, "reader_denied_trial_unwrap": true, "scoped_child_effect_boundary": true, "closed_sphere_trial_fails_gates": true, "tri_mesh_loop_non_quad_hit": true, "torus_uncut_higher_genus": true, "torus_one_cut_annulus": true, "torus_two_cuts_disk_passes_unwrap": true, "quad_pole_hit": true, "quad_grid_boundary_hit": true, "two_parts_and_annotations": true, "sql_query_part_and_relz": true, "sql_query_dihedral_buckle": true, "sql_query_normal_dot_and_exclude_faces": true, "cylinder_circumference_closed_loop": true, "loop_stops_on_constraint_hit": true, "path_avoids_forbidden_faces_and_diverse": true, "path_visibility_routes_to_back_side": true, "path_blocked_by_constraints": true, "cut_cylinder_passes_with_baseline_delta": true, "mirror_symmetric_coverage_1": true, "edit_mode_snapshot_keeps_edit_mode": true, "overlay_with_lease_ok": true, "commit_refuses_edit_mode": true, "commit_dry_run_no_mutation": true, "commit_refuses_failed_gates": true, "commit_succeeds_and_preserves_all": true, "commit_refuses_existing_uv_layer": true, "seam_ratio_scale_invariant": true, "geometry_drift_warns_query": true, "commit_refuses_geometry_drift": true, "mirror_asymmetric_warning_detected": true, "query_refuses_topology_change": true}}
+MESH_QUERY_OK
+Blender 4.3.2
+
+Blender quit

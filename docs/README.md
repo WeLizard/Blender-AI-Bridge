@@ -91,6 +91,7 @@ behavior or status changes. Bump the version and release with
 - [DEVELOPMENT](DEVELOPMENT.md) — build, test, live reload, release, contract changes.
 - [KNOWN_GAPS](KNOWN_GAPS.md) — current limits and the R0–R7 roadmap.
 - [TASKS](TASKS.md) — the work queue with statuses; KNOWN_GAPS stays the status board.
+- [MeshQuery audit (2026-12-06)](audits/2026-12-06-meshquery/README.md) — independent review of part recognition on an unlabeled model: reproduced filter-loss and stale-semantic defects, measured baselines and the BAB-53…BAB-64 queue it produced.
 - [RELEASE_CRITERIA](RELEASE_CRITERIA.md) — proposed 0.5/1.0 engineering gates and evidence limits.
 - [RECOVERY](RECOVERY.md) — authenticated retained preview/apply, technical evidence and compatibility limits.
 - [Qualification commands](DEVELOPMENT.md#current-candidate-and-separate-qualification-commands) — explicit portable allowlist and serial S3/recovery/conformance native runner.

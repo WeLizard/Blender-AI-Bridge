@@ -1,0 +1,14 @@
+{
+  "command": [
+    "/usr/bin/blender",
+    "--background",
+    "--factory-startup",
+    "--disable-autoexec",
+    "--python-exit-code",
+    "1",
+    "--python",
+    "/workspace/scratch/2729fa2f4ef3/meshquery_audit/semantic_regression_probe.py"
+  ],
+  "exit_code": 0,
+  "seconds": 3.421
+}
