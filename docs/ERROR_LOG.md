@@ -25,6 +25,7 @@
 - **Причина:** поведение задумано (документ `proposals/2026-11-04_AGENT_SLOTS_RU.md`: мутирующие инструменты без аренды получают `LEASE_REQUIRED`). Неподтверждено: считается ли `viewport_frame` мутирующим. По описанию это снимок вьюпорта, и требовать для него аренду записи странно.
 - **Что сделать:** (1) в тексте ошибки назвать следующий шаг: «вызовите `observe_write_context`, затем `write_lease_acquire(scene_id, expected_revision)`»; (2) проверить в `effect_manifest`, должен ли `viewport_frame` требовать аренду.
 - **Статус:** (1) исправлено 2026-11-20: прокси добавляет к `LEASE_REQUIRED` подсказку `observe_write_context` → `write_lease_acquire` (`tests/test_s3_authority.py`). (2) `viewport_frame` по-прежнему требует аренду: он меняет вид окна (`transient_live_write`), это задумано.
+- **Возврат 2026-12-06 (0.4.102):** подсказка жила только в `error.data.hint`, а клиент Qoder показывает лишь `error.message` — агент снова получает голое `LEASE_REQUIRED`. Теперь короткий следующий шаг дублируется в `message` (`LEASE_REQUIRED: call observe_write_context, then write_lease_acquire(...); reads need execute_bpy_script(read_only=true)`), длинный `data.hint` сохранён. Проверка усилена в `tests/test_s3_authority.py`: 36 тестов пройдены.
 
 ---
 
@@ -75,6 +76,6 @@
 
 ### B-002. Подсказка для `LEASE_REQUIRED`
 
-- **Статус:** локально исправлено: stdio сообщает следующий шаг получения аренды и сохраняет код ошибки. `viewport_state` и `ui_context` доступны без аренды; `viewport_frame` и `ui_observe` по-прежнему требуют аренду.
-- **Проверки:** 26 S3 тестов пройдены.
-- **Ограничение:** локальные изменения; рабочий профиль ещё не проверен. Независимая проверка в процессе.
+- **Статус:** исправлено и проверено на живом профиле 2026-12-06 (0.4.102): stdio пишет короткий следующий шаг в `message`, а не только в `data.hint`; код ошибки сохранён. `viewport_state` и `ui_context` доступны без аренды; `viewport_frame` и `ui_observe` по-прежнему требуют аренду.
+- **Проверки:** 36 S3 тестов пройдены. Живое подтверждение: `execute_bpy_script` без аренды вернул `LEASE_REQUIRED: call observe_write_context, then write_lease_acquire(scene_id, expected_revision=revision); reads need execute_bpy_script(read_only=true)`.
+- **Ограничение:** релизный ZIP не собран и `extension validate` не запускались (прямой запрет владельца на `--factory-startup`), поэтому README и `dist/` описывают 0.4.101.

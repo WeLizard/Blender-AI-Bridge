@@ -27,7 +27,7 @@ DEFAULT_TIMEOUT = 610
 PROTOCOL_VERSION = "2025-03-26"
 MODERN_PROTOCOL_VERSION = "2026-07-28"
 SUPPORTED_VERSIONS = (PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION)
-SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.101"}
+SERVER_INFO = {"name": "blender-ai-bridge", "version": "0.4.102"}
 TOOLS_TTL_MS = 60000
 TASK_TTL_MS = 3600000
 TASK_POLL_MS = 1000
@@ -1004,7 +1004,10 @@ class Stdio:
                 {"requested": exc.requested, "supported": list(SUPPORTED_VERSIONS)},
             )
         except LeaseRequired as exc:
-            self.error(request_id, -32000, str(exc), {
+            # Clients that surface only error.message still need the next step here.
+            self.error(request_id, -32000, str(exc) + ": call observe_write_context, then "
+                       "write_lease_acquire(scene_id, expected_revision=revision); reads need "
+                       "execute_bpy_script(read_only=true)", {
                 "hint": (
                     "For an authorized action, call observe_write_context for the target scene, "
                     "then call write_lease_acquire with the returned scene_id and revision "

@@ -22,8 +22,8 @@ are never treated as cached success.
 
 Live writes require an authenticated per-launch principal and a mandatory host write lease. Default local discovery is admin; owner-granted credential files can select an explicit role. Use `observe_write_context` to get the current scene revision, then acquire, renew and release with the five `observe_write_context` / `write_lease_*` tools. The proxy keeps lease context private. `execute_bpy_script` is admin-only; with `read_only=true` it needs no lease (use it for every read, also while you hold a lease). The flag does not restrict Python: a change seen by the bounded diff fails the call with `READ_ONLY_SCRIPT_CHANGED_SCENE`. While you hold a lease the owner may select, switch modes, scrub frames and draw annotations; the lease follows. `LEASE_CONFLICT` means the owner changed an object or material you wrote: re-read it, release, acquire again. A failed write keeps the lease. Do not treat the UI grant as OS sandboxing. See [S3 authority](../../docs/S3_AUTHORITY.md) for exact credential setup, role policy and conservative draining/conflict behavior.
 
-When stdio returns `LEASE_REQUIRED`, acquire a lease only for an action the
-owner authorized and your role permits.
+When stdio returns `LEASE_REQUIRED` (since 0.4.102 the short next step is also in the error
+`message`, not only `data.hint`), acquire a lease only for an action the owner authorized and your role permits.
 
 1. Call `observe_write_context` for the target scene and read its `scene_id`
    and `revision`.

@@ -123,16 +123,21 @@ class ExplicitProxy(unittest.TestCase):
                 self.assertEqual(reply["id"], 17)
                 error = reply["error"]
                 self.assertEqual(error["code"], -32000)
-                self.assertEqual(error["message"], message)
                 self.assertNotIn("secret", stdout.getvalue())
                 self.assertEqual(client.lease_context, {})
                 if message == "LEASE_REQUIRED":
+                    self.assertTrue(error["message"].startswith("LEASE_REQUIRED"))
+                    self.assertLess(
+                        error["message"].index("observe_write_context"),
+                        error["message"].index("write_lease_acquire"),
+                    )
                     self.assertEqual(set(error["data"]), {"hint"})
                     hint = error["data"]["hint"]
                     self.assertLess(hint.index("observe_write_context"), hint.index("write_lease_acquire"))
                     for text in ("scene_id", "revision", "expected_revision", "same proxy", "authorized"):
                         self.assertIn(text, hint)
                 else:
+                    self.assertEqual(error["message"], message)
                     self.assertEqual(set(error), {"code", "message"})
 
     def test_lost_acquire_response_reuses_private_nonce_across_new_rpc_id(self):
