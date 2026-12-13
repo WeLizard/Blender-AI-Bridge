@@ -414,9 +414,11 @@ Run `python tests/test_agent_slots.py` for portable ownership/control regression
 
 ## Current candidate and separate qualification commands
 
-The 0.4.104 development candidate declares 168 add-on tools plus six proxy tools (174 total). [Retained recovery](RECOVERY.md) is implemented; source implementation, CPU checks, package validation/install, native acceptance and normal-profile activation remain separate evidence states. Qualification is recorded per exact source/archive/run; implementation alone is not qualification. Bind results to the exact source/archive/run. Historical Phase B/C totals describe their own freezes, not a current runner total.
+The 0.4.105 development candidate declares 169 add-on tools plus six proxy tools (175 total). [Retained recovery](RECOVERY.md) is implemented; source implementation, CPU checks, package validation/install, native acceptance and normal-profile activation remain separate evidence states. Qualification is recorded per exact source/archive/run; implementation alone is not qualification. Bind results to the exact source/archive/run. Historical Phase B/C totals describe their own freezes, not a current runner total.
 
-The public portable runner uses an explicit 31-module allowlist: the 25 core modules plus six extras (`test_conformance_phases`, `test_portable_runner`, `test_recovery_callbacks`, `test_recovery`, `test_s3_preflight`, and `test_revision_receipt`). It performs no test discovery or native startup. Use an existing caller-owned temporary directory and an existing report parent; the report filename must be fresh:
+For the in-place save check, run `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/project_save_blender.py` with isolated roots. The test saves a temporary document through the guarded registry and reopens it.
+
+The public portable runner uses an explicit 32-module allowlist: the 26 core modules plus six extras (`test_conformance_phases`, `test_portable_runner`, `test_recovery_callbacks`, `test_recovery`, `test_s3_preflight`, and `test_revision_receipt`). It performs no test discovery or native startup. Use an existing caller-owned temporary directory and an existing report parent; the report filename must be fresh:
 
 ```bash
 python tests/run_portable.py --report-file <fresh-report.json> --temp-root F:\Temp
@@ -436,7 +438,7 @@ That does not exercise live image delivery or negative-code behavior. Historical
 The public native runner requires an explicit coordinator-issued serial window, an existing absolute private temporary parent, a fresh absolute output root with an existing parent, an absolute Blender executable, and the exact frozen archive/version/hash:
 
 ```bash
-python tests/run_native.py --zip <absolute-exact-zip> --expected-version 0.4.104 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-output-root> --allow-native-window
+python tests/run_native.py --zip <absolute-exact-zip> --expected-version 0.4.105 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-output-root> --allow-native-window
 ```
 
 It runs S3, recovery and conformance in that order. Before each stage process it rechecks the frozen ZIP hash/version. A later stage starts only after exit zero and the previous stage's exact-run durable report, package identity, full expected scenario set and owned cleanup barriers pass. Missing, failed, incomplete or unknown evidence never advances the pipeline. On interruption it waits for the retained stage process for a bounded grace period (`--cleanup-grace-seconds`, default 180, allowed 1–600); if cleanup remains unknown it reports pending/unknown and does not terminate the stage or adopt/kill nested PIDs. Do not start another native/GPU window while that outcome remains pending.
@@ -446,7 +448,7 @@ Each stage owns minimized GUI factory fixtures, private profiles and retained pr
 Individual stage commands are available for separately coordinated diagnostics. S3 now also requires the explicit temporary parent:
 
 ```bash
-python tests/s3_mcp_e2e.py --zip <absolute-exact-zip> --expected-version 0.4.104 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-stage-output> --allow-native-gpu-window
+python tests/s3_mcp_e2e.py --zip <absolute-exact-zip> --expected-version 0.4.105 --expected-zip-sha256 <sha256> --blender <absolute-blender.exe> --temp-root F:\Temp --output-root <fresh-absolute-stage-output> --allow-native-gpu-window
 ```
 
 Live `tests/contract_conformance.py` separately requires `--addon-root <extracted-package-parent> --credential-file <owned-admin-file> --fixture-pass-file <owned-marker> --report-file <fresh-owned-report>`. These files come from an explicitly owned fixture; passing no arguments does not discover or start a host. Require exit zero and a complete successful durable report. Normal-profile activation remains separate.

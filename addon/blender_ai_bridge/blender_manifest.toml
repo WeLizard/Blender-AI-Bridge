@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "blender_ai_bridge"
-version = "0.4.104"
+version = "0.4.105"
 name = "Blender AI Bridge"
 tagline = "Local MCP bridge for external AI agents"
 maintainer = "Lizard"
@@ -13,4 +13,4 @@ license = ["SPDX:GPL-3.0-or-later"]
 
 [permissions]
 network = "Runs a localhost HTTP bridge for MCP clients"
-files = "Writes previews to temp and exports to chosen folders"
+files = "Writes previews, exports and the open document on request"

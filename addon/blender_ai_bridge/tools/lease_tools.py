@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Public lease APIs return receipts only. Secret delivery belongs to Handler adapter."""
 from .. import principal_auth, revision_context, write_leases
-from .errors import ToolError
-
-
-def observe_write_context(scene_id=''):
+def _observe_target(scene_id):
     import bpy
     bpy.context.view_layer.update()
     return revision_context.observe(scene_id or None)
 
+def observe_write_context(scene_id=''):
+    from .project_save import current_file_context
+    return {**_observe_target(scene_id), **current_file_context()}
+
 def acquire(scene_id,expected_revision,ttl_seconds=120):
     principal=principal_auth.require()
     nonce=write_leases.acquire_nonce()
-    target=observe_write_context(scene_id)
+    target=_observe_target(scene_id)
     return write_leases.MANAGER.acquire(principal,target,expected_revision,ttl_seconds,nonce,
                                         changes_since=revision_context.TRACKER.changes_since,
                                         digest=revision_context.id_digest)

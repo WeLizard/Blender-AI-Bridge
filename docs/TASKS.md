@@ -74,6 +74,8 @@ roadmap stage is in brackets. Order inside a section is not a priority.
 
 ## R6 — durability and performance
 
+- [x] **BAB-66 Save a named document without taking focus.** 2026-12-13, 0.4.105. The lease, path, revision, file token and explicit confirmation are checked before native Save. Reopen passed in isolated Blender 5.3.1. Portable runner passed 402 of 404 tests with two platform skips. After an approved hot reload, the installed stdio proxy listed 175 tools, saved the open document in the same Blender process, verified the updated disk token and observed a clean file. The lease was released.
+
 - [ ] **BAB-21 Comfy job kind on the render/export queue and unattached-child cancellation.**
 - [ ] **BAB-22 Cooperative cancellation for long calls.** The tasks extension forbids
   `notifications/progress`; progress stays polled from job records.

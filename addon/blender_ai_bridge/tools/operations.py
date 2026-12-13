@@ -32,7 +32,7 @@ MUTATING = {
     "assign_edit_material",
     "execute_bpy_script", "call_addon_operator", "set_addon_preferences", "move_groups", "append_library_asset",
     "create_scene", "switch_scene", "create_checkpoint", "restore_checkpoint",
-    "open_recent_project", "submit_render_job", "submit_export_job",
+    "open_recent_project", "save_current_blend", "submit_render_job", "submit_export_job",
     "create_layered_material", "set_paint_layer", "remove_paint_layer",
     "place_camera", "export_scene", "rig_studio_command", "inspect_character_source",
 }

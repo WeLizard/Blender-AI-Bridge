@@ -25,6 +25,7 @@ _declare('''execute_bpy_script call_addon_operator rig_studio_command''',('admin
 _declare('viewport_frame viewport_navigate',('transient_live_write',))
 _declare('ui_act',('admin_opaque','transient_live_write'),('admin',))
 _declare('''open_recent_project restore_checkpoint''',('live_write',),completion='deferred_unsupported')
+_declare('save_current_blend',('live_write','external_write'))
 _declare('''submit_render_job submit_export_job bake_mesh_maps submit_comfy_workflow submit_comfy_template analyze_reference segment_reference''',('external_write',),completion='owned_job')
 _declare('describe_propbr_operation',('live_read',),('reader','writer','admin'))
 _declare('submit_propbr_job',('private_workspace_write',),target='private_workspace',completion='owned_job')

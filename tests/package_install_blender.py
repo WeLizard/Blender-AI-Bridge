@@ -48,8 +48,8 @@ def main():
     assert Path(module.__file__).resolve().is_relative_to(repository)
     tools = importlib.import_module(module.__name__ + ".tools")
     count = len(tools.list_tools())
-    assert count == 168, count
-    assert addon_utils.module_bl_info(module)["version"] == (0, 4, 104)
+    assert count == 169, count
+    assert addon_utils.module_bl_info(module)["version"] == (0, 4, 105)
     names = {tool["name"] for tool in tools.list_tools()}
     assert "inspect_uv_artifacts" in names
     assert {"describe_propbr_operation", "submit_propbr_job"} <= names
@@ -57,7 +57,7 @@ def main():
     assert {"slot_open", "save_scene_copy", "render_views", "slot_job_status", "slot_set_pose", "slot_measure"} <= names
     assert {"candidate_inspect", "candidate_translate", "candidate_status", "candidate_accept"} <= names
     assert {"pbr_validate", "rebuild_pbr_from_source", "bake_mesh_maps"} <= names
-    assert {"edit_journal", "assign_edit_material"} <= names
+    assert {"edit_journal", "assign_edit_material", "save_current_blend"} <= names
     assert {"mesh_snapshot", "mesh_query", "mesh_path_candidates", "mesh_loop_candidates", "mesh_uv_trial", "mesh_uv_commit"} <= names
     package_root = Path(module.__file__).resolve().parent
     assert (package_root / "tools" / "uv_artifacts.py").is_file(), "tools/uv_artifacts.py"

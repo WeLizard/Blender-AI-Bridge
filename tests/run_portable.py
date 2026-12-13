@@ -28,6 +28,7 @@ CORE_MODULES = (
     "test_discovery_latency",
     "test_execution",
     "test_legacy_render_cancel",
+    "test_project_save",
     "test_registry_errors",
     "test_render_job_ownership",
     "test_rig_studio_bridge",

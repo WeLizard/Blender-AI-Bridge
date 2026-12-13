@@ -10,13 +10,14 @@ import traceback
 
 from .errors import ToolError
 from .. import authority_guard, effect_manifest
-from . import lease_tools, propbr_jobs, recovery
+from . import lease_tools, project_save, propbr_jobs, recovery
 from . import agent_desk, edit_material, bridge_admin, garment
 from . import slots, slot_jobs, slot_operations, candidate_tasks
 from . import addons, animation, api, assembly, asset_catalogs, assets, bake_maps, character_acceptance, checkpoints, comfy_jobs, comfy_queue, comfy_templates, contract, contract_extra, deformation, diagnostic, documentation, export_scene, geometry, glb_character, inspection, material_layers, materials, mesh_inspect, mesh_query, moodboard, node_trees, observation_transform, operations, paint_projects, pbr_midpoly, projects, render, render_jobs, rig_studio, rules, scene, scene_graph, scenes, schema, script, skin_query, spatial, terrain, ui, uv_artifacts, uv_metrics, uv_overlap, verify, viewport, vision
 
 _GROUPS = (
     lease_tools.TOOLS,
+    project_save.TOOLS,
     recovery.TOOLS,
     slots.TOOLS,
     slot_jobs.TOOLS,
@@ -105,7 +106,7 @@ CONTRACT_TOOLS = {
     "describe_propbr_operation", "submit_propbr_job",
     "inspect_material", "inspect_paint_channels", "inspect_paint_layer_stack",
     "inspect_assembly", "inspect_spatial_constraints", "measure_groups", "move_groups",
-    "scene_graph_query", "list_recent_projects",
+    "scene_graph_query", "list_recent_projects", "save_current_blend",
     "create_layered_material", "create_procedural_material", "set_paint_layer", "remove_paint_layer",
     "pbr_validate", "rebuild_pbr_from_source", "bake_mesh_maps",
     "save_paint_project", "list_paint_projects", "load_paint_project", "remove_paint_project",

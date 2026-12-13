@@ -1026,3 +1026,30 @@ local and read-only; it does not search the web or arbitrary files. `inspect_api
 reads the live RNA and is the best way to avoid inventing Blender 5.2 arguments.
 Do not call an add-on operator until you have inspected its properties and required
 context.
+
+### Save the open document in place
+
+With the owner's permission to save the **entire** open document, including all
+scenes and the owner's unsaved work, use `save_current_blend`. It executes the
+native Save command without UI input. For an untitled file, missing file or
+Save As request, stop. The command accepts no new destination.
+
+1. Read `observe_write_context` and verify the absolute `filepath` against the
+   authorized file. Both `filepath` and `file_token` must be present and nonempty.
+2. Hold the normal writer or admin host lease for the observed scene. After
+   editing, read the context again. If the file changed on disk, reconcile
+   before proceeding. Never refresh a stale token just to get past a refusal.
+3. Pass the observed `filepath` as `expected_filepath`, `revision` as
+   `expected_revision`, the unchanged `file_token` and `confirm: true`.
+4. Check for a complete receipt, `byte_size` and `file_token_after`. Reobserve
+   `file_is_dirty` after Blender processes its notifications and release the lease.
+   On timeout recover the original call by ID. Any failure after invoking Save may leave
+   a changed file or backup. Check disk and context before any retry.
+
+The revision covers the lease scene within the existing tracker limits. The
+metadata token can detect replacement or modification since observation.
+It cannot detect edits between loading and first observation. If multiple
+writers are possible, verify the baseline independently before saving. Another
+process can still write between the check and the native operation.
+Blender's save handlers, backup settings and packing behavior still apply.
+Separately edited external images may require their own save.
