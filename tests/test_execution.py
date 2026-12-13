@@ -38,6 +38,35 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(results, ["creator-a"])
         self.assertEqual(actor.get(), "main-b")
 
+    def test_pump_yields_at_time_budget_without_dropping_queued_calls(self):
+        now = 0.0
+        effects = []
+
+        def action(label, seconds):
+            nonlocal now
+            effects.append(label)
+            now += seconds
+
+        calls = [
+            execution.Call(action, (1, 0.003), {}),
+            execution.Call(action, (2, 0.010), {}),
+            execution.Call(action, (3, 0.0), {}),
+        ]
+        for call in calls:
+            execution._QUEUE.put(call)
+
+        with patch.object(execution.time, "perf_counter", lambda: now):
+            self.assertEqual(execution.pump_once(), 1)
+            self.assertEqual(effects, [1, 2])
+            self.assertTrue(calls[0].event.is_set())
+            self.assertTrue(calls[1].event.is_set())
+            self.assertEqual(calls[2].state, "queued")
+            self.assertFalse(calls[2].event.is_set())
+
+            self.assertEqual(execution.pump_once(), 0)
+            self.assertEqual(effects, [1, 2, 3])
+            self.assertEqual(calls[2].state, "succeeded")
+
     def test_queued_timeout_never_runs(self):
         effects = []
         with self.assertRaises(execution.CallTimeout) as caught:

@@ -11,7 +11,7 @@ import traceback
 from .errors import ToolError
 from .. import authority_guard, effect_manifest
 from . import lease_tools, propbr_jobs, recovery
-from . import agent_desk, bridge_admin, garment
+from . import agent_desk, edit_material, bridge_admin, garment
 from . import slots, slot_jobs, slot_operations, candidate_tasks
 from . import addons, animation, api, assembly, asset_catalogs, assets, bake_maps, character_acceptance, checkpoints, comfy_jobs, comfy_queue, comfy_templates, contract, contract_extra, deformation, diagnostic, documentation, export_scene, geometry, glb_character, inspection, material_layers, materials, mesh_inspect, mesh_query, moodboard, node_trees, observation_transform, operations, paint_projects, pbr_midpoly, projects, render, render_jobs, rig_studio, rules, scene, scene_graph, scenes, schema, script, skin_query, spatial, terrain, ui, uv_artifacts, uv_metrics, uv_overlap, verify, viewport, vision
 
@@ -73,6 +73,7 @@ _GROUPS = (
     export_scene.TOOLS,
     geometry.TOOLS,
     agent_desk.TOOLS,
+    edit_material.TOOLS,
     garment.TOOLS,
     skin_query.TOOLS,
     bridge_admin.TOOLS,

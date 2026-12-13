@@ -106,6 +106,87 @@ def scene():
     return suit
 
 
+def face_handoff(admin, suit):
+    import bmesh
+    from unittest.mock import patch
+    from blender_ai_bridge.tools import script
+    bpy.ops.object.select_all(action="DESELECT")
+    suit.select_set(True)
+    bpy.context.view_layer.objects.active = suit
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="FACE")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    mesh = suit.data
+    bm = bmesh.from_edit_mesh(mesh)
+    bm.faces.ensure_lookup_table()
+    f, g = bm.faces[1], bm.faces[2]
+    f.select_set(True)
+    edge = f.edges[0]
+    edge.smooth = False
+    bmesh.update_edit_mesh(mesh)
+    bpy.context.view_layer.update()
+
+    def read():
+        result = call(admin, "edit_journal", {"live_faces": True, "max_ids": 0})
+        assert not result.get("isError"), result
+        data = result["structuredContent"]["live_faces"]
+        assert data["selected_faces"] == 1 and data["truncated"] and not data["face_ids"]
+        return {"object_name": suit.name, "selection_token": data["selection_token"],
+                "slot": 1, "material_name": "Carbon"}
+
+    def apply(args):
+        return call(admin, "assign_edit_material", args)
+
+    args = read()
+    check("material_requires_lease", code_of(apply(args)) == "LEASE_REQUIRED")
+    acquire(admin)
+    f.select_set(False)
+    g.select_set(True)
+    check("same_count_reselection_refused", "EDIT_SELECTION_CHANGED" in str(apply(args)) and g.material_index == 0)
+    args = read()
+    g.material_index = 1
+    check("owner_material_refused", "EDIT_SELECTION_CHANGED" in str(apply(args)))
+    g.material_index = 0
+    args = read()
+    g.verts[0].co.z += .05
+    check("owner_vertex_refused", "EDIT_SELECTION_CHANGED" in str(apply(args)))
+    args = read()
+    check("wrong_slot_name_refused", "EDIT_MATERIAL_CHANGED" in str(apply(dict(args, material_name="Base"))))
+    from blender_ai_bridge.tools import edit_material
+    extra = bpy.data.scenes.new("Shared")
+    extra.collection.objects.link(suit)
+    try:
+        check("shared_scene_refused", "EDIT_SHARED_SCENE" in str(apply(args)))
+    finally:
+        bpy.data.scenes.remove(extra)
+    with patch.object(edit_material, "_checkpoint", side_effect=[None, RuntimeError("undo failure")]):
+        check("rollback_on_undo_failure", apply(args).get("isError") and g.material_index == 0)
+    owner(lambda: setattr(bpy.data.objects["Chair"].location, "x", 5))
+    before = [(face.select, face.hide, face.material_index) for face in bm.faces]
+    with patch.object(script, "_snapshot", side_effect=AssertionError("script diff not allowed")):
+        result = apply(args)
+        check("one_face_changed", result.get("structuredContent", {}).get("changed_faces") == 1, result)
+        check("no_selection_or_sharp_change", not edge.smooth and
+              [(face.select, face.hide, face.material_index if face != g else 0) for face in bm.faces] == before)
+        check("noop_no_undo", apply(read())["structuredContent"]["undo_pushed"] is False)
+    args = read()
+    release(admin)
+    position = tuple(g.verts[0].co)
+
+    def verify_undo(slot):
+        current = bmesh.from_edit_mesh(bpy.context.edit_object.data)
+        chosen = [face for face in current.faces if face.select]
+        return (len(chosen) == 1 and chosen[0].material_index == slot
+                and tuple(chosen[0].verts[0].co) == position)
+
+    check("undo_keeps_owner_edit", bpy.ops.ed.undo() == {"FINISHED"} and verify_undo(0))
+    check("redo_material", bpy.ops.ed.redo() == {"FINISHED"} and verify_undo(1))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    acquire(admin)
+    check("mode_change_refused", "EDIT_SINGLE_MESH_REQUIRED" in str(apply(args)))
+    release(admin)
+
+
 def main():
     blender_ai_bridge.register()
     server.start()
@@ -208,6 +289,7 @@ def main():
         result = call(admin, "execute_bpy_script", {"code": WRITE_MATERIAL.format(value=0.3)})
         check("conflict_even_with_coedit", code_of(result) == "LEASE_CONFLICT", code_of(result))
         release(admin)
+        face_handoff(admin, suit)
     finally:
         write_leases.set_coedit(False)
         server.stop()

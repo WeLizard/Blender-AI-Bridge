@@ -291,6 +291,18 @@ Missing evidence returns `unverified` / partial.
 
 ## Agent desk
 
+0.4.104 candidate, pending owner acceptance. Check the live schema first.
+For a handoff, call `edit_journal(live_faces=true)` without a lease. This returns
+`last_seq` and `live_faces` only. Check object, bounds, counts by slot and the owner's
+intent. IDs are current face positions for inspection. The token covers the whole
+selection even if max_ids truncates the list. Empty selections have no token.
+For an authorized assignment acquire the usual write lease and pass
+`object_name`, `selection_token`, `slot` and `material_name` to `assign_edit_material`.
+Release the lease promptly. On refusal stop and recheck with the artist. Do not retry
+against a new selection automatically. The tool accepts one local, unshared Edit mesh,
+up to 100,000 vertices + edges + faces, 4,096 selected faces, 24,576 selected corners
+and 256 slots. Modal operators block assignment. No new slot or selection is created.
+
 Only when the owner set **Agent workspace folder** in the add-on preferences,
 scripts get `ws`. Keep your helper library as `.py` files in that folder and send
 short calls instead of pasting the library into every script:

@@ -29,6 +29,7 @@ MAX_LIST = 200
 MAX_LEASE = 64
 MAX_LEASE_LABEL = 120
 MUTATING = {
+    "assign_edit_material",
     "execute_bpy_script", "call_addon_operator", "set_addon_preferences", "move_groups", "append_library_asset",
     "create_scene", "switch_scene", "create_checkpoint", "restore_checkpoint",
     "open_recent_project", "submit_render_job", "submit_export_job",

@@ -48,7 +48,7 @@ python package_extension.py
 ```
 
 1. **Blender → Edit → Preferences → Get Extensions → Install from Disk…** and pick
-   `dist/blender_ai_bridge-0.4.101.zip`.
+   `dist/blender_ai_bridge-0.4.104.zip`.
 2. Enable the add-on and start the bridge from its panel; copy the printed token.
 3. Point your MCP client at the stdio proxy with that token — the agent is in.
 
@@ -66,7 +66,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.101 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 167 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
+| Legacy Blender AI Bridge 0.4.104 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 168 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -117,7 +117,7 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.101.zip`. The manifest declares localhost network access and
+`dist/blender_ai_bridge-0.4.104.zip`. The manifest declares localhost network access and
 file writes to the bridge temp folder and export destinations.
 
 ### Legacy addon folder
@@ -192,7 +192,8 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `set_addon_preferences` | Write add-on preference values only with `confirm=true`; secret and read-only keys refused |
 | `call_addon_operator` | Call an add-on operator with declared arguments and an optional editor context; undo checkpoint and bounded diff |
 | `overlay_draw` / `overlay_clear` / `overlay_list` | Agent drawing layers over the 3D viewport (edges, colored faces/heatmaps, segments, points, labels); UI only |
-| `edit_journal` | Edit Mode edge-selection and seam changes, polled once per second |
+| `edit_journal` | Edit Mode edge and seam changes, or an immediate selected-face snapshot with `live_faces=true` |
+| `assign_edit_material` | Apply an existing material slot under a lease only while the selected faces still match. Run `tests/lease_coedit_blender.py` for regression coverage. |
 | `execute_bpy_script` | bpy execution with an accident guard, optional undo checkpoint and bounded diff; arbitrary Python can mutate even when `read_only=true` |
 | `rig_studio_command` | RigStudio's public versioned JSON API, including complete result/error and its own revision tokens |
 | `bridge_call_status` | Retrieve the outcome of a timed-out call without submitting its mutation again |

@@ -19,6 +19,7 @@ _KEYS = {}
 _LOCK = threading.Lock()
 _MAX_TERMINAL = 32
 _TERMINAL_TTL = 900
+_PUMP_BUDGET_SECONDS = 0.008
 
 
 class CallTimeout(TimeoutError):
@@ -141,7 +142,11 @@ def pending_count():
 
 
 def pump_once(max_calls=16):
-    for _ in range(max_calls):
+    deadline = time.perf_counter() + _PUMP_BUDGET_SECONDS
+    for index in range(max_calls):
+        # Always dequeue one item, then check before taking another from the FIFO.
+        if index and time.perf_counter() >= deadline:
+            break
         try:
             call = _QUEUE.get_nowait()
         except queue.Empty:

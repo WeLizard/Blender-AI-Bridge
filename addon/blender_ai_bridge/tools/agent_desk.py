@@ -494,7 +494,11 @@ def _append(entry):
     del _JOURNAL["entries"][:-JOURNAL_SIZE]
 
 
-def edit_journal(since=0, max_ids=JOURNAL_IDS):
+def edit_journal(since=0, max_ids=JOURNAL_IDS, live_faces=False):
+    if live_faces:
+        # Do not serialize up to 400 historical edge sets for a point-in-time handoff.
+        from .edit_material import inspect_selection
+        return {"last_seq": _JOURNAL["seq"], "live_faces": inspect_selection(int(max_ids))}
     since, max_ids = int(since), int(max_ids)
     out = []
     for entry in _JOURNAL["entries"]:
@@ -587,11 +591,13 @@ TOOLS = {
         "description": (
             "What the owner changed in Edit Mode: entries after `since` with edge-selection and seam "
             "added/removed indices, their world bounding boxes and totals. Polled once per second; a new "
-            "baseline entry is written when the edited object or its topology changes. Read-only."
+            "baseline entry is written when the edited object or its topology changes. "
+            "With live_faces=true, return only last_seq and the current face IDs, slot counts, bounds "
+            "and a token for assign_edit_material. Read-only."
         ),
         "inputSchema": {
             "type": "object",
-            "properties": {"since": {"type": "integer", "minimum": 0},
+            "properties": {"live_faces": {"type": "boolean", "default": False}, "since": {"type": "integer", "minimum": 0},
                            "max_ids": {"type": "integer", "minimum": 0, "maximum": 20000}},
             "additionalProperties": False,
         },
