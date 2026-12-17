@@ -408,7 +408,7 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
 
 ## Command line (0.4.104)
 
-- [~] **BAB-66 `bab`: the bridge without MCP** (2026-12-17, 0.4.104). Terminal agents (Codex,
+- [x] **BAB-66 `bab`: the bridge without MCP** (2026-12-17, 0.4.104). Terminal agents (Codex,
   DeepSeek), scripts and batches reach the running bridge with no MCP client and without loading
   every tool description. `bridge_client.py` now holds discovery, the loopback transport and one
   client session (instance selection, scene pin, private lease context, the `bridge_*` tools);
@@ -425,8 +425,13 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
   Verified: `test_bab_cli.py` 7 green (one process per command: tools/find/help, exit codes,
   images, lease and pin across processes and per key, lease dropped on a new host epoch, instance
   selection, batch); full portable allowlist 33 modules / 416 run / 414 passed / 2 skipped;
-  `proxy_instances.py` OK. Remaining before `[x]`: `tests/bab_cli_e2e.py` against an isolated
-  background Blender. Not in scope: one key shared by two concurrent agents shares one lease and
+  `proxy_instances.py` OK; the HEAD-plus-this-change export 32 modules / 404 run / 402 passed /
+  2 skipped. `tests/bab_cli_e2e.py` 22/22 on an isolated background Blender 5.3.1 (173 tools):
+  instances, tools, find, help, read call, read-only script without a lease, unleased write
+  refused with exit 4, `lease acquire`, leased write in a new process, another key refused, pin
+  kept across processes, batch, release, write refused again, MCP proxy beside the CLI; ~0.25 s
+  per call, 1.46 s worst. The installed `bab` also listed the owner's running bridge (read only).
+  Not in scope: one key shared by two concurrent agents shares one lease and
   pin by design; the docs say to give each agent its own key. Progress for BAB-29/BAB-60 on the
   terminal path only: `find` and `help --brief` fetch one schema at a time; the MCP path still
   delivers the full tool list.
