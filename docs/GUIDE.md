@@ -161,7 +161,8 @@ without a requested channel; otherwise expect `CHANNEL_UNAVAILABLE`.
 - `inspect_geometry` / `measure_geometry` — contact, clearance, distance,
   intersection.
 - `pick_surface` — the surface under a pixel: instance/persistent id, evaluated
-  triangle and barycentrics, source-face mapping status, material, all UV sets,
+  triangle, its corner loops and barycentrics (the UV comes from those corners),
+  occluders in front of a selected target, source-face mapping status, material, all UV sets,
   geometric/shading normals, UV/UDIM and `all_intersections`/`selected_objects_only`.
 - `transform_observation` — create a resized, padded, 90/180/270-rotated delivered
   image with an explicit source-to-delivered affine; display-pixel picks invert it.

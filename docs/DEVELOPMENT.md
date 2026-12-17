@@ -183,6 +183,7 @@ python tests/mcp_task_notifications_e2e.py
 python tests/proxy_instances.py
 python -m unittest tests.test_bab_cli
 python tests/bab_cli_e2e.py
+python tests/surface_address_proof.py --report <file>
 python tests/scene_pin_e2e.py
 python tests/contract_conformance.py --portable-only
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_blender.py
@@ -204,6 +205,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 | `scenes_blender` | scene list/create/duplicate, headless switch refusal, unsaved rule and cleanup |
 | `proxy_instances` | two fake bridges, list/select/release and forwarding to the selected instance |
 | `test_bab_cli` | `bab` against a fake bridge, one process per command: tools/find/help, exit codes, image shaping, lease and pin kept across processes and per client key, lease dropped on a new host epoch, instance selection, batch |
+| `surface_address_proof` | BAB-67 through `bab` on an isolated background Blender: image pixel and pick name the same object; location, barycentric rebuild and corner-loop UV against analytic answers (affine quad, both sides of a UV seam, non-affine hexagon); `unavailable` source mapping under a modifier; occlusion order and selected-target occluders; background, missing UV set, out of bounds, stale refusals; the same rules on an immutable snapshot after the scene changed |
 | `bab_cli_e2e` | `bab` against an isolated background Blender: instances, help, read call, unleased write refused, leased write in a new process, pin, batch, release, MCP proxy beside it |
 | `scene_pin_e2e` | proxy scene pin, pinned `scene_overview`/script context, persisted pin after a proxy restart, base-scene restore after release, missing-scene error and proxy tool registration |
 | `assets_blender` | local library list/search, object/material append, stale and missing-asset errors |

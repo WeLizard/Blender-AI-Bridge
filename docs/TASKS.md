@@ -255,7 +255,8 @@ roadmap stage is in brackets. Order inside a section is not a priority.
   `tests/bake_maps_blender.py` passes 25/25. Registry: 164 add-on + 6 proxy = 170 tools.
   Limitation (same audit): the baker is verified by hashes and pixel statistics, not by whether the
   baked set reads correctly on an asset nobody labeled — that claim belongs to BAB-57.
-- [ ] **BAB-47 Migrate old native tests to S3 leases [P2].** `r1_blender.py`, `features_blender.py`,
+- [ ] **BAB-47 Migrate old native tests to S3 leases [P2].** `r1_blender.py`, `r2_blender.py` (seen
+  2026-12-17: setup fails with `LEASE_REQUIRED` before any pick), `features_blender.py`,
   `operations_blender.py`, `script_policy_blender.py`, `viewport_headless.py`,
   `smoke_blender.py`, `materials_blender.py`, `material_layers_blender.py`,
   `paint_masks_blender.py` and `terrain_blender.py` call write tools without a principal
@@ -444,12 +445,23 @@ GNToolkit and others). Ideas only: no foreign code is copied (PartField is non-c
 The survey's CLI items are covered by BAB-66: every `bab` call can name its instance
 (`--instance`), status and error classes are exit codes, and `bab find` searches the catalogue.
 
-- [ ] **BAB-67 Proof package: pixel → surface → UV on the installed build [P0].** Before new code,
-  record the installed version, selected instance, open file and tool list, then show that one
-  pixel of a canonical observation returns object, revision, evaluated triangle, barycentric point
-  and interpolated corner UV, and the source face only where the mapping is established
-  (BAB-05, BAB-59). Known positive and negative cases, no scene changes. — how to verify: a
-  repeatable script plus its report on an isolated copy.
+- [x] **BAB-67 Proof package: pixel → surface → UV [P0]** (2026-12-17, 0.4.105).
+  `tests/surface_address_proof.py` builds a fixture with analytic answers in an isolated
+  background Blender (`tests/isolated_bridge.py`, shared with `bab_cli_e2e.py`), observes it
+  through `bab` and checks `pick_surface` against truth computed from raw mesh data: the
+  rendered pixel and the pick name the same object, location, barycentric rebuild on the
+  reported triangle, corner-loop UV (affine quad, both sides of a UV seam, non-affine hexagon),
+  `unavailable` source mapping under a Subdivision modifier, occlusion order and occluders of a
+  selected target, refusals (background, missing UV set, out of bounds, stale), and the same on
+  an immutable snapshot after the scene changed. It found two bugs, fixed here: the UV came from
+  a fan over the polygon while the triangle and barycentrics came from `loop_triangles`, so
+  non-affine n-gons got a wrong UV (up to 0.39 in u); and `selected_objects_only` filtered
+  surfaces before the occluder search, so `occluders` was always empty (live and immutable).
+  The hit now also reports `triangle_loops`. Verified: 19/19 in the report
+  [BAB-67-proof-report.json](audits/2026-12-17-agent-tools-survey/BAB-67-proof-report.json)
+  (Blender 5.3.1, isolated). The owner's installed build was only listed (`bab instances`), not
+  probed: it predates the fix. Not covered: exact source-face mapping under modifiers (BAB-05),
+  linked libraries (BAB-07).
 - [ ] **BAB-68 Whole-part scan for colour boundaries offset from geometry [P1].** One call over a
   chosen object or selection, no per-asset scripts: the bridge picks views and reports coverage
   (measured vs not measured). Form and pattern are read independently (shape steps on the

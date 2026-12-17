@@ -571,6 +571,7 @@ python tests/mcp_task_notifications_e2e.py  # subscriptions/listen task status n
 python tests/proxy_instances.py      # multi-instance list/select/release with fake bridges
 python -m unittest tests.test_bab_cli   # bab CLI: separate processes keep pin, lease and selection
 python tests/bab_cli_e2e.py           # bab against an isolated background Blender (instances, help, read, leased write)
+python tests/surface_address_proof.py # pixel -> object/triangle/barycentric/UV against analytic answers (BAB-67)
 python tests/ui_live.py              # live GUI ui_context/ui_observe/ui_act with state restore
 python tests/skill_check.py          # agent skill structure and links
 python tests/docs_check.py            # documentation links and wiki plan

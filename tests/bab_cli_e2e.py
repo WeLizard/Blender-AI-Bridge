@@ -11,60 +11,23 @@ Never touches the owner's running Blender: its discovery folder is not read.
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import subprocess
 import sys
-import tempfile
-import time
 from pathlib import Path
 
-PROJECT = Path(__file__).resolve().parents[1]
-BLENDER = Path(os.environ.get("BLENDER_EXE") or r"C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe")
-HOLD = PROJECT / "tests" / "hold_blender.py"
-CLI = PROJECT / "addon" / "blender_ai_bridge" / "bab_cli.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from isolated_bridge import CLI, PROJECT, isolated_bridge  # noqa: E402
+
 SHIM = PROJECT / "addon" / "blender_ai_bridge" / "mcp_server.py"
-TEMP_ROOT = os.environ.get("BLENDER_AI_BRIDGE_TEST_TEMP") or ("F:\\Temp" if Path("F:\\Temp").is_dir() else None)
 
 
 def main():
-    root = Path(tempfile.mkdtemp(prefix="bab-e2e-", dir=TEMP_ROOT))
-    env = {key: value for key, value in os.environ.items() if not key.startswith("BLENDER_AI_BRIDGE_")}
-    for name, folder in (("DISCOVERY_DIR", "discovery"), ("SLOT_ROOT", "slots"), ("CANDIDATE_ROOT", "candidates")):
-        (root / folder).mkdir()
-        env["BLENDER_AI_BRIDGE_" + name] = str(root / folder)
-    env["BLENDER_AI_BRIDGE_OPERATIONS_LOG"] = str(root / "operations.jsonl")
-    (root / "tmp").mkdir()
-    env["TEMP"] = env["TMP"] = str(root / "tmp")
-    env["PYTHONIOENCODING"] = "utf-8"
     checks, details = {}, {}
-    blender = subprocess.Popen(
-        [str(BLENDER), "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", str(HOLD)],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1, env=env)
+    with isolated_bridge("bab-e2e-") as bridge:
+        root, env, instance = bridge.root, bridge.env, bridge.instance
 
-    def bab(*args, key="bab-e2e", stdin=None):
-        started = time.monotonic()
-        process = subprocess.run([sys.executable, str(CLI), *args], input=stdin, capture_output=True, text=True,
-                                 encoding="utf-8", env={**env, "BLENDER_AI_BRIDGE_CLIENT_KEY": key}, timeout=300)
-        try:
-            payload = json.loads(process.stdout) if process.stdout.strip() else None
-        except ValueError:
-            payload = process.stdout
-        details.setdefault("seconds", []).append(round(time.monotonic() - started, 2))
-        return process.returncode, payload, process.stderr.strip()
-
-    try:
-        instance = None
-        deadline = time.time() + 120
-        while time.time() < deadline:
-            line = blender.stdout.readline()
-            if "BRIDGE_READY" in line:
-                instance = line.split()[1]
-                break
-            if not line and blender.poll() is not None:
-                break
-        if not instance:
-            raise RuntimeError("Blender bridge did not start")
+        def bab(*args, key="bab-e2e", stdin=None):
+            return bridge.bab(*args, key=key, stdin=stdin)
 
         code, listed, _ = bab("instances")
         checks["instances"] = code == 0 and [row["instance_id"] for row in listed["instances"]] == [instance]
@@ -143,14 +106,7 @@ def main():
             len(replies[2]["result"]["tools"]) == tools.get("count")
             and replies[3]["result"]["isError"] is False
         )
-    finally:
-        blender.terminate()
-        try:
-            blender.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            blender.kill()
-            blender.wait(timeout=15)
-        shutil.rmtree(root, ignore_errors=True)
+        details["seconds"] = bridge.seconds
     details["seconds"] = {"max": max(details.get("seconds") or [0]), "calls": len(details.get("seconds") or [])}
     print(json.dumps({"checks": checks, "details": details}, indent=2))
     ok = bool(checks) and all(checks.values())

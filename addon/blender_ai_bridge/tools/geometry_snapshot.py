@@ -289,12 +289,9 @@ def pick(record, snapshot, source_x, source_y, pixel, layer_policy="first_visibl
     if object_name:
         ids.add(str(object_name))
     candidates = []
+    # Every frozen surface is tested so a selected target still reports its occluders;
+    # ids filter the answer below (BAB-67).
     for instance in snapshot.get("instances") or []:
-        if ids:
-            info = instance.get("instance") or {}
-            names = {instance.get("object"), info.get("parent"), info.get("instance_object")}
-            if not names & ids:
-                continue
         for triangle in instance.get("triangles") or []:
             points = triangle.get("x") or []
             if len(points) != 3:

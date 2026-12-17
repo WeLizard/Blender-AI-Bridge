@@ -186,7 +186,9 @@ The limit is 20,000 triangles and 24 million raster samples at resolutions
 
 Use `selected_objects_only` plus one or more `object_ids` to constrain the target, or
 `all_intersections` for the full hit stack. The response includes the
-`instance_id`/`persistent_id`, evaluated triangle and barycentrics, source-face
+`instance_id`/`persistent_id`, evaluated triangle with its corner loops (`triangle_loops`)
+and barycentrics (the UV is interpolated from those corners), `occluders` in front of a
+selected target, source-face
 mapping status (`exact` or `unavailable`), material slot, all mesh UV sets, UV/UDIM
 and geometric/best-effort shading normals. A miss returns `NO_SURFACE_HIT`; a
 missing requested UV set returns `UV_UNAVAILABLE`.

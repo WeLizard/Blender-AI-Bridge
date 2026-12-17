@@ -1,0 +1,496 @@
+{
+  "task": "BAB-67",
+  "environment": {
+    "instance_id": "c92b1576-3e3a-407f-bd67-114a87c1e3d0",
+    "blender_version": "5.3.1",
+    "blend_file": "(unsaved factory scene)",
+    "tool_count": 173,
+    "adapter_revision": "0.4.105",
+    "capabilities_exit": 0,
+    "immutable_observation_id": "1be5ae2f283f42ee839dc0f29bc29cb8",
+    "observation_id": "d1b9b247601e40a1bc430e0faabfa28f",
+    "image": {
+      "width": 256,
+      "height": 256
+    },
+    "bab_seconds_max": 1.21
+  },
+  "passed": 19,
+  "total": 19,
+  "cases": [
+    {
+      "case": "affine_quad",
+      "pass": true,
+      "expected": {
+        "object": "Affine",
+        "world": [
+          -2.25,
+          0.3
+        ],
+        "uv": [
+          0.5,
+          0.65
+        ],
+        "source_mapping": "exact"
+      },
+      "actual": {
+        "object": "Affine",
+        "location": [
+          -2.25,
+          0.3,
+          0.0
+        ],
+        "triangle_index": 1,
+        "barycentric": [
+          0.35,
+          0.5,
+          0.15
+        ],
+        "uv": [
+          0.5,
+          0.65
+        ],
+        "source_mapping": "exact",
+        "image_pixel": "Affine",
+        "pixel": [
+          40.0,
+          118.4
+        ]
+      }
+    },
+    {
+      "case": "affine_quad_corner_triangle",
+      "pass": true,
+      "expected": {
+        "object": "Affine",
+        "world": [
+          -1.6,
+          -0.9
+        ],
+        "uv": [
+          0.933333,
+          0.05
+        ],
+        "source_mapping": "exact"
+      },
+      "actual": {
+        "object": "Affine",
+        "location": [
+          -1.6,
+          -0.9,
+          0.0
+        ],
+        "triangle_index": 0,
+        "barycentric": [
+          0.066667,
+          0.883333,
+          0.05
+        ],
+        "uv": [
+          0.933333,
+          0.05
+        ],
+        "source_mapping": "exact",
+        "image_pixel": "Affine",
+        "pixel": [
+          60.8,
+          156.8
+        ]
+      }
+    },
+    {
+      "case": "seam_left_island",
+      "pass": true,
+      "expected": {
+        "object": "Seam",
+        "world": [
+          -0.02,
+          0.0
+        ],
+        "uv": [
+          0.394,
+          0.5
+        ],
+        "source_mapping": "exact"
+      },
+      "actual": {
+        "object": "Seam",
+        "location": [
+          -0.02,
+          0.0,
+          0.0
+        ],
+        "triangle_index": 0,
+        "barycentric": [
+          0.02,
+          0.48,
+          0.5
+        ],
+        "uv": [
+          0.394,
+          0.5
+        ],
+        "source_mapping": "exact",
+        "image_pixel": "Seam",
+        "pixel": [
+          111.36,
+          128.0
+        ]
+      }
+    },
+    {
+      "case": "seam_right_island",
+      "pass": true,
+      "expected": {
+        "object": "Seam",
+        "world": [
+          0.02,
+          0.0
+        ],
+        "uv": [
+          0.606,
+          0.5
+        ],
+        "source_mapping": "exact"
+      },
+      "actual": {
+        "object": "Seam",
+        "location": [
+          0.02,
+          0.0,
+          0.0
+        ],
+        "triangle_index": 3,
+        "barycentric": [
+          0.5,
+          0.02,
+          0.48
+        ],
+        "uv": [
+          0.606,
+          0.5
+        ],
+        "source_mapping": "exact",
+        "image_pixel": "Seam",
+        "pixel": [
+          112.64,
+          128.0
+        ]
+      }
+    },
+    {
+      "case": "ngon_nonaffine_0",
+      "pass": true,
+      "expected": {
+        "object": "Ngon",
+        "world": [
+          3.35,
+          1.6
+        ],
+        "uv": [
+          0.526188,
+          0.148453
+        ],
+        "source_mapping": "exact"
+      },
+      "actual": {
+        "object": "Ngon",
+        "location": [
+          3.35,
+          1.6,
+          0.0
+        ],
+        "triangle_index": 0,
+        "barycentric": [
+          0.342265,
+          0.2,
+          0.457735
+        ],
+        "uv": [
+          0.526188,
+          0.148453
+        ],
+        "source_mapping": "exact",
+        "image_pixel": "Ngon",
+        "pixel": [
+          219.2,
+          76.8
+        ]
+      }
+    },
+    {
+      "case": "ngon_nonaffine_1",
+      "pass": true,
+      "expected": {
+        "object": "Ngon",
+        "world": [
+          2.25,
+          1.1
+        ],
+        "uv": [
+          0.224889,
+          0.753812
+        ],
+        "source_mapping": "exact"
+      },
+      "actual": {
+        "object": "Ngon",
+        "location": [
+          2.25,
+          1.1,
+          0.0
+        ],
+        "triangle_index": 2,
+        "barycentric": [
+          0.53812,
+          0.19282,
+          0.26906
+        ],
+        "uv": [
+          0.224889,
+          0.753812
+        ],
+        "source_mapping": "exact",
+        "image_pixel": "Ngon",
+        "pixel": [
+          184.0,
+          92.8
+        ]
+      }
+    },
+    {
+      "case": "ngon_nonaffine_2",
+      "pass": true,
+      "expected": {
+        "object": "Ngon",
+        "world": [
+          2.75,
+          2.2
+        ],
+        "uv": [
+          0.84456,
+          0.421244
+        ],
+        "source_mapping": "exact"
+      },
+      "actual": {
+        "object": "Ngon",
+        "location": [
+          2.75,
+          2.2,
+          -1e-06
+        ],
+        "triangle_index": 1,
+        "barycentric": [
+          0.595855,
+          0.212436,
+          0.19171
+        ],
+        "uv": [
+          0.84456,
+          0.421244
+        ],
+        "source_mapping": "exact",
+        "image_pixel": "Ngon",
+        "pixel": [
+          200.0,
+          57.6
+        ]
+      }
+    },
+    {
+      "case": "ngon_nonaffine_3",
+      "pass": true,
+      "expected": {
+        "object": "Ngon",
+        "world": [
+          2.55,
+          1.55
+        ],
+        "uv": [
+          0.483094,
+          0.56756
+        ],
+        "source_mapping": "exact"
+      },
+      "actual": {
+        "object": "Ngon",
+        "location": [
+          2.55,
+          1.55,
+          1e-06
+        ],
+        "triangle_index": 3,
+        "barycentric": [
+          0.295534,
+          0.466667,
+          0.237799
+        ],
+        "uv": [
+          0.483094,
+          0.56756
+        ],
+        "source_mapping": "exact",
+        "image_pixel": "Ngon",
+        "pixel": [
+          193.6,
+          78.4
+        ]
+      }
+    },
+    {
+      "case": "subdivision_modifier",
+      "pass": true,
+      "expected": {
+        "object": "Subdiv",
+        "world": [
+          2.75,
+          -1.5
+        ],
+        "uv": [
+          0.75,
+          0.75
+        ],
+        "source_mapping": "unavailable"
+      },
+      "actual": {
+        "object": "Subdiv",
+        "location": [
+          2.75,
+          -1.5,
+          0.0
+        ],
+        "triangle_index": 4,
+        "barycentric": [
+          1e-06,
+          0.999998,
+          0.0
+        ],
+        "uv": [
+          0.75,
+          0.75
+        ],
+        "source_mapping": "unavailable",
+        "image_pixel": "Subdiv",
+        "pixel": [
+          200.0,
+          176.0
+        ]
+      }
+    },
+    {
+      "case": "occlusion_first_visible",
+      "pass": true,
+      "expected": "Front",
+      "actual": "Front"
+    },
+    {
+      "case": "occlusion_all_intersections",
+      "pass": true,
+      "expected": [
+        "Front",
+        "Back"
+      ],
+      "actual": [
+        "Front",
+        "Back"
+      ]
+    },
+    {
+      "case": "occlusion_selected_hidden_target",
+      "pass": true,
+      "expected": {
+        "hit": "Back",
+        "occluders": [
+          "Front"
+        ]
+      },
+      "actual": {
+        "hit": "Back",
+        "occluders": [
+          "Front"
+        ]
+      }
+    },
+    {
+      "case": "background_refused",
+      "pass": true,
+      "expected": "NO_SURFACE_HIT",
+      "actual": "NO_SURFACE_HIT"
+    },
+    {
+      "case": "missing_uv_set_refused",
+      "pass": true,
+      "expected": "UV_UNAVAILABLE",
+      "actual": "UV_UNAVAILABLE"
+    },
+    {
+      "case": "out_of_bounds_refused",
+      "pass": true,
+      "expected": "OUT_OF_BOUNDS",
+      "actual": "OUT_OF_BOUNDS"
+    },
+    {
+      "case": "stale_observation_refused",
+      "pass": true,
+      "expected": "STALE_OBSERVATION",
+      "actual": "STALE_OBSERVATION"
+    },
+    {
+      "case": "immutable_ngon_uv_after_change",
+      "pass": true,
+      "expected": {
+        "object": "Ngon",
+        "uv": [
+          0.526188,
+          0.148453
+        ]
+      },
+      "actual": {
+        "object": "Ngon",
+        "uv": [
+          0.526188,
+          0.148453
+        ],
+        "error": null
+      }
+    },
+    {
+      "case": "immutable_keeps_old_position",
+      "pass": true,
+      "expected": {
+        "object": "Affine",
+        "uv": [
+          0.5,
+          0.65
+        ]
+      },
+      "actual": {
+        "object": "Affine",
+        "uv": [
+          0.5,
+          0.65
+        ],
+        "error": null
+      }
+    },
+    {
+      "case": "immutable_selected_hidden_target",
+      "pass": true,
+      "expected": {
+        "hit": "Back",
+        "occluders": [
+          "Front"
+        ]
+      },
+      "actual": {
+        "hit": "Back",
+        "occluders": [
+          "Front",
+          "Front"
+        ],
+        "error": null
+      }
+    }
+  ]
+}

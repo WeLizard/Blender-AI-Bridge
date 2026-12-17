@@ -4,7 +4,7 @@ This file is the truthful status board. If a feature is not listed as implemente
 do not describe it as working in the guide, skill or chat. Work on the open
 items is queued in [TASKS](TASKS.md).
 
-**Development candidate:** 0.4.104. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
+**Development candidate:** 0.4.105. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
 
 ## Implemented and verified
 
@@ -33,7 +33,13 @@ items is queued in [TASKS](TASKS.md).
 - R2 pick core: depsgraph instance/persistent id, evaluated triangle and
   barycentrics, exact/unavailable source-face mapping, material slot, all UV sets,
   geometric/best-effort shading normals, `all_intersections`, multi-id
-  `selected_objects_only`, `NO_SURFACE_HIT` and `UV_UNAVAILABLE`.
+  `selected_objects_only`, `NO_SURFACE_HIT` and `UV_UNAVAILABLE`. Since 0.4.105 the hit UV is
+  the corner (loop) UVs of the reported loop triangle (`triangle_loops`) at its barycentrics,
+  so n-gons with non-affine UVs match the renderer, and `selected_objects_only` keeps listing
+  the surfaces in front of the target as `occluders` (live and immutable). Proof package
+  `tests/surface_address_proof.py` (BAB-67) checks image pixel, location, barycentric rebuild,
+  UV on both sides of a seam and on a non-affine hexagon, `unavailable` mapping under a
+  modifier, occlusion and refusals against analytic answers.
 - Local ComfyUI MoGe depth/normals, promptable SAM3, read-only queue/history
   (`comfy_queue`), generic workflow submit/poll (`submit_comfy_workflow`,
   `get_comfy_job`) and pending-only cancel (`cancel_comfy_job`; running prompts are

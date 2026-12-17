@@ -103,15 +103,46 @@ def _uv_sets(mesh):
     return [layer.name for layer in mesh.uv_layers]
 
 
-def _uv_at(mesh, polygon_index, point_world, matrix_world, uv_set_id=""):
-    if polygon_index is None or polygon_index < 0 or polygon_index >= len(mesh.polygons):
-        return None
+def _uv_layer(mesh, uv_set_id=""):
     layers = list(mesh.uv_layers)
     if not layers:
         return None
     layer = next((item for item in layers if item.name == uv_set_id), None) if uv_set_id else mesh.uv_layers.active
     if layer is None and not uv_set_id:
         layer = layers[0]
+    return layer
+
+
+def _uv_record(layer, u, v, polygon_index):
+    return {
+        "uv_set_id": layer.name,
+        "uv_layer": layer.name,
+        "uv": [round(float(u), 6), round(float(v), 6)],
+        "udim": 1001 + math.floor(u) + 10 * math.floor(v),
+        "polygon_index": polygon_index,
+    }
+
+
+def _uv_on_triangle(mesh, triangle, polygon_index, uv_set_id=""):
+    """Corner UVs of the reported loop triangle (the renderer's tessellation) at its barycentrics.
+
+    A fan over the polygon's corners gives a different, wrong UV for n-gons whose UVs are
+    not an affine image of their positions (BAB-67)."""
+    layer = _uv_layer(mesh, uv_set_id)
+    loops = (triangle or {}).get("triangle_loops")
+    weights = (triangle or {}).get("barycentric")
+    if layer is None or not loops or not weights or max(loops) >= len(layer.data):
+        return None
+    u = sum(weight * layer.data[loop].uv[0] for weight, loop in zip(weights, loops))
+    v = sum(weight * layer.data[loop].uv[1] for weight, loop in zip(weights, loops))
+    return _uv_record(layer, u, v, polygon_index)
+
+
+def _uv_at(mesh, polygon_index, point_world, matrix_world, uv_set_id=""):
+    """Fallback when no loop triangle contains the hit (degenerate polygons)."""
+    if polygon_index is None or polygon_index < 0 or polygon_index >= len(mesh.polygons):
+        return None
+    layer = _uv_layer(mesh, uv_set_id)
     if layer is None:
         return None
     polygon = mesh.polygons[polygon_index]
@@ -139,13 +170,7 @@ def _uv_at(mesh, polygon_index, point_world, matrix_world, uv_set_id=""):
         uc, vc = layer.data[loop_c].uv
         u = wa * ua + wb * ub + wc * uc
         v = wa * va + wb * vb + wc * vc
-        return {
-            "uv_set_id": layer.name,
-            "uv_layer": layer.name,
-            "uv": [round(float(u), 6), round(float(v), 6)],
-            "udim": 1001 + math.floor(u) + 10 * math.floor(v),
-            "polygon_index": polygon_index,
-        }
+        return _uv_record(layer, u, v, polygon_index)
     return None
 
 
@@ -198,7 +223,9 @@ def _triangle_at(mesh, polygon_index, location, matrix_world):
     return {
         "triangle_index": triangle_index,
         "triangle_vertices": [int(index) for index in vertices],
+        "triangle_loops": [int(index) for index in loops],
         "barycentric": [round(float(value), 6) for value in weights],
+        "_weights": [float(value) for value in weights],
         "geometric_normal_world": [round(float(value), 6) for value in normal_world] if normal_world else None,
         "shading_normal_world": [round(float(value), 6) for value in shading_world] if shading_world else None,
     }
@@ -241,7 +268,11 @@ def _mapping(obj):
 
 def _payload(obj, mesh, matrix, polygon_index, location, normal, distance, origin, instance=None, uv_set_id=""):
     triangle = _triangle_at(mesh, polygon_index, location, matrix)
-    uv = _uv_at(mesh, polygon_index, location, matrix, uv_set_id)
+    uv = None
+    if triangle:
+        uv = _uv_on_triangle(mesh, {**triangle, "barycentric": triangle["_weights"]}, polygon_index, uv_set_id)
+    if uv is None and _uv_layer(mesh, uv_set_id) is not None and not triangle:
+        uv = _uv_at(mesh, polygon_index, location, matrix, uv_set_id)
     mapping_quality = _mapping(obj)
     polygon = mesh.polygons[polygon_index] if 0 <= polygon_index < len(mesh.polygons) else None
     material_index = int(polygon.material_index) if polygon is not None else None
@@ -283,6 +314,7 @@ def _payload(obj, mesh, matrix, polygon_index, location, normal, distance, origi
         "polygon_index": polygon_index,
         "triangle_index": triangle["triangle_index"] if triangle else None,
         "triangle_vertices": triangle["triangle_vertices"] if triangle else None,
+        "triangle_loops": triangle["triangle_loops"] if triangle else None,
         "barycentric": triangle["barycentric"] if triangle else None,
         "source_face_mapping": source_mapping,
         "material": {
@@ -386,12 +418,13 @@ def pick_surface(
     scene = bpy.context.scene
     depsgraph = bpy.context.evaluated_depsgraph_get()
     clip_end = float(root.get("clip_end", 1e6))
+    # Every surface is cast so a selected target still reports what hides it (BAB-67);
+    # object_ids filters the answer below, not the occluder search.
     all_hits, truncated = _instance_hits(
         origin,
         direction,
         depsgraph,
         clip_end,
-        object_ids=object_ids,
         uv_set_id=uv_set_id,
     )
 

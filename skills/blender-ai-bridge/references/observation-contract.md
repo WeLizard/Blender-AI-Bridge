@@ -56,8 +56,11 @@ Every artifact and transform id is listed in `data.registry`. Resolve
 - `world_to_camera`, `camera_to_world` and `projection_matrix` are stored per
   observation.
 - `pick_surface` uses the saved camera and evaluated depsgraph instances. It returns
-  the object and instance/persistent id, polygon/triangle index, barycentrics,
-  source-face mapping status, material, UV sets and UV/UDIM when available.
+  the object and instance/persistent id, polygon/triangle index, the triangle's vertices and
+  corner loops (`triangle_loops`), barycentrics, source-face mapping status, material, UV sets
+  and UV/UDIM when available. The UV is the corner UVs of that triangle at those barycentrics
+  (the renderer's tessellation), so it is correct across UV seams and on n-gons.
+  `selected_objects_only` still reports what hides the target in `occluders`.
 - Source-face mapping is `exact` only when the evaluated mesh has no modifiers or
   shape keys; otherwise it is explicitly `unavailable`. Seams and UV-overlap impact
   are not implemented.
