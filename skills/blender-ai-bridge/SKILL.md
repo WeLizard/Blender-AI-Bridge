@@ -100,7 +100,7 @@ If the project has no established log, report the limitation in the task result.
 | Area | Tools |
 |---|---|
 | Orientation | `get_capabilities`, `scene_overview`, `scene_hierarchy`, `scene_graph_query`, `list_scene_meshes`, `get_object_details`, `search_documentation` |
-| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `inspect_uv_artifacts`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations`, `mesh_snapshot`, `mesh_query`, `mesh_path_candidates`, `mesh_loop_candidates`, `mesh_uv_trial`, `mesh_uv_commit` |
+| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `inspect_uv_artifacts`, `inspect_texture_alignment`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations`, `mesh_snapshot`, `mesh_query`, `mesh_path_candidates`, `mesh_loop_candidates`, `mesh_uv_trial`, `mesh_uv_commit` |
 | Observation | `observe_scene`, `capture_views`, `crop_observation`, `transform_observation`, `pick_surface`, `compare_observations`, `plan_next_view`, `validate_task_result` |
 | Editing | `execute_bpy_script`, `call_addon_operator`, `list_addons`, `inspect_addon`, `set_addon_preferences`, `move_groups` |
 | Agent desk | `ws` in scripts (owner-enabled folder), `overlay_draw`, `overlay_clear`, `overlay_list`, `edit_journal` — see [tools](references/tools.md#agent-desk) |
@@ -207,20 +207,19 @@ string `observation`, or extra properties. They return `INVALID_INPUT` with a
 - `capture_views` creates one canonical observation per view/frame and a contact
   sheet. Views are objects with `kind`; frames are objects with `frame` and
   `subframe`.
-- `inspect_mesh_seams`, `inspect_uv_map` and `inspect_uv_overlap` read the authored
-  mesh. `inspect_evaluated_mesh` reads the post-modifier evaluated mesh and reports
-  evaluated seam/UV edges and UV stats; evaluated indices are `index_preserved` only
-  when vertex/edge/polygon/loop counts match the authored mesh, otherwise
-  `source_mapping: unavailable` plus an approximate `source_surface_map` nearest-surface
-  sample (`exact:false`; `source_map_sample` controls or disables it). Seam output is
-  count-based with a bounded flagged-edge list; UV islands use UV-coordinate welding,
-  so a shell touching another at one UV point counts as one island.
+- `inspect_mesh_seams`, `inspect_uv_map` and `inspect_uv_overlap` read the authored mesh.
+  `inspect_evaluated_mesh` reads the post-modifier evaluated mesh and reports evaluated seam/UV
+  edges and UV stats; evaluated indices are `index_preserved` only when vertex/edge/polygon/loop
+  counts match the authored mesh, otherwise `source_mapping: unavailable` plus an approximate
+  `source_surface_map` nearest-surface sample (`exact:false`; `source_map_sample` controls or
+  disables it). Seam output is count-based with a bounded flagged-edge list; UV islands use
+  UV-coordinate welding, so a shell touching another at one UV point counts as one island.
   `inspect_uv_overlap` is a sampled grid estimate; `inspect_uv_metrics` gives exact
-  triangle-clipping overlap, UV/world area and texel density within a work budget
-  (self-overlap within one polygon is not counted). For PNGs of an existing unwrap,
-  call `inspect_uv_artifacts` with its exact `uv_set`. Use `seams.trial()` for
-  proposed unwraps or live overlays. In Edit Mode, the authored UV tools return
-  `CAPABILITY_UNAVAILABLE` and leave the mode unchanged.
+  triangle-clipping overlap, UV/world area and texel density within a work budget (self-overlap
+  within one polygon is not counted). For PNGs of an existing unwrap, call `inspect_uv_artifacts`
+  with its exact `uv_set`. Use `seams.trial()` for proposed unwraps or live overlays. In Edit Mode,
+  the authored UV tools return `CAPABILITY_UNAVAILABLE` and leave the mode unchanged.
+- Texture against shape (rib against a cuff edge, trim, stitch beside a fold): call `inspect_texture_alignment` once; it finds, measures and draws both lines itself. Report what it measured. See [tools](references/tools.md#texture-against-form).
 
 ## GUI viewport
 

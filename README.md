@@ -193,7 +193,8 @@ bab batch calls.jsonl                 # {"tool": ..., "arguments": {...}} per li
 ```
 
 Output is JSON on stdout; `call` drops the text copy of `structuredContent`, and images
-are omitted unless you pass `--images DIR` (`--raw` prints the full MCP result).
+are omitted unless you pass `--images DIR` (`--raw` prints the full MCP result); each
+entry of `images` carries the `index` that a tool's `content_index` refers to.
 Exit codes: `0` ok, `1` the tool returned an error (its JSON is still on stdout),
 `2` bad command line or arguments, `3` bridge unreachable or transport error,
 `4` the call needs a write lease. Errors other than tool errors go to stderr.
@@ -288,6 +289,7 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `inspect_uv_overlap` | Approximate UV overlap cells, area/fraction and overlapping polygon pairs |
 | `inspect_uv_metrics` | Exact UV triangle overlap, UV/world area and texel density |
 | `inspect_uv_artifacts` | Inline authored UV layout and relative area-stretch PNGs for one named layer |
+| `inspect_texture_alignment` | One call over an object or its selected faces: form lines, texture lines beside them, signed surface distance, mesh addresses and PNGs with both lines |
 | `list_scenes` | Local scenes, window bindings, object counts, frame, camera and dirty state |
 | `create_scene` | Create an app-style local scene (camera, light, copied settings) or an empty one, optionally bind it |
 | `switch_scene` | Bind an existing scene to a window without saving; stale-scene refusal |
@@ -572,6 +574,8 @@ python tests/proxy_instances.py      # multi-instance list/select/release with f
 python -m unittest tests.test_bab_cli   # bab CLI: separate processes keep pin, lease and selection
 python tests/bab_cli_e2e.py           # bab against an isolated background Blender (instances, help, read, leased write)
 python tests/surface_address_proof.py # pixel -> object/triangle/barycentric/UV against analytic answers (BAB-67)
+python -m unittest tests.test_texture_alignment  # texture line against form line on surfaces with a known answer (numpy)
+python tests/texture_alignment_proof.py # inspect_texture_alignment through bab against painted answers (BAB-68)
 python tests/ui_live.py              # live GUI ui_context/ui_observe/ui_act with state restore
 python tests/skill_check.py          # agent skill structure and links
 python tests/docs_check.py            # documentation links and wiki plan

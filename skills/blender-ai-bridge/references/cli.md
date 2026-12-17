@@ -12,7 +12,8 @@ the same. Check with `bab --version`; without the launcher run
 - `bab call <tool> '<json>'`, or `--args-file file.json` / `--args-file -` for long
   code. Read `result`; the exit code is the verdict: 0 ok, 1 tool error (JSON still on
   stdout), 2 usage, 3 bridge or transport, 4 lease needed. Images are omitted unless
-  you pass `--images <folder>`; then open the saved files.
+  you pass `--images <folder>`; then open the saved files (`images[].index` is the
+  `content_index` a tool's result refers to).
 - Writes: `bab lease acquire` (does `observe_write_context` + `write_lease_acquire`),
   the calls, then `bab lease release`. Reads (`execute_bpy_script` with
   `read_only=true`, inspection) need no lease.

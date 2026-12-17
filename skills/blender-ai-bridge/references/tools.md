@@ -200,6 +200,52 @@ missing requested UV set returns `UV_UNAVAILABLE`.
     "observation_id": "<id>",
     "source_image_artifact_id": "artifact-<id>-source",
     "rectangle": {"x": 128, "y": 96, "width": 256, "height": 256},
+### Texture against form
+
+```json
+{"name": "inspect_texture_alignment", "arguments": {"object_id": "Sweater"}}
+{"name": "inspect_texture_alignment", "arguments": {"object_id": "Sweater", "form_lines": [22], "pictures": 1, "overview": false}}
+{"name": "inspect_texture_alignment", "arguments": {"object_id": "Sweater", "scope": "selected_faces", "corridor": 0.02, "max_seconds": 60}}
+```
+
+One call scans the object: form lines come from creases of the evaluated mesh, texture
+lines from the image feeding Base Color, and each pair is measured along the surface.
+Lengths are world units (`units.world_unit_in_metres` converts them).
+
+- `findings[]`: `relation` is `coincident` (within `offset.tolerance` almost everywhere),
+  `parallel_offset` (apart by a steady distance), `meets_and_departs` (together in places,
+  apart in others) or `varying_offset`. `offset.min/median/max` are signed: positive means
+  the texture line lies toward `offset.plus_side` (a world direction) from the form line.
+  `segments[]` are runs along the form line by state (`coincident`, `texture_toward_plus`,
+  `texture_toward_minus`, `no_texture_line`); a run without a texture line is never bridged.
+  `stations[]` give `form_point`, `texture_point` and the address of the texture point:
+  `triangle` and `polygon` of the evaluated mesh, `barycentric`, `uv`. The station list
+  always includes the farthest and the nearest one.
+- `form_line`: `kind` ridge or valley, `closed`, `length`, `angle_degrees`,
+  `soft_fold_width` (0 for a sharp edge), `uv_seam_fraction` (1 when the line is a UV seam:
+  a thin texture line exactly on it is usually seam bleed). `texture_line.kind` is
+  `boundary` or `thin_line`; `delta_e` is the colour difference between the two sides,
+  `pattern_change` the largest log ratio of pattern measures, `evidence` how much the line
+  stands out summed along its length.
+- `form_lines.listed[].state`: `texture_line_found`, `texture_line_nearer_another_form_line`,
+  `no_texture_line_in_corridor`, `seen_beside_a_longer_line_no_texture_line`, `not_examined`,
+  `not_chosen`. Line indices stay valid for the same object state, scope and options, so a
+  second call with `form_lines: [n]` examines only that line. A texture line still goes to
+  the form line it runs nearest to, chosen or not: a bevel has two edges, and asking about
+  the far one returns the finding on the near one with yours in `other_form_lines` (its
+  own offset is there). With `scope: "selected_faces"` an edge on the border of the
+  selection counts, and the corridor around it is searched beyond the selection.
+- `images[]` names each PNG by `role` (`overview`, `strip`, `surface`) and `finding`. In the
+  strip, left to right runs along the form line and its plus side is at the top; the
+  record gives the size of one pixel along and across.
+- `status: "partial"` means `max_seconds` ran out; `form_lines.by_state.not_examined` counts
+  what is left. `overlay: true` draws both lines in the viewport (layers
+  `texture_alignment_form`, `texture_alignment_texture`; clear with `overlay_clear`) and
+  needs a write lease.
+
+It reads one Base Color image per material, refuses Edit Mode, and reports a material it
+cannot read in `materials[].state`. It never says which line is wrong.
+
     "coordinate_space": "source_pixels",
     "resampling": "none",
     "delivery": {"image_delivery": "inline_image", "numeric_delivery": "inline_small_result"}

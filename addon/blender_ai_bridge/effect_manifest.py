@@ -54,6 +54,7 @@ _declare('mesh_snapshot mesh_query mesh_path_candidates mesh_loop_candidates',('
 _declare('mesh_uv_trial',('live_read','private_workspace_write'),('writer','admin'),target='private_workspace')
 _declare('mesh_uv_commit',('live_write',))
 _declare('reload_bridge',('admin_opaque','authority_control'),('admin',))
+_declare('inspect_texture_alignment',('live_read',),('reader','writer','admin'))
 MANIFEST=MappingProxyType(_ROWS)
 CHILD_ALLOWED=frozenset('''get_capabilities scene_overview scene_hierarchy get_object_details list_scene_meshes inspect_object inspect_rig inspect_geometry inspect_animation inspect_deformation inspect_assembly
 inspect_spatial_constraints measure_groups scene_graph_query inspect_evaluated_mesh inspect_uv_map inspect_mesh_seams inspect_uv_metrics inspect_uv_overlap inspect_material inspect_node_tree pbr_validate
@@ -74,7 +75,7 @@ def declaration_for(name,arguments=None):
     """Trusted declaration of this call: argument-dependent variants resolved, no role checks."""
     if name=='execute_bpy_script' and isinstance(arguments,dict) and arguments.get('read_only') is True:
         return _READ_ONLY_SCRIPT
-    if name in {'mesh_query','mesh_path_candidates','mesh_loop_candidates'} and isinstance(arguments,dict) and arguments.get('overlay') is True:
+    if name in {'mesh_query','mesh_path_candidates','mesh_loop_candidates','inspect_texture_alignment'} and isinstance(arguments,dict) and arguments.get('overlay') is True:
         return _OVERLAY_READ
     if name=='mesh_uv_trial' and isinstance(arguments,dict) and arguments.get('unwrap') is False:
         return _PURE_LIVE_READ

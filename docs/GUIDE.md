@@ -325,6 +325,31 @@ overlay.
 ## 8d. Scene tabs
 
 `list_scenes` reports every local scene with its window bindings, object count,
+`inspect_texture_alignment` answers one question about an object or its selected
+faces: where does a boundary of the Base Color texture run together with an edge of
+the shape, and where do the two part ways. One call does the whole scan. It finds
+form lines from creases of the evaluated mesh (a sharp edge, or the middle of a soft
+fold made of several small creases; facets of a round tube are not lines), unrolls
+the surface beside each form line into a straight strip, and looks in that strip for
+a texture line: a boundary of colour or pattern, or a thin line such as a stitch. The
+strip is sampled on the surface through each triangle's own UV, so UV seams, camera
+angles and occlusion do not enter the measurement. Each finding gives the signed
+distance along the surface from the form line to the texture line (`offset`, positive
+toward `offset.plus_side`), a `relation` (`coincident`, `parallel_offset`,
+`meets_and_departs`, `varying_offset`), runs of stations by state, and stations with
+world points and a mesh address (`triangle`, `polygon`, `barycentric`, `uv`). Inline
+PNGs show the same thing: an overview with numbered findings, the unrolled strip and
+a close-up on the model, form line yellow and texture line red. `form_lines.listed`
+says what happened to every form line: a texture line was found, none lies within
+`corridor`, or the line was not examined before `max_seconds` ran out (then the status
+is `partial`; repeat with `scope: "selected_faces"`, with `form_lines` or a larger
+limit). `overlay: true` also draws both lines in the viewport and needs a write
+lease; without it the call is a plain read. The tool states facts: it does not say
+which of the two lines is wrong and it edits nothing. Limits: one Base Color image
+per material (no layered mixes, no UDIM tiles), Object Mode only, up to 300 000
+evaluated triangles; a texture line closer than about 20 sampling steps to a stronger
+one is not reported separately; a position is good to about two sampling steps.
+
 frame, camera, engine and whether the blend file is dirty. `create_scene` mirrors
 the app's **New Scene**: it adds a camera and light and copies render/unit/color/
 frame settings from the current scene; pass `initialize=false` for an empty scene.
@@ -560,7 +585,7 @@ Video is not streamed, and there is no generation or cloud moodboard.
 | Area | Tools |
 |---|---|
 | Orientation | `get_capabilities`, `scene_overview`, `scene_hierarchy`, `scene_graph_query`, `list_scene_meshes`, `get_object_details` |
-| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `inspect_uv_artifacts`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations` |
+| Inspect | `inspect_object`, `inspect_rig`, `inspect_deformation`, `inspect_animation`, `inspect_node_tree`, `inspect_scene`, `inspect_geometry`, `inspect_assembly`, `inspect_spatial_constraints`, `measure_groups`, `inspect_mesh_seams`, `inspect_evaluated_mesh`, `inspect_uv_map`, `inspect_uv_overlap`, `inspect_uv_metrics`, `inspect_uv_artifacts`, `inspect_texture_alignment`, `measure_geometry`, `inspect_api`, `search_documentation`, `list_observations` |
 | Observation | `observe_scene`, `capture_views`, `crop_observation`, `transform_observation`, `pick_surface`, `compare_observations`, `plan_next_view`, `validate_task_result` |
 | Editing | `execute_bpy_script`, `call_addon_operator`, `list_addons`, `inspect_addon`, `set_addon_preferences`, `move_groups` |
 | Agent desk | `ws` in scripts (owner-enabled folder), `overlay_draw`, `overlay_clear`, `overlay_list`, `edit_journal` |

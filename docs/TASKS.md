@@ -462,16 +462,29 @@ The survey's CLI items are covered by BAB-66: every `bab` call can name its inst
   (Blender 5.3.1, isolated). The owner's installed build was only listed (`bab instances`), not
   probed: it predates the fix. Not covered: exact source-face mapping under modifiers (BAB-05),
   linked libraries (BAB-07).
-- [ ] **BAB-68 Whole-part scan for colour boundaries offset from geometry [P1].** One call over a
-  chosen object or selection, no per-asset scripts: the bridge picks views and reports coverage
-  (measured vs not measured). Form and pattern are read independently (shape steps on the
-  surface; unlit base colour across the line); where both lines are seen, report the signed
-  cross-line offset along the surface, blur width, UV seams, occlusion and ambiguity; no second
-  line means no number. Per finding: overview, close-up with both lines, the same frame with
-  wire and unlit albedo, and the surface address from BAB-67. Builds on BAB-57's region
-  contract. — how to verify: the survey's control cases (shifted vs aligned edge, colour-only
-  stripe, shape-only fold, occluded/ambiguous area, a second unrelated model), scored as found,
-  missed and false.
+- [x] **BAB-68 Whole-part scan for colour boundaries offset from geometry [P1]** (2026-12-17,
+  0.4.106). `inspect_texture_alignment`: one call over an object or its selected faces, no
+  per-asset scripts. Form lines come from the evaluated mesh alone (sharp edges and the middle of
+  soft folds; facets of a round tube are not lines); along each one the surface is unrolled into
+  a strip sampled through every triangle's own UV, and texture lines (a boundary of colour or of
+  pattern, or a thin line such as a stitch) are traced in it by evidence summed along the path;
+  a texture line then belongs to the one form line that accompanies it, and the others it passes
+  are listed beside. Per finding: signed distance along the surface, runs by state, stations with
+  triangle, polygon, barycentric and UV, and PNGs (overview, unrolled strip, close-up; form
+  yellow, texture red); `overlay` draws the same in the viewport. No second line means no number.
+  Differs from the wording above on purpose: nothing is read through cameras, so there are no
+  views to pick, no occlusion and no wire frame; UV seams are reported per form line
+  (`uv_seam_fraction`); blur width is not reported. Verified: 17 controls with a painted answer
+  (13 of 13 lines found over the whole edge, mean error at most 0.18 mm, no finding in the 4
+  controls without one) in `tests/test_texture_alignment.py`; the tool itself through `bab` on
+  an isolated background Blender, 21/21 in
+  [BAB-68-proof-report.json](audits/2026-12-17-agent-tools-survey/BAB-68-proof-report.json);
+  one blind call on a knitted sweater found both cuffs (edge of the flat part against the rib
+  boundary: together at one place, up to 5.4 mm apart elsewhere, as the owner had marked by
+  hand) and jeans as the second model. Stages, what earlier attempts lost and limits:
+  [BAB-68-texture-alignment.md](audits/2026-12-17-agent-tools-survey/BAB-68-texture-alignment.md).
+  Not covered: normal/height maps as a texture signal, layered or UDIM base colour, small
+  raised details (BAB-72).
 - [ ] **BAB-69 Show what changes before applying [P1].** Proposed edit → scene snapshot diff
   (objects, materials, rig, node groups as readable JSON) plus before/after frames → check that
   the base revision is unchanged → apply. Undo is not presented as reverting external file
@@ -485,3 +498,12 @@ The survey's CLI items are covered by BAB-66: every `bab` call can name its inst
 - [ ] **BAB-71 Optional inputs [P2].** A viewport sketch or selection as task input, stored with
   its revision and never treated as a computed surface path; semantic part proposals only where
   they cut manual work and their licences allow it.
+- [ ] **BAB-72 Raised details against their paint [P1]** (owner's request, 2026-12-17). A
+  generated model has small parts with real volume (a button, a buckle, a pocket flap) and the
+  texture can land on them askew. In the same call as BAB-68: find the raised or sunken details
+  from the mesh, find the patch of Base Color that differs from the colour around it, pair the
+  two and report how far the paint sits from the relief (distance and direction on the surface,
+  overlap), with a close-up showing both outlines. — how to verify: controls with a painted
+  answer (bump with paint on it, paint shifted by a known vector, bump without paint, paint
+  without bump, bump on a curved part, coarse mesh), then a generated character as a blind run
+  with its UVs shifted in memory by a known amount.

@@ -185,6 +185,7 @@ class BabCli(unittest.TestCase):
         self.assertIn("not valid JSON", error)
         code, payload, _ = self.bab("call", "snapshot")
         self.assertIn("omitted", payload["images"][0])
+        self.assertEqual(payload["images"][0]["index"], 0)  # the place in MCP content that a tool's `content_index` names
         images = Path(self.temp.name) / "images"
         code, payload, _ = self.bab("call", "snapshot", "--images", str(images))
         self.assertTrue(Path(payload["images"][0]["path"]).read_bytes().startswith(b"\x89PNG"))

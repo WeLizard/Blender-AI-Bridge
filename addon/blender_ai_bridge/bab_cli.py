@@ -251,7 +251,7 @@ def shape_result(result, raw=False, images_dir=None):
             texts.append(text)
         elif kind == "image" and isinstance(item.get("data"), str):
             mime = str(item.get("mimeType") or "image/png")
-            entry = {"mimeType": mime, "bytes": len(item["data"]) * 3 // 4}
+            entry = {"index": index, "mimeType": mime, "bytes": len(item["data"]) * 3 // 4}  # index: what a tool's `content_index` names
             if images_dir is not None:
                 images_dir.mkdir(parents=True, exist_ok=True)
                 extension = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}.get(mime, ".bin")

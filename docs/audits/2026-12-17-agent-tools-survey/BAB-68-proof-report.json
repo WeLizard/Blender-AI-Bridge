@@ -1,0 +1,359 @@
+{
+  "task": "BAB-68",
+  "environment": {
+    "blender_version": "5.3.1",
+    "blend_file": "(unsaved factory scene)",
+    "tool_count": 174,
+    "cuff_seconds": 1.306332,
+    "bab_seconds_max": 1.58
+  },
+  "passed": 21,
+  "total": 21,
+  "cases": [
+    {
+      "case": "tool_is_listed_and_found",
+      "pass": true,
+      "expected": {
+        "listed": true,
+        "found_by_words": true
+      },
+      "actual": {
+        "listed": true,
+        "found_by_words": true
+      }
+    },
+    {
+      "case": "cuff_one_finding_without_a_lease",
+      "pass": true,
+      "expected": {
+        "exit": 0,
+        "status": "complete",
+        "findings": 1
+      },
+      "actual": {
+        "exit": 0,
+        "status": "complete",
+        "findings": 1,
+        "error": ""
+      }
+    },
+    {
+      "case": "cuff_form_line_is_the_closed_valley",
+      "pass": true,
+      "expected": {
+        "kind": "valley",
+        "closed": true,
+        "length_mm": 112.0
+      },
+      "actual": {
+        "kind": "valley",
+        "closed": true,
+        "length_mm": 112.0
+      }
+    },
+    {
+      "case": "cuff_relation_and_range",
+      "pass": true,
+      "expected": {
+        "relation": "meets_and_departs",
+        "nearest_mm": 0.0,
+        "farthest_mm": 4.0,
+        "tolerance_mm": 0.6
+      },
+      "actual": {
+        "relation": "meets_and_departs",
+        "nearest_mm": -0.161,
+        "farthest_mm": 3.997
+      },
+      "note": "signed toward the sleeve, whichever side the tool calls plus"
+    },
+    {
+      "case": "cuff_stations_match_the_painted_boundary",
+      "pass": true,
+      "expected": {
+        "stations": ">= 8",
+        "worst_offset_error_mm": "< 0.7",
+        "worst_uv_error_mm": "< 0.8"
+      },
+      "actual": {
+        "stations": 14,
+        "worst_offset_error_mm": 0.414,
+        "worst_uv_error_mm": 0.432
+      },
+      "note": "offset and UV of every station against the boundary painted into the fixture image"
+    },
+    {
+      "case": "cuff_pictures_show_both_lines",
+      "pass": true,
+      "expected": {
+        "roles": [
+          "overview",
+          "strip",
+          "surface"
+        ],
+        "hash_and_size_match": true,
+        "yellow_and_red_in_each": true
+      },
+      "actual": {
+        "roles": [
+          "overview",
+          "strip",
+          "surface"
+        ],
+        "hash_and_size_match": true,
+        "yellow_red": {
+          "overview": [
+            true,
+            true
+          ],
+          "strip": [
+            true,
+            true
+          ],
+          "surface": [
+            true,
+            true
+          ]
+        }
+      }
+    },
+    {
+      "case": "rib_ending_on_the_edge_is_coincident",
+      "pass": true,
+      "expected": {
+        "relation": "coincident"
+      },
+      "actual": {
+        "relation": "coincident",
+        "max_abs_mm": 0.149
+      }
+    },
+    {
+      "case": "one_texture_everywhere_gives_no_finding",
+      "pass": true,
+      "expected": {
+        "findings": 0,
+        "form_lines": {
+          "no_texture_line_in_corridor": 2
+        }
+      },
+      "actual": {
+        "findings": 0,
+        "form_lines": {
+          "no_texture_line_in_corridor": 2
+        }
+      }
+    },
+    {
+      "case": "pattern_only_boundary_is_found",
+      "pass": true,
+      "expected": {
+        "relation": "meets_and_departs",
+        "delta_e": "< 1",
+        "pattern_change": ">= 0.4"
+      },
+      "actual": {
+        "relation": "meets_and_departs",
+        "delta_e": 0.1532,
+        "pattern_change": 0.982891
+      }
+    },
+    {
+      "case": "soft_fold_is_one_line_with_a_constant_offset",
+      "pass": true,
+      "expected": {
+        "form_lines": 1,
+        "relation": "parallel_offset",
+        "median_mm": 3.0,
+        "soft_fold_width_mm": 7.0
+      },
+      "actual": {
+        "form_lines": 1,
+        "relation": "parallel_offset",
+        "median_mm": -2.964,
+        "soft_fold_width_mm": 7.0
+      }
+    },
+    {
+      "case": "stitch_is_a_thin_line_and_a_slot_without_image_is_reported",
+      "pass": true,
+      "expected": {
+        "kind": "thin_line",
+        "median_mm": 2.0,
+        "materials": [
+          [
+            "Stitch",
+            "used"
+          ],
+          [
+            "StitchSpare",
+            "no_base_color_image"
+          ]
+        ]
+      },
+      "actual": {
+        "kind": "thin_line",
+        "median_mm": -2.017,
+        "materials": [
+          [
+            "Stitch",
+            "used"
+          ],
+          [
+            "StitchSpare",
+            "no_base_color_image"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "colour_only_ring_on_a_round_tube_gives_no_number",
+      "pass": true,
+      "expected": {
+        "form_lines": 0,
+        "findings": 0
+      },
+      "actual": {
+        "form_lines": 0,
+        "findings": 0
+      }
+    },
+    {
+      "case": "no_base_color_image_is_refused",
+      "pass": true,
+      "expected": "CAPABILITY_UNAVAILABLE",
+      "actual": "CAPABILITY_UNAVAILABLE"
+    },
+    {
+      "case": "unknown_object_is_refused",
+      "pass": true,
+      "expected": "OBJECT_NOT_FOUND",
+      "actual": "OBJECT_NOT_FOUND"
+    },
+    {
+      "case": "unknown_argument_is_refused",
+      "pass": true,
+      "expected": "INVALID_INPUT with violations",
+      "actual": {
+        "code": "INVALID_INPUT",
+        "violations": [
+          {
+            "path": "threshold",
+            "error": "additional_property"
+          }
+        ]
+      }
+    },
+    {
+      "case": "empty_selection_is_refused",
+      "pass": true,
+      "expected": "INVALID_INPUT",
+      "actual": "INVALID_INPUT"
+    },
+    {
+      "case": "selected_faces_limit_the_form_lines",
+      "pass": true,
+      "expected": {
+        "faces_away_from_the_edge": [
+          0,
+          0
+        ],
+        "faces_up_to_the_edge": [
+          1,
+          1,
+          "meets_and_departs"
+        ]
+      },
+      "actual": {
+        "faces_away_from_the_edge": [
+          0,
+          0
+        ],
+        "faces_up_to_the_edge": [
+          1,
+          1,
+          "meets_and_departs"
+        ]
+      },
+      "note": "the cuff's own faces are selected: the edge on the border of the selection is examined, and the rib boundary past it is still seen"
+    },
+    {
+      "case": "choosing_the_other_edge_does_not_move_the_texture_line_to_it",
+      "pass": true,
+      "expected": {
+        "chosen_finding_on": 1,
+        "other_edge_finding_on": 1,
+        "other_edge_listed_beside": [
+          0
+        ]
+      },
+      "actual": {
+        "chosen_finding_on": 1,
+        "other_edge_finding_on": 1,
+        "other_edge_listed_beside": [
+          0
+        ],
+        "states": {
+          "0": "texture_line_nearer_another_form_line",
+          "1": "texture_line_found"
+        }
+      },
+      "note": "the bevel has two edges; asked about the far one, the tool still gives the rib boundary to the near one and lists the far one beside it"
+    },
+    {
+      "case": "overlay_draws_both_lines",
+      "pass": true,
+      "expected": {
+        "texture_alignment_form": "> 50 segments",
+        "texture_alignment_texture": "> 50 segments"
+      },
+      "actual": {
+        "exit": 0,
+        "layers": {
+          "texture_alignment_form": 399,
+          "texture_alignment_texture": 399
+        },
+        "error": ""
+      }
+    },
+    {
+      "case": "overlay_without_a_lease_is_refused",
+      "pass": true,
+      "expected": "refused",
+      "actual": {
+        "exit": 4,
+        "error": "bab: LEASE_REQUIRED: run `bab lease acquire` (observe_write_context + write_lease_acquire), retry, then `bab lease release`; reads need no lease"
+      }
+    },
+    {
+      "case": "scene_is_unchanged",
+      "pass": true,
+      "expected": {
+        "objects": [
+          "Cuff",
+          "CuffAligned",
+          "CuffPattern",
+          "CuffPlain",
+          "NoImage",
+          "Round",
+          "Soft",
+          "Stitch"
+        ],
+        "state": "identical before and after"
+      },
+      "actual": {
+        "objects": [
+          "Cuff",
+          "CuffAligned",
+          "CuffPattern",
+          "CuffPlain",
+          "NoImage",
+          "Round",
+          "Soft",
+          "Stitch"
+        ],
+        "identical": true
+      }
+    }
+  ]
+}

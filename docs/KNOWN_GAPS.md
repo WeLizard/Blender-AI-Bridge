@@ -4,7 +4,7 @@ This file is the truthful status board. If a feature is not listed as implemente
 do not describe it as working in the guide, skill or chat. Work on the open
 items is queued in [TASKS](TASKS.md).
 
-**Development candidate:** 0.4.105. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
+**Development candidate:** 0.4.106. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
 
 ## Implemented and verified
 
@@ -102,6 +102,27 @@ items is queued in [TASKS](TASKS.md).
 - Material graph, texture/paint-channel and color-attribute inspection. The
   paint-layer view is a node-graph heuristic; it is not Mixar Paint layer parity.
 - Local node-layer materials: `create_layered_material`, `set_paint_layer` and
+- BAB-68 texture against form: `inspect_texture_alignment` scans one object or its selected
+  faces in one call and reports, per pair of lines, the signed distance along the surface
+  between a form line (a crease of the evaluated mesh, or the middle of a soft fold) and a
+  texture line (a boundary of colour or pattern, or a thin line) with mesh addresses and
+  PNGs. Sampling is on the surface, not through cameras, so occlusion and UV seams do not
+  enter. Checked on surfaces with a painted, known answer: 17 portable controls
+  (`tests/test_texture_alignment.py`) and the same through `bab` on an isolated background
+  Blender (`tests/texture_alignment_proof.py`); results and stages are in the
+  [BAB-68 report](audits/2026-12-17-agent-tools-survey/BAB-68-texture-alignment.md).
+  Limits: it reads one image feeding Base
+  Color per material (a layered mix is read through its first image only; UDIM tiles, images
+  above 8192 px a side and procedural colour are reported as not comparable); Object Mode
+  only; up to 300 000 evaluated triangles; a form line shorter than 1.25 corridors is
+  ignored, so a small raised detail such as a button is not measured (BAB-72); normal and
+  height maps are not read; a texture line with no form line beside it is not reported; a
+  texture line
+  within about 20 sampling steps of a stronger one is not reported separately; positions
+  are good to about two sampling steps (four texels by default), and a boundary of pattern
+  alone can read up to two steps toward the busier side. The call blocks Blender until it
+  returns (`max_seconds`, 20 by default); on a large garment it then stops with `partial`
+  and names the form lines it did not examine. It does not judge which line is wrong.
   `remove_paint_layer` build/edit RGB+Mix chains into Base Color, with optional
   noise/checker/image masks (scale/contrast/detail/UV map) multiplied by the layer
   factor plus per-layer overrides for any available float, color or vector Principled

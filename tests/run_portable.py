@@ -44,6 +44,7 @@ CORE_MODULES = (
     "test_shared_gpu_process",
     "test_shared_gpu_reconfigure",
     "test_shared_gpu_scheduler",
+    "test_texture_alignment",
     "test_viewport_focus",
 )
 EXTRA_MODULES = (

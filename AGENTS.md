@@ -53,6 +53,9 @@ addon/blender_ai_bridge/       Blender add-on (server, UI, tools, stdio proxy)
   tools/asset_catalogs.py      catalog-file parsing
   tools/checkpoints.py         recovery copies, listing and deferred restore
   tools/uv_overlap.py          bounded UV-grid overlap estimate
+  tools/texture_alignment.py   form line vs texture line scan (bpy wrapper)
+  tools/texture_alignment_core.py   its numpy core: rails, strips, tracks, pairing
+  tools/texture_alignment_views.py  its numpy pictures: strip, close-up, overview
   tools/render_jobs.py         child-process render jobs and durable records
   tools/materials.py           material graph, texture channels and layer heuristic
   tools/material_layers.py     local RGB/Mix node-layer materials

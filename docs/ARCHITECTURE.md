@@ -70,6 +70,7 @@ Each Blender launch owns its principal authority and host-wide write lease. The 
 | Asset catalogs | `tools/asset_catalogs.py` | parse `blender_assets.cats.txt` UUID/path/name entries |
 | Checkpoints | `tools/checkpoints.py` | recovery copies, metadata/SHA-256, listing and deferred restore |
 | UV overlap | `tools/uv_overlap.py` | bounded UV-grid overlap estimate and polygon pairs |
+| Texture against form | `tools/texture_alignment.py`, `texture_alignment_core.py`, `texture_alignment_views.py` | form lines from creases, texture lines in strips unrolled on the surface, signed surface distance, PNGs; the core and the pictures are numpy only |
 | Child jobs | `tools/render_jobs.py` | Blender render/export and optional ProPBR, durable FIFO, owned process cancellation |
 | ProPBR adapter | `tools/propbr_jobs.py` | typed inputs, external worker and validated receipts |
 | Materials | `tools/materials.py` | material graph/texture channels and heuristic Base Color layers |
