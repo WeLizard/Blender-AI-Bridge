@@ -4,7 +4,7 @@ This file is the truthful status board. If a feature is not listed as implemente
 do not describe it as working in the guide, skill or chat. Work on the open
 items is queued in [TASKS](TASKS.md).
 
-**Development candidate:** 0.4.106. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
+**Development candidate:** 0.4.107. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
 
 ## Implemented and verified
 
@@ -90,18 +90,6 @@ items is queued in [TASKS](TASKS.md).
 - BAB-34 authored UV PNGs: `inspect_uv_artifacts` returns the layout and relative area
   stretch map for one named layer. The Windows headless MCP test checks both PNGs,
   the authored UV values and preservation of selection, UV layers and mode.
-- Optional ProPBR worker in the local child queue. Inspect, Scan, Bake, Audit
-  and Seams produce reports or maps for pinned inputs. Assigning maps in
-  Blender and packing or exporting an updated model are separate actions.
-- Durable render jobs: single frame, PNG sequence and MP4, temp snapshot, child
-  Blender process, persisted JSON records, per-frame progress, `BUSY` guard,
-  FIFO queue via `queue=true`, cancel of running or queued jobs, attached-process
-  cancel and post-reload state. `submit_export_job` adds GLB/GLTF/FBX/USD/STL/OBJ
-  child exports on the same queue. The open file is never saved. No Comfy job
-  kind, unattached-child cancellation or progress notifications.
-- Material graph, texture/paint-channel and color-attribute inspection. The
-  paint-layer view is a node-graph heuristic; it is not Mixar Paint layer parity.
-- Local node-layer materials: `create_layered_material`, `set_paint_layer` and
 - BAB-68 texture against form: `inspect_texture_alignment` scans one object or its selected
   faces in one call and reports, per pair of lines, the signed distance along the surface
   between a form line (a crease of the evaluated mesh, or the middle of a soft fold) and a
@@ -115,7 +103,7 @@ items is queued in [TASKS](TASKS.md).
   Color per material (a layered mix is read through its first image only; UDIM tiles, images
   above 8192 px a side and procedural colour are reported as not comparable); Object Mode
   only; up to 300 000 evaluated triangles; a form line shorter than 1.25 corridors is
-  ignored, so a small raised detail such as a button is not measured (BAB-72); normal and
+  ignored by the line scan (small raised details are read by the detail scan, BAB-72); normal and
   height maps are not read; a texture line with no form line beside it is not reported; a
   texture line
   within about 20 sampling steps of a stronger one is not reported separately; positions
@@ -123,6 +111,33 @@ items is queued in [TASKS](TASKS.md).
   alone can read up to two steps toward the busier side. The call blocks Blender until it
   returns (`max_seconds`, 20 by default); on a large garment it then stops with `partial`
   and names the form lines it did not examine. It does not judge which line is wrong.
+- BAB-72 details against their paint: the same call (`look_for`) finds small raised or sunk
+  parts of the mesh and compact patches of Base Color, pairs them and reports how far each
+  paint lies off its relief (vector along the surface, overlap, mesh addresses, close-ups
+  with both outlines). Paint with no relief under it is listed with a reading: a soft patch
+  of the same hue with no step beside it is a candidate for baked-in light or shadow.
+  Checked on 5 portable controls with 14 drawn details and through `bab` on an isolated
+  background Blender; results are in the
+  [BAB-72 report](audits/2026-12-17-agent-tools-survey/BAB-72-details.md). Limits: paint
+  weaker than about 4 units of CIELAB against its surroundings is not found, so a relief with
+  faint paint is `relief_only`; a shadow painted right beside a relief can pair with it as
+  shifted paint; folds of cloth and other bumps are listed as `relief_only`; details narrower
+  than an eighth of `detail_size` (3 % of the diagonal by default) or wider than it are not
+  seen; a reading of shade is a sign, not a verdict; normal and height maps are not read. On
+  a whole character the two scans share `max_seconds`, and the line scan usually ends
+  `partial` at the default limit.
+- Optional ProPBR worker in the local child queue. Inspect, Scan, Bake, Audit
+  and Seams produce reports or maps for pinned inputs. Assigning maps in
+  Blender and packing or exporting an updated model are separate actions.
+- Durable render jobs: single frame, PNG sequence and MP4, temp snapshot, child
+  Blender process, persisted JSON records, per-frame progress, `BUSY` guard,
+  FIFO queue via `queue=true`, cancel of running or queued jobs, attached-process
+  cancel and post-reload state. `submit_export_job` adds GLB/GLTF/FBX/USD/STL/OBJ
+  child exports on the same queue. The open file is never saved. No Comfy job
+  kind, unattached-child cancellation or progress notifications.
+- Material graph, texture/paint-channel and color-attribute inspection. The
+  paint-layer view is a node-graph heuristic; it is not Mixar Paint layer parity.
+- Local node-layer materials: `create_layered_material`, `set_paint_layer` and
   `remove_paint_layer` build/edit RGB+Mix chains into Base Color, with optional
   noise/checker/image masks (scale/contrast/detail/UV map) multiplied by the layer
   factor plus per-layer overrides for any available float, color or vector Principled

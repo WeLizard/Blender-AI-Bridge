@@ -55,7 +55,8 @@ addon/blender_ai_bridge/       Blender add-on (server, UI, tools, stdio proxy)
   tools/uv_overlap.py          bounded UV-grid overlap estimate
   tools/texture_alignment.py   form line vs texture line scan (bpy wrapper)
   tools/texture_alignment_core.py   its numpy core: rails, strips, tracks, pairing
-  tools/texture_alignment_views.py  its numpy pictures: strip, close-up, overview
+  tools/texture_alignment_details.py  its numpy detail scan: charts, relief, paint, shift
+  tools/texture_alignment_views.py  its numpy pictures: strip, close-ups, overview
   tools/render_jobs.py         child-process render jobs and durable records
   tools/materials.py           material graph, texture channels and layer heuristic
   tools/material_layers.py     local RGB/Mix node-layer materials
@@ -122,10 +123,15 @@ Two or more agents may work in this checkout at once (learned 2026-12-02).
 - Shared files are edited by the agent that commits next: `tools/__init__.py`,
   `effect_manifest.py`, `tests/package_install_blender.py`, the version fields, tool
   counts in docs and `docs/TASKS.md`. Agree who that is.
-- Commit only your own hunks. Build the index from `HEAD` plus your hunks
-  (`git apply --cached`), export it with `git checkout-index -a --prefix=<dir>/` and
-  run the tests from that export. The repository mixes LF and CRLF files: keep each
-  file's line endings.
+- Commit only your own hunks. Build the index from `HEAD` plus your hunks, export it with
+  `git checkout-index -a --prefix=<dir>/` and run the tests from that export. For a file
+  both agents have changed use `python scripts/stage_own_hunks.py --mine <regex> --theirs
+  <regex> [--apply] <files>`: it lists every hunk with its owner and stages `HEAD` plus
+  yours. Do not stage such hunks with `git apply --cached --unidiff-zero`: git puts a hunk
+  without context at its line number in the working tree, so an insertion below the other
+  agent's lines lands too low and nothing reports it (603f93d put a doc section inside
+  another section's example this way). Read the exported files where you inserted text.
+  The repository mixes LF and CRLF files: keep each file's line endings.
 - `package_extension.py` reads files from disk. Build release ZIPs from a clean export,
   not from a tree with other agents' drafts.
 - Headless tests next to a running Blender fail with `SLOT_COORDINATOR_BUSY`. Point

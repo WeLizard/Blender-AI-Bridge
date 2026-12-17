@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""BAB-68 proof package: one call finds a form line, a texture line and the distance between them.
+"""BAB-68 and BAB-72 proof package: one call finds where a texture and a shape disagree.
 
 Builds surfaces with a known answer (tests/texture_alignment_fixtures.py) in an isolated
 background Blender (never the owner's), calls `inspect_texture_alignment` through `bab`
@@ -12,6 +12,10 @@ and checks what comes back against the fixture, not against the tool's own code:
 - a soft fold made of many small creases, a stitch beside a fold, a round tube with a
   painted ring (colour only: no form line, so no number);
 - pictures: overview, unrolled strip and close-up exist, decode and show both lines;
+- a panel with eight details (BAB-72): buttons with their paint in place and shifted, a sunk
+  one, a buckle, relief without paint, paint without relief, a soft shade with nothing in the
+  form to cast it; every one named with its class, the shift measured against the drawn one,
+  addresses, pictures with both outlines;
 - refusals, the face-selection scope, chosen form lines, viewport overlay under a lease;
 - nothing in the scene changes.
 
@@ -41,10 +45,18 @@ from isolated_bridge import TEMP_ROOT, isolated_bridge  # noqa: E402
 TOOL = "inspect_texture_alignment"
 YELLOW, RED = (255, 214, 10), (255, 45, 85)
 PLACES = {"Cuff": (0.0, 0.0, 0.0), "CuffAligned": (0.3, 0.0, 0.0), "CuffPlain": (0.6, 0.0, 0.0), "CuffPattern": (0.9, 0.0, 0.0),
-          "Soft": (0.0, 0.4, 0.1), "Stitch": (0.3, 0.4, 0.1), "Round": (0.6, 0.4, 0.0), "NoImage": (0.9, 0.4, 0.1)}
+          "Soft": (0.0, 0.4, 0.1), "Stitch": (0.3, 0.4, 0.1), "Round": (0.6, 0.4, 0.0), "NoImage": (0.9, 0.4, 0.1), "Details": (0.0, 0.8, 0.0)}
+
+
+def class_name(item):
+    """The tool's one-word name of a detail, from a drawn detail or from a reported one."""
+    if item["class"] == "relief_with_paint":
+        return "relief_with_paint_" + item["relation"]
+    return "paint_only_" + item["reading"] if item["class"] == "paint_only" else item["class"]
+
 
 def build_fixtures():
-    """The eight test objects, built once here; Blender receives the same arrays from disk."""
+    """The test objects for the line scan, built once here; Blender receives the same arrays from disk."""
     cuff, cuff_arc = fixtures.cuff_profile()
     fold, fold_arc = fixtures.bend_profile(0.04, 0.04, 35.0)
     soft, soft_arc = fixtures.bend_profile(0.04, 0.04, 40.0, steps=8)
@@ -148,6 +160,8 @@ def main():
     options = parser.parse_args()
     cases, environment = [], {}
     truth = build_fixtures()
+    _, panel, wanted = next(fixtures.detail_cases())  # the flat panel with eight details and what was drawn on it
+    truth["Details"] = panel
 
     def case(name, ok, expected, actual, note=""):
         cases.append({"case": name, "pass": bool(ok), "expected": expected, "actual": actual, **({"note": note} if note else {})})
@@ -230,7 +244,7 @@ def main():
 
         # ---- the other controls
         def brief(name, **arguments):
-            code, result, _, error = run({"object_id": name, "pictures": 0, "overview": False, **arguments})
+            code, result, _, error = run({"object_id": name, "pictures": 0, "overview": False, "look_for": "lines", **arguments})
             data = result.get("data") or {}
             return code, result, data, (data.get("findings") or [{}])[0], error
 
@@ -263,6 +277,83 @@ def main():
         code, result, data, finding, error = brief("Round")
         case("colour_only_ring_on_a_round_tube_gives_no_number", code == 0 and (data.get("form_lines") or {}).get("count") == 0 and data.get("findings") == [],
              {"form_lines": 0, "findings": 0}, {"form_lines": (data.get("form_lines") or {}).get("count"), "findings": len(data.get("findings") or [])})
+
+        # ---- details: raised and sunk parts of the mesh against the patches of paint that belong to them
+        place = np.array(PLACES["Details"])
+        code, result, payload, error = run({"object_id": "Details", "look_for": "details", "max_details": 20}, "--images", str(Path(scratch) / "details"))
+        data = result.get("data") or {}
+        section = data.get("details") or {}
+        listed = section.get("listed") or []
+        environment["details_seconds"] = (data.get("seconds") or {}).get("total")
+        counts = {}
+        for item in wanted:
+            counts[class_name(item)] = counts.get(class_name(item), 0) + 1
+        case("details_one_call_names_every_drawn_detail",
+             code == 0 and result.get("status") == "complete" and data.get("looked_for") == ["details"] and "form_lines" not in data
+             and section.get("count") == len(wanted) and section.get("by_class") == counts,
+             {"exit": 0, "status": "complete", "looked_for": ["details"], "count": len(wanted), "by_class": counts},
+             {"exit": code, "status": result.get("status"), "looked_for": data.get("looked_for"), "count": section.get("count"), "by_class": section.get("by_class"), "error": error})
+
+        def where(record):
+            return np.array((record.get("relief") or record.get("paint"))["at"]["point"])
+
+        worst_shift = worst_uv = 0.0
+        wrong = []
+        for item in wanted:
+            at = np.array(item["at"])
+            centre = place + panel["place"](*at)
+            near = min(listed, key=lambda record: float(np.linalg.norm(where(record) - centre)), default=None)
+            if near is None or float(np.linalg.norm(where(near) - centre)) > 0.0025:
+                wrong.append({"at": item["at"], "found": None})
+                continue
+            if class_name(near) != class_name(item) or ("relief" in near and near["relief"]["kind"] != item.get("kind", "raised")):
+                wrong.append({"at": item["at"], "found": class_name(near), "drawn": class_name(item)})
+            if "shift" in item:
+                drawn_shift = panel["place"](*(at + np.array(item["shift"]))) - panel["place"](*at)
+                worst_shift = max(worst_shift, float(np.linalg.norm(np.array(near["shift"]["vector"]) - drawn_shift)))
+            for part in ("relief", "paint"):
+                if part in near:
+                    address = near[part]["at"]
+                    worst_uv = max(worst_uv, float(np.linalg.norm(np.array(address["uv"]) * panel["size"] - (np.array(address["point"]) - place)[:2])))
+        case("details_classes_shifts_and_addresses", len(listed) == len(wanted) and not wrong and worst_shift < 0.0003 and worst_uv < 0.0004,
+             {"every_drawn_detail_found_with_its_class": True, "worst_shift_error_mm": "< 0.3", "worst_uv_error_mm": "< 0.4"},
+             {"listed": len(listed), "wrong": wrong, "worst_shift_error_mm": mm(worst_shift), "worst_uv_error_mm": mm(worst_uv)},
+             "class, relation or reading, raised or sunk, the shift vector against the drawn one, and the UV of every reported point")
+        saved = {item.get("index"): item for item in (payload or {}).get("images") or []} if isinstance(payload, dict) else {}
+        roles, colours, hashes = [], [], True
+        for entry in data.get("images") or []:
+            roles.append(entry["role"])
+            saved_item = saved.get(entry["content_index"]) or {}
+            if not saved_item.get("path"):
+                hashes = False
+                continue
+            pixels, digest = read_png(saved_item["path"])
+            hashes &= digest == entry["sha256"] and pixels.shape[:2] == (entry["height"], entry["width"])
+            colours.append([bool((pixels == np.array(colour)).all(axis=2).any()) for colour in (YELLOW, RED)])
+        case("details_pictures_show_the_outlines",
+             roles == ["detail_overview", "detail", "detail", "detail"] and hashes and colours == [[True, True], [True, True], [True, True], [False, True]],
+             {"roles": ["detail_overview", "detail", "detail", "detail"], "hash_and_size_match": True,
+              "yellow_red": [[True, True], [True, True], [True, True], [False, True]]},
+             {"roles": roles, "hash_and_size_match": hashes, "yellow_red": colours},
+             "the two shifted buttons come first and show a relief outline and a paint outline; the third is paint with no relief, so red only")
+        code, result, _, error = run({"object_id": "Details", "pictures": 0, "overview": False, "max_seconds": 60})
+        data = result.get("data") or {}
+        both = {"exit": code, "status": result.get("status"), "looked_for": data.get("looked_for"), "details": (data.get("details") or {}).get("count"),
+                "has_form_lines": "form_lines" in data}
+        case("default_call_runs_both_scans", both == {"exit": 0, "status": "complete", "looked_for": ["lines", "details"], "details": len(wanted), "has_form_lines": True},
+             {"exit": 0, "status": "complete", "looked_for": ["lines", "details"], "details": len(wanted), "has_form_lines": True}, {**both, "error": error})
+        code, result, _, error = run({"object_id": "Details", "pictures": 0, "overview": False, "look_for": "lines"})
+        data = result.get("data") or {}
+        case("lines_only_leaves_the_details_out", code == 0 and data.get("looked_for") == ["lines"] and "details" not in data,
+             {"looked_for": ["lines"], "details_section": False}, {"exit": code, "looked_for": data.get("looked_for"), "details_section": "details" in data})
+        code, result, _, error = run({"object_id": "Details", "pictures": 0, "overview": False, "max_seconds": 1})
+        data = result.get("data") or {}
+        section = data.get("details") or {}
+        case("time_limit_gives_partial_and_says_so", result.get("status") == "partial" and section.get("complete") is False and section.get("stopped_by_time_limit") is True,
+             {"status": "partial", "details_complete": False, "details_stopped_by_time_limit": True},
+             {"status": result.get("status"), "details_complete": section.get("complete"), "details_stopped_by_time_limit": section.get("stopped_by_time_limit"),
+              "charts": (section.get("searched") or {}).get("charts"), "charts_total": (section.get("searched") or {}).get("charts_total")},
+             "with both scans the details get half of one second")
 
         # ---- refusals
         def refusal(arguments):
@@ -297,9 +388,11 @@ def main():
             index = (finding.get("form_line") or {}).get("index")
             others = [line["index"] for line in (data.get("form_lines") or {}).get("listed", []) if line["index"] != index]
             code, result, chosen, finding, error = brief("Cuff", form_lines=[index])
+            implied = (run({"object_id": "Cuff", "form_lines": [index], "pictures": 0, "overview": False})[1].get("data") or {}).get("looked_for")
             code, result, rest, other, error = brief("Cuff", form_lines=others)
             states = {line["index"]: line["state"] for line in (rest.get("form_lines") or {}).get("listed", [])}
             beside = [line["index"] for line in other.get("other_form_lines") or []]
+            case("chosen_form_lines_mean_the_line_scan_alone", implied == ["lines"], {"looked_for": ["lines"]}, {"looked_for": implied})
             actual = {"chosen_finding_on": (finding.get("form_line") or {}).get("index"), "other_edge_finding_on": (other.get("form_line") or {}).get("index"),
                       "other_edge_listed_beside": beside, "states": states}
             case("choosing_the_other_edge_does_not_move_the_texture_line_to_it",
@@ -315,6 +408,18 @@ def main():
             bridge.call("overlay_clear", {})
             case("overlay_draws_both_lines", code == 0 and drawn.get("texture_alignment_form", 0) > 50 and drawn.get("texture_alignment_texture", 0) > 50,
                  {"texture_alignment_form": "> 50 segments", "texture_alignment_texture": "> 50 segments"}, {"exit": code, "layers": drawn, "error": error})
+            code, result, data, finding, error = brief("Details", overlay=True, look_for="details")
+            receipt = data.get("overlay") or {}
+            _, layers, _ = bridge.call("overlay_list", {})
+            drawn = {layer.get("layer"): layer.get("segments") for layer in ((layers or {}).get("result") or {}).get("layers", [])} if isinstance(layers, dict) else {}
+            bridge.call("overlay_clear", {})
+            reliefs, paints = sum("relief" in item["class"] for item in wanted), sum("paint" in item["class"] for item in wanted)
+            case("overlay_rings_every_detail",
+                 code == 0 and receipt.get("detail_labels") == len(wanted) and drawn.get("texture_alignment_form") == 20 * reliefs
+                 and drawn.get("texture_alignment_texture", 0) >= 20 * paints,
+                 {"labels": len(wanted), "texture_alignment_form": 20 * reliefs, "texture_alignment_texture": f">= {20 * paints}"},
+                 {"exit": code, "labels": receipt.get("detail_labels"), "layers": drawn, "error": error},
+                 "a ring of 20 segments round every relief and every paint, and a segment from each relief to its paint")
         finally:
             bridge.bab("lease", "release")
         code, result, _, error = run({"object_id": "Cuff", "pictures": 0, "overview": False, "overlay": True})
@@ -325,7 +430,7 @@ def main():
              {"objects": built, "identical": before == after})
         environment["bab_seconds_max"] = max(bridge.seconds)
     passed = sum(item["pass"] for item in cases)
-    report = {"task": "BAB-68", "environment": environment, "passed": passed, "total": len(cases), "cases": cases}
+    report = {"task": "BAB-68, BAB-72", "environment": environment, "passed": passed, "total": len(cases), "cases": cases}
     text = json.dumps(report, indent=2, ensure_ascii=False)
     if options.report:
         Path(options.report).write_text(text + "\n", encoding="utf-8")

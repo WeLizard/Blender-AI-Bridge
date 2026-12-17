@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Pictures of a texture-alignment finding: numpy only, no bpy.
 
-Two kinds, both with the form line in yellow and the texture line in red:
+Form is always yellow and texture always red:
 
 - the strip: the surface beside the form line unrolled into a straight band, so the two
   lines can be compared along their whole length at once;
 - the surface: a small software render of the mesh with its texture, seen face-on, so the
-  same two lines are shown where they lie on the model.
+  same two lines are shown where they lie on the model;
+- the detail: one raised or painted detail seen square-on, its colour beside its relief,
+  with the outline of the relief and the outline of the paint on both.
 
 Images are (height, width, 3) uint8 arrays; the caller encodes them.
 """
@@ -17,6 +19,7 @@ import math
 import numpy as np
 
 from . import texture_alignment_core as core
+from . import texture_alignment_details as details
 
 FORM_COLOR = (255, 214, 10)
 TEXTURE_COLOR = (255, 45, 85)
@@ -102,31 +105,8 @@ def render(view, topology, tri_uv, image, tri_image=None, triangles=None):
     size = view.size
     picked = np.flatnonzero(topology.valid) if triangles is None else np.asarray(triangles, dtype=np.int64)
     corners = view.project(topology.co[topology.tri[picked]])
-    low = np.floor(corners[..., :2].min(axis=1)).astype(np.int64)
-    high = np.ceil(corners[..., :2].max(axis=1)).astype(np.int64)
-    on_screen = (high[:, 0] >= 0) & (high[:, 1] >= 0) & (low[:, 0] < size) & (low[:, 1] < size)
-    owner = np.full((size, size), -1, dtype=np.int64)
-    depth = np.full((size, size), np.inf)
-    weights = np.zeros((size, size, 3))
-    for index in np.flatnonzero(on_screen):
-        a, b, c = corners[index]
-        denominator = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
-        if abs(denominator) < 1e-12:
-            continue
-        x0, x1 = max(int(low[index, 0]), 0), min(int(high[index, 0]), size - 1)
-        y0, y1 = max(int(low[index, 1]), 0), min(int(high[index, 1]), size - 1)
-        x, y = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
-        first = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / denominator
-        second = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / denominator
-        third = 1.0 - first - second
-        z = first * a[2] + second * b[2] + third * c[2]
-        window = (slice(y0, y1 + 1), slice(x0, x1 + 1))
-        wins = (first >= -1e-6) & (second >= -1e-6) & (third >= -1e-6) & (z < depth[window])
-        if not wins.any():
-            continue
-        depth[window][wins] = z[wins]
-        owner[window][wins] = picked[index]
-        weights[window][wins] = np.stack((first, second, third), axis=-1)[wins]
+    rows, weights, depth = core.rasterise(corners[..., 0], corners[..., 1], corners[..., 2], size)
+    owner = np.where(rows >= 0, picked[np.maximum(rows, 0)], -1) if len(picked) else rows
     picture = np.empty((size, size, 3), dtype=np.uint8)
     picture[:] = BACKGROUND
     covered = owner >= 0
@@ -214,8 +194,43 @@ def surface_picture(result, item, image, tri_image=None, size=640):
                      "per_pixel": float(extent / size), "form_line": "yellow", "texture_line": "red"}
 
 
-def overview_picture(result, items, image, tri_image=None, size=512):
-    """The whole object from its two broad sides with every listed finding drawn and numbered."""
+def _outline(picture, mask, zoom, colour, thickness):
+    """Draw the border of a chart mask on a picture `zoom` times larger."""
+    large = np.repeat(np.repeat(mask, zoom, axis=0), zoom, axis=1)
+    whole = (2 * thickness + 1) ** 2
+    picture[large & (details._box(large.astype(np.float64), thickness) < whole - 0.5)] = colour
+
+
+def detail_picture(item, size=512):
+    """One measured detail seen square-on: its colour on the left, its relief on the right, both outlines on both.
+
+    The relief is the height above the surface around the detail, lit from the upper left.
+    """
+    chart, flat = item["chart"], item["flat"]
+    zoom = max(size // chart.size, 1)
+    colour = np.where(chart.covered[..., None], chart.rgb, np.asarray(NO_SURFACE) / 255.0)
+    lit = np.gradient(flat, axis=1) + np.gradient(flat, axis=0)
+    grey = np.where(chart.covered, 0.5 + 0.42 * np.tanh(lit / (2.0 * item["limit_height"])), NO_SURFACE[0] / 255.0)
+    panels = []
+    for panel in (colour, np.repeat(grey[..., None], 3, axis=2)):
+        picture = _bytes(np.repeat(np.repeat(panel, zoom, axis=0), zoom, axis=1)).copy()
+        if "relief" in item:
+            _outline(picture, item["relief"]["mask"], zoom, FORM_COLOR, max(zoom - 1, 2))
+        if "paint" in item:  # thinner and on top, so both stay visible where they coincide
+            _outline(picture, item["paint"]["mask"], zoom, TEXTURE_COLOR, max(zoom // 2, 1))
+        panels.append(picture)
+    gap = np.full((panels[0].shape[0], 6, 3), BACKGROUND, dtype=np.uint8)
+    return np.concatenate((panels[0], gap, panels[1]), axis=1), {
+        "centre": [float(v) for v in chart.centre], "view_direction": [float(v) for v in -chart.normal], "view_width": float(2.0 * chart.half),
+        "per_pixel": float(chart.pixel / zoom), "left": "base colour", "right": "height above the surface around, lit from the upper left",
+        "relief_outline": "yellow", "paint_outline": "red"}
+
+
+def overview_picture(result, items, image, tri_image=None, size=512, marks=()):
+    """The whole object from its two broad sides with every listed finding drawn and numbered.
+
+    `marks` are (world point, number) pairs drawn as numbered dots: the details of the object.
+    """
     topology = result["topology"]
     if int(topology.valid.sum()) > MAX_VIEW_TRIANGLES or not len(topology.co):
         return None, None
@@ -241,7 +256,13 @@ def overview_picture(result, items, image, tri_image=None, size=512):
             x, y, z = view.project(texture[len(texture) // 2])
             if 0 <= int(x) < size and 0 <= int(y) < size and z <= depth[int(y), int(x)] + 4.0 * slack:
                 draw_number(picture, x + 4, y - 6, number)
+        for point, number in marks:
+            x, y, z = view.project(np.asarray(point, dtype=np.float64))
+            if 0 <= int(x) < size and 0 <= int(y) < size and z <= depth[int(y), int(x)] + 4.0 * slack:
+                picture[max(int(y) - 3, 0):int(y) + 4, max(int(x) - 3, 0):int(x) + 4] = FORM_COLOR
+                picture[max(int(y) - 1, 0):int(y) + 2, max(int(x) - 1, 0):int(x) + 2] = TEXTURE_COLOR
+                draw_number(picture, x + 5, y - 6, number)
         halves.append(picture)
         directions.append([float(v) for v in direction])
     return np.concatenate(halves, axis=1), {"view_directions": directions, "view_width_each": float(extent), "per_pixel": float(extent / size),
-                                            "form_line": "yellow", "texture_line": "red", "labels": "finding id"}
+                                            "form_line": "yellow", "texture_line": "red", "labels": "detail id" if marks else "finding id"}

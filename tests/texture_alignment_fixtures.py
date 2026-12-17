@@ -196,3 +196,110 @@ def cases():
     yield "stitch 2 mm beside a fold", panel(fold, fold_arc, constant(0.002), "stitch"), {}, {"mean": 0.0002, "worst": 0.0006, "kind": "thin_line"}
     yield ("stitch crossing a fold at a slant", panel(fold, fold_arc, lambda along: -0.003 + 0.006 * along / 0.12, "stitch"), {},
            {"mean": 0.0003, "worst": 0.0013, "kind": "thin_line"})
+
+
+# ----------------------------------------------------------------- details: relief against paint
+
+CLOTH = (0.72, 0.62, 0.50)
+DARK = (0.25, 0.16, 0.10)
+GOLD = (0.85, 0.68, 0.20)
+
+
+def _edge_distance(dx, dy, size):
+    """Signed distance to the outline of a disc (`size` is a radius) or a box (`size` is its two half sides)."""
+    if np.ndim(size) == 0:
+        return np.hypot(dx, dy) - size
+    return np.maximum(np.abs(dx) - size[0], np.abs(dy) - size[1])
+
+
+def _inside(distance, edge):
+    """1 inside an outline, 0 outside, with a straight ramp `edge` wide whose middle is on the outline."""
+    return np.clip(0.5 - distance / edge, 0.0, 1.0)
+
+
+def detail_panel(details, size=0.2, cells=200, resolution=1024, radius=None, step_at=None, waves=0.0, seed=0, diagonals="fixed"):
+    """Square panel with raised or sunk details and painted patches, flat or bent round a tube of `radius`.
+
+    Each detail is a dict with its place "at" (x, y) in metres on the panel and any of:
+      "relief": {"size", "height" (negative is sunk), "bevel"}
+      "paint":  {"size", "offset" (dx, dy) from the place, and one of
+                 "colour" (a flat patch), "outline" (a ring of that width in "colour"), "shade" (a soft darkening, "size" is its sigma)}
+    `step_at` raises everything left of that x by 2 mm (a hem). `waves` adds long folds of that height.
+    Returns the surface, its picture and `place(x, y)`: the world point of a panel position.
+    """
+    grid = np.linspace(0.0, size, cells + 1)
+    x, y = np.meshgrid(grid, grid, indexing="ij")
+    height = waves * np.sin(2 * math.pi * x / 0.07)
+    if step_at is not None:
+        height = height + 0.002 * _inside(x - step_at, 0.001)
+    for detail in details:
+        relief = detail.get("relief")
+        if relief:
+            distance = _edge_distance(x - detail["at"][0], y - detail["at"][1], relief["size"])
+            height = height + relief["height"] * _inside(distance, relief.get("bevel", 0.001))
+
+    def place(px, py, lift=0.0):
+        px, py = np.asarray(px, dtype=np.float64), np.asarray(py, dtype=np.float64)
+        if radius is None:
+            return np.stack(np.broadcast_arrays(px, py, lift), axis=-1)
+        angle = (px - 0.5 * size) / radius
+        return np.stack(np.broadcast_arrays((radius + lift) * np.sin(angle), py, (radius + lift) * np.cos(angle) - radius), axis=-1)
+
+    points = place(x, y, height)
+    uv = np.stack((x / size, y / size), axis=-1)
+    co, tri, tri_poly, tri_uv = grid_surface(points, uv, diagonals, seed)
+    texel = size / resolution
+    centre = (np.arange(resolution) + 0.5) * texel
+    px, py = np.meshgrid(centre, centre)  # row index is v, so y
+    image = np.asarray(CLOTH)[None, None, :] * (1.0 + knit((resolution, resolution), seed, contrast=0.03))[..., None]
+    for detail in details:
+        paint = detail.get("paint")
+        if not paint:
+            continue
+        offset = paint.get("offset", (0.0, 0.0))
+        dx, dy = px - detail["at"][0] - offset[0], py - detail["at"][1] - offset[1]
+        if "shade" in paint:
+            image = image * (1.0 - paint["shade"] * np.exp(-0.5 * (dx * dx + dy * dy) / paint["size"] ** 2))[..., None]
+            continue
+        distance = _edge_distance(dx, dy, paint["size"])
+        cover = _inside(np.abs(distance) - 0.5 * paint["outline"], 1.5 * texel) if "outline" in paint else _inside(distance, 1.5 * texel)
+        image = image * (1.0 - cover[..., None]) + np.asarray(paint["colour"])[None, None, :] * cover[..., None]
+    return {"co": co, "tri": tri, "tri_poly": tri_poly, "tri_uv": tri_uv, "image": np.clip(image, 0.0, 1.0).astype(np.float32), "place": place,
+            "quads": np.stack(grid_quads(*points.shape[:2]), axis=1), "vertex_uv": uv.reshape(-1, 2), "size": size}
+
+
+def detail_cases():
+    """Named controls for the detail scan: (name, fixture, expected).
+
+    Expected is a list, one entry per detail that must be reported and nothing else may be:
+    its place on the panel, its class, and for a pair the relation and the shift of the paint.
+    """
+    button = {"size": 0.0035, "height": 0.0015}
+    patch = {"size": 0.0035, "colour": DARK}
+    several = [
+        ({"at": (0.04, 0.04), "relief": button, "paint": patch}, {"class": "relief_with_paint", "relation": "in_place", "shift": (0.0, 0.0)}),
+        ({"at": (0.10, 0.04), "relief": button, "paint": dict(patch, offset=(0.002, 0.001))},
+         {"class": "relief_with_paint", "relation": "shifted", "shift": (0.002, 0.001)}),
+        ({"at": (0.16, 0.04), "relief": button}, {"class": "relief_only"}),
+        ({"at": (0.04, 0.10), "paint": patch}, {"class": "paint_only", "reading": "patch_without_relief"}),
+        ({"at": (0.10, 0.10), "paint": {"size": 0.004, "shade": 0.4}}, {"class": "paint_only", "reading": "shade_without_cause_in_form"}),
+        ({"at": (0.16, 0.10), "relief": {"size": 0.0035, "height": -0.0012}, "paint": patch},
+         {"class": "relief_with_paint", "relation": "in_place", "shift": (0.0, 0.0), "kind": "sunk"}),
+        ({"at": (0.04, 0.16), "relief": {"size": (0.004, 0.0025), "height": 0.0015}, "paint": {"size": (0.004, 0.0025), "colour": GOLD, "offset": (-0.0015, 0.0)}},
+         {"class": "relief_with_paint", "relation": "shifted", "shift": (-0.0015, 0.0)}),
+        ({"at": (0.10, 0.16), "relief": button, "paint": {"size": 0.0035, "colour": DARK, "outline": 0.0008}},
+         {"class": "relief_with_paint", "relation": "in_place", "shift": (0.0, 0.0)}),
+    ]
+
+    def case(pairs, **shape):
+        return detail_panel([detail for detail, _ in pairs], **shape), [dict(expected, at=detail["at"]) for detail, expected in pairs]
+
+    yield ("flat panel with eight details",) + case(several)
+    yield ("the same details on a bent panel",) + case(several[:3], radius=0.08)
+    coarse = {"size": 0.004, "height": 0.002, "bevel": 0.004}
+    yield ("coarse mesh, paint 2.5 mm off its button",) + case(
+        [({"at": (0.10, 0.10), "relief": coarse, "paint": dict(patch, size=0.004, offset=(0.0025, 0.0))},
+          {"class": "relief_with_paint", "relation": "shifted", "shift": (0.0025, 0.0)})], cells=50)
+    yield ("plain cloth with long folds",) + case([], waves=0.003)
+    yield ("soft shade beside a hem",) + case(
+        [({"at": (0.106, 0.10), "paint": {"size": 0.003, "shade": 0.4}}, {"class": "paint_only", "reading": "shade_beside_a_step"})], step_at=0.10)

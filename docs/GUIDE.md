@@ -310,21 +310,6 @@ map. All three tools are read-only and work in background mode. In Edit Mode,
 `inspect_mesh_seams` return `CAPABILITY_UNAVAILABLE`; the owner must exit Edit
 Mode for authored data, and the tools do not change the mode automatically.
 
-`inspect_uv_artifacts` takes one explicitly named `uv_set` and returns two inline
-PNGs on the same UV canvas. The layout draws authored polygon edges. The area map
-divides each face's UV/world area ratio by the ratio of summed UV area to summed
-world area within its island. A value of 1 matches the island, below 1 uses less
-UV area per world unit and above 1 uses more. Islands connect along shared mesh
-edges with matching UV endpoints. The response includes the layer, UV-to-pixel
-transform, palette and per-face/island values. The map measures relative area.
-Angular distortion and absolute texel density are separate metrics. Missing layers
-return `UV_UNAVAILABLE` and Edit Mode returns `CAPABILITY_UNAVAILABLE`.
-Use the separate workspace `seams.trial()` workflow for a proposed unwrap and live
-overlay.
-
-## 8d. Scene tabs
-
-`list_scenes` reports every local scene with its window bindings, object count,
 `inspect_texture_alignment` answers one question about an object or its selected
 faces: where does a boundary of the Base Color texture run together with an edge of
 the shape, and where do the two part ways. One call does the whole scan. It finds
@@ -350,6 +335,42 @@ per material (no layered mixes, no UDIM tiles), Object Mode only, up to 300 000
 evaluated triangles; a texture line closer than about 20 sampling steps to a stronger
 one is not reported separately; a position is good to about two sampling steps.
 
+The same call also scans for details (`look_for`: `both` by default, `lines`,
+`details`). A generated model has small parts with real volume, such as a button or a
+buckle, and the texture can land on them askew or show a detail the mesh does not
+have. The detail scan lays the surface out piece by piece as a height map seen
+square-on, with Base Color sampled into the same pixels, and names what stands out:
+raised or sunk relief and compact patches of paint up to `detail_size` across. Each
+relief is paired with its paint (`relief_with_paint`), and `shift` gives the vector
+from the middle of the relief to the middle of the paint along the surface, with
+`relation` `in_place`, `shifted` or `different_shape`. Relief with no paint of its
+own is `relief_only`. Paint with no relief under it is `paint_only` with a `reading`:
+`shade_without_cause_in_form` (a soft patch of the same hue and nothing in the shape
+to cast it: light or shadow baked into the picture), `shade_beside_a_step`, or
+`patch_without_relief`. Every detail has a mesh address, a numbered dot in a second
+overview and, for the first `pictures` of them, a close-up with Base Color beside the
+relief and both outlines drawn (relief yellow, paint red). With both scans the
+details get at most half of `max_seconds`; a whole character takes them about six
+seconds. Limits: paint weaker than about 4 units of CIELAB against its surroundings is
+not found; a shadow painted right beside a relief can pair with it as shifted paint;
+folds of cloth appear as `relief_only`; details narrower than an eighth of
+`detail_size` are not seen. A reading is a sign to look at, not a verdict.
+
+`inspect_uv_artifacts` takes one explicitly named `uv_set` and returns two inline
+PNGs on the same UV canvas. The layout draws authored polygon edges. The area map
+divides each face's UV/world area ratio by the ratio of summed UV area to summed
+world area within its island. A value of 1 matches the island, below 1 uses less
+UV area per world unit and above 1 uses more. Islands connect along shared mesh
+edges with matching UV endpoints. The response includes the layer, UV-to-pixel
+transform, palette and per-face/island values. The map measures relative area.
+Angular distortion and absolute texel density are separate metrics. Missing layers
+return `UV_UNAVAILABLE` and Edit Mode returns `CAPABILITY_UNAVAILABLE`.
+Use the separate workspace `seams.trial()` workflow for a proposed unwrap and live
+overlay.
+
+## 8d. Scene tabs
+
+`list_scenes` reports every local scene with its window bindings, object count,
 frame, camera, engine and whether the blend file is dirty. `create_scene` mirrors
 the app's **New Scene**: it adds a camera and light and copies render/unit/color/
 frame settings from the current scene; pass `initialize=false` for an empty scene.

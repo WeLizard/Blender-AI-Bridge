@@ -51,10 +51,10 @@ _declare('garment_penetration',('live_read','transient_live_write'))
 _declare('transfer_weights_robust',('live_write',))
 _declare('rebuild_pbr_from_source',('live_write',))
 _declare('mesh_snapshot mesh_query mesh_path_candidates mesh_loop_candidates',('live_read',),('reader','writer','admin'))
+_declare('inspect_texture_alignment',('live_read',),('reader','writer','admin'))
 _declare('mesh_uv_trial',('live_read','private_workspace_write'),('writer','admin'),target='private_workspace')
 _declare('mesh_uv_commit',('live_write',))
 _declare('reload_bridge',('admin_opaque','authority_control'),('admin',))
-_declare('inspect_texture_alignment',('live_read',),('reader','writer','admin'))
 MANIFEST=MappingProxyType(_ROWS)
 CHILD_ALLOWED=frozenset('''get_capabilities scene_overview scene_hierarchy get_object_details list_scene_meshes inspect_object inspect_rig inspect_geometry inspect_animation inspect_deformation inspect_assembly
 inspect_spatial_constraints measure_groups scene_graph_query inspect_evaluated_mesh inspect_uv_map inspect_mesh_seams inspect_uv_metrics inspect_uv_overlap inspect_material inspect_node_tree pbr_validate

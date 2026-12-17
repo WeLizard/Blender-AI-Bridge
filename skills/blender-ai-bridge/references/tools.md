@@ -159,6 +159,91 @@ area/pairs, and reports UV/world area and texel density
 (`sqrt(UV area / world area) * texel_resolution`) within triangle/pair budgets.
 Self-overlap within one polygon is excluded.
 
+### Texture against form
+
+```json
+{"name": "inspect_texture_alignment", "arguments": {"object_id": "Sweater"}}
+{"name": "inspect_texture_alignment", "arguments": {"object_id": "Jacket", "look_for": "details", "detail_size": 0.02}}
+{"name": "inspect_texture_alignment", "arguments": {"object_id": "Sweater", "form_lines": [22], "pictures": 1, "overview": false}}
+{"name": "inspect_texture_alignment", "arguments": {"object_id": "Sweater", "scope": "selected_faces", "corridor": 0.02, "max_seconds": 60}}
+```
+
+One call scans the object and finds everything itself: you name the object and read the
+answer. It runs two scans (`look_for`: `both` by default, `lines`, `details`; `lines`
+when `form_lines` is given). The line scan takes form lines from creases of the evaluated
+mesh and texture lines from the image feeding Base Color, and measures each pair along the
+surface. The detail scan finds small raised or sunk parts of the mesh (a button, a buckle)
+and compact patches of paint, pairs them and measures how far each paint lies off its
+relief. Lengths are world units (`units.world_unit_in_metres` converts them).
+
+- `findings[]`: `relation` is `coincident` (within `offset.tolerance` almost everywhere),
+  `parallel_offset` (apart by a steady distance), `meets_and_departs` (together in places,
+  apart in others) or `varying_offset`. `offset.min/median/max` are signed: positive means
+  the texture line lies toward `offset.plus_side` (a world direction) from the form line.
+  `segments[]` are runs along the form line by state (`coincident`, `texture_toward_plus`,
+  `texture_toward_minus`, `no_texture_line`); a run without a texture line is never bridged.
+  `stations[]` give `form_point`, `texture_point` and the address of the texture point:
+  `triangle` and `polygon` of the evaluated mesh, `barycentric`, `uv`. The station list
+  always includes the farthest and the nearest one.
+- `form_line`: `kind` ridge or valley, `closed`, `length`, `angle_degrees`,
+  `soft_fold_width` (0 for a sharp edge), `uv_seam_fraction` (1 when the line is a UV seam:
+  a thin texture line exactly on it is usually seam bleed). `texture_line.kind` is
+  `boundary` or `thin_line`; `delta_e` is the colour difference between the two sides,
+  `pattern_change` the largest log ratio of pattern measures, `evidence` how much the line
+  stands out summed along its length.
+- `form_lines.listed[].state`: `texture_line_found`, `texture_line_nearer_another_form_line`,
+  `no_texture_line_in_corridor`, `seen_beside_a_longer_line_no_texture_line`, `not_examined`,
+  `not_chosen`. Line indices stay valid for the same object state, scope and options, so a
+  second call with `form_lines: [n]` examines only that line. A texture line still goes to
+  the form line it runs nearest to, chosen or not: a bevel has two edges, and asking about
+  the far one returns the finding on the near one with yours in `other_form_lines` (its
+  own offset is there). With `scope: "selected_faces"` an edge on the border of the
+  selection counts, and the corridor around it is searched beyond the selection.
+- `details.listed[]` holds the details, what is out of place first (`details.count` and
+  `details.by_class` cover all of them, `max_details` limits the list). `class` is
+  `relief_with_paint`, `relief_only` or `paint_only`. `relief` gives `kind` (`raised` or
+  `sunk`), `height` above the surface around it, `width`, `length`, `area`. `paint` gives
+  `delta_e` from the colour around it, `colour`, `colour_around`, `brightness_ratio`,
+  `kind` (`shade`: the same hue, between a quarter and four times as bright; otherwise
+  `colour`), `edge_width` and its size. Both carry `at`: world `point`, `triangle`,
+  `polygon`, `barycentric`, `uv`.
+- A `relief_with_paint` detail has `relation`: `in_place`, `shifted`, or `different_shape`
+  (the outlines do not match even when laid over each other). `shift.vector` runs from the
+  middle of the relief to the middle of its paint along the surface; `shift.distance` is
+  its length, `shift.relative` that length in widths of the relief, `shift.tolerance` what
+  still counts as in place. `overlap` says how much the two outlines coincide as they lie
+  and after the paint is moved back.
+- A `paint_only` detail has `reading`: `shade_without_cause_in_form` (a soft patch of the
+  same hue with no step in the shape beside it: light or shadow that exists only in the
+  picture, a candidate for baked-in lighting), `shade_beside_a_step` (the same with a step
+  beside it that can cast it) or `patch_without_relief` (printed: sharp, of another hue, or
+  much darker). `form.height_under_paint` and `form.step_beside` are the numbers behind it.
+  A reading is a sign to look at, not a verdict.
+- `details.searched` says what was covered: `detail_sizes` (the smallest and the largest
+  detail the scan could see: lower `detail_size` to find smaller ones), charts read, the
+  share of the surface seen square-on, candidates and how many a closer look did not
+  confirm.
+- `images[]` names each PNG by `role` and by `finding` or `detail`: `overview`, `strip`,
+  `surface` for lines, `detail_overview` and `detail` for details. In the strip, left to
+  right runs along the form line and its plus side is at the top; the record gives the size
+  of one pixel along and across. A detail picture is square-on: Base Color on the left, the
+  relief lit from the upper left on the right, the relief outlined in yellow and the paint
+  in red on both.
+- `status: "partial"` means `max_seconds` ran out. With both scans the details get at most
+  half of it and the lines the rest. `form_lines.by_state.not_examined` counts the lines
+  that are left; `details.stopped_by_time_limit` and `details.searched.not_measured` say the
+  same for details. Narrow with `scope`, `look_for` or `form_lines`, or raise the limit.
+- `overlay: true` draws both lines, and a ring round every listed relief (yellow) and paint
+  (red) labelled `d<id>`, in the viewport (layers `texture_alignment_form`,
+  `texture_alignment_texture`; clear with `overlay_clear`) and needs a write lease.
+
+It reads one Base Color image per material, refuses Edit Mode, and reports a material it
+cannot read in `materials[].state`. It never says which side is wrong. Limits of the
+detail scan: paint weaker than about 4 units of CIELAB against its surroundings is not
+found, so a button with faint paint is `relief_only`; a shadow painted right beside a
+relief can pair with it and read as shifted paint, so look at the picture; folds of cloth
+and other bumps appear as `relief_only`; a corner between large flat faces is not a detail.
+
 `inspect_uv_artifacts` reads exactly the existing authored `uv_set`. It returns the
 polygon layout and relative UV area stretch as inline PNGs. The map's value of 1
 is the island baseline. Blue/neutral/orange correspond to 0.5/1/1.5, with color
@@ -200,52 +285,6 @@ missing requested UV set returns `UV_UNAVAILABLE`.
     "observation_id": "<id>",
     "source_image_artifact_id": "artifact-<id>-source",
     "rectangle": {"x": 128, "y": 96, "width": 256, "height": 256},
-### Texture against form
-
-```json
-{"name": "inspect_texture_alignment", "arguments": {"object_id": "Sweater"}}
-{"name": "inspect_texture_alignment", "arguments": {"object_id": "Sweater", "form_lines": [22], "pictures": 1, "overview": false}}
-{"name": "inspect_texture_alignment", "arguments": {"object_id": "Sweater", "scope": "selected_faces", "corridor": 0.02, "max_seconds": 60}}
-```
-
-One call scans the object: form lines come from creases of the evaluated mesh, texture
-lines from the image feeding Base Color, and each pair is measured along the surface.
-Lengths are world units (`units.world_unit_in_metres` converts them).
-
-- `findings[]`: `relation` is `coincident` (within `offset.tolerance` almost everywhere),
-  `parallel_offset` (apart by a steady distance), `meets_and_departs` (together in places,
-  apart in others) or `varying_offset`. `offset.min/median/max` are signed: positive means
-  the texture line lies toward `offset.plus_side` (a world direction) from the form line.
-  `segments[]` are runs along the form line by state (`coincident`, `texture_toward_plus`,
-  `texture_toward_minus`, `no_texture_line`); a run without a texture line is never bridged.
-  `stations[]` give `form_point`, `texture_point` and the address of the texture point:
-  `triangle` and `polygon` of the evaluated mesh, `barycentric`, `uv`. The station list
-  always includes the farthest and the nearest one.
-- `form_line`: `kind` ridge or valley, `closed`, `length`, `angle_degrees`,
-  `soft_fold_width` (0 for a sharp edge), `uv_seam_fraction` (1 when the line is a UV seam:
-  a thin texture line exactly on it is usually seam bleed). `texture_line.kind` is
-  `boundary` or `thin_line`; `delta_e` is the colour difference between the two sides,
-  `pattern_change` the largest log ratio of pattern measures, `evidence` how much the line
-  stands out summed along its length.
-- `form_lines.listed[].state`: `texture_line_found`, `texture_line_nearer_another_form_line`,
-  `no_texture_line_in_corridor`, `seen_beside_a_longer_line_no_texture_line`, `not_examined`,
-  `not_chosen`. Line indices stay valid for the same object state, scope and options, so a
-  second call with `form_lines: [n]` examines only that line. A texture line still goes to
-  the form line it runs nearest to, chosen or not: a bevel has two edges, and asking about
-  the far one returns the finding on the near one with yours in `other_form_lines` (its
-  own offset is there). With `scope: "selected_faces"` an edge on the border of the
-  selection counts, and the corridor around it is searched beyond the selection.
-- `images[]` names each PNG by `role` (`overview`, `strip`, `surface`) and `finding`. In the
-  strip, left to right runs along the form line and its plus side is at the top; the
-  record gives the size of one pixel along and across.
-- `status: "partial"` means `max_seconds` ran out; `form_lines.by_state.not_examined` counts
-  what is left. `overlay: true` draws both lines in the viewport (layers
-  `texture_alignment_form`, `texture_alignment_texture`; clear with `overlay_clear`) and
-  needs a write lease.
-
-It reads one Base Color image per material, refuses Edit Mode, and reports a material it
-cannot read in `materials[].state`. It never says which line is wrong.
-
     "coordinate_space": "source_pixels",
     "resampling": "none",
     "delivery": {"image_delivery": "inline_image", "numeric_delivery": "inline_small_result"}

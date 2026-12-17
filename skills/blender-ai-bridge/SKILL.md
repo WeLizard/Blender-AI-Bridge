@@ -219,7 +219,7 @@ string `observation`, or extra properties. They return `INVALID_INPUT` with a
   within one polygon is not counted). For PNGs of an existing unwrap, call `inspect_uv_artifacts`
   with its exact `uv_set`. Use `seams.trial()` for proposed unwraps or live overlays. In Edit Mode,
   the authored UV tools return `CAPABILITY_UNAVAILABLE` and leave the mode unchanged.
-- Texture against shape (rib against a cuff edge, trim, stitch beside a fold): call `inspect_texture_alignment` once; it finds, measures and draws both lines itself. Report what it measured. See [tools](references/tools.md#texture-against-form).
+- Texture against shape (rib against a cuff edge, trim, stitch beside a fold; a button or buckle whose paint sits off it; a shadow painted where the shape has none): call `inspect_texture_alignment` once; it finds, measures and draws everything itself. Report what it measured. See [tools](references/tools.md#texture-against-form).
 
 ## GUI viewport
 

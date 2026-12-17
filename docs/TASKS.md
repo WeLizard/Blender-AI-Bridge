@@ -498,12 +498,29 @@ The survey's CLI items are covered by BAB-66: every `bab` call can name its inst
 - [ ] **BAB-71 Optional inputs [P2].** A viewport sketch or selection as task input, stored with
   its revision and never treated as a computed surface path; semantic part proposals only where
   they cut manual work and their licences allow it.
-- [ ] **BAB-72 Raised details against their paint [P1]** (owner's request, 2026-12-17). A
-  generated model has small parts with real volume (a button, a buckle, a pocket flap) and the
-  texture can land on them askew. In the same call as BAB-68: find the raised or sunken details
-  from the mesh, find the patch of Base Color that differs from the colour around it, pair the
-  two and report how far the paint sits from the relief (distance and direction on the surface,
-  overlap), with a close-up showing both outlines. — how to verify: controls with a painted
-  answer (bump with paint on it, paint shifted by a known vector, bump without paint, paint
-  without bump, bump on a curved part, coarse mesh), then a generated character as a blind run
-  with its UVs shifted in memory by a known amount.
+- [x] **BAB-72 Raised details against their paint [P1]** (owner's request, 2026-12-17; done
+  2026-12-17, 0.4.107). A generated model has small parts with real volume (a button, a buckle)
+  and the texture can land on them askew, or show a detail or a shadow the mesh does not have.
+  `inspect_texture_alignment` now runs a second scan in the same call (`look_for`: both by
+  default, `lines`, `details`). It lays the surface out as height maps seen square-on with Base
+  Color sampled into the same pixels, names what differs from both sides in every direction at
+  three scales (raised, sunk, painted), then measures each candidate in a chart of its own
+  against the surface without its details. Per detail: class (`relief_with_paint` in place,
+  shifted or of a different shape; `relief_only`; `paint_only`), sizes, the vector from the
+  relief to its paint, overlap, mesh addresses, a close-up with both outlines, a numbered
+  overview, rings in the viewport on request. Paint with no relief is read as
+  `shade_without_cause_in_form` (same hue, soft edge, no step beside it: baked-in light or
+  shadow), `shade_beside_a_step` or `patch_without_relief`. Verified: 5 controls with 14 drawn
+  details in `tests/test_texture_alignment.py` (every one found with its class, shift within
+  0.1 mm on flat, bent and coarse meshes; nothing on folded cloth, on a 13-sided cuff or beside
+  a stitch); the tool through `bab` on an isolated background Blender, 29/29 in
+  [BAB-72-proof-report.json](audits/2026-12-17-agent-tools-survey/BAB-72-proof-report.json);
+  one blind default call on a generated character (43 593 triangles, 4096 px texture): details
+  complete in 5.8 s, two jacket buttons reported with paint 6.0 and 4.0 mm off the relief, and
+  with the whole picture moved by 2.5 mm in memory both vectors changed by 2.2 to 2.4 mm.
+  Method, sources and limits:
+  [BAB-72-details.md](audits/2026-12-17-agent-tools-survey/BAB-72-details.md). Not covered:
+  paint weaker than about 4 CIELAB units (a button with faint paint is `relief_only`), a shadow
+  painted right beside a relief pairing with it as shifted paint, folds of cloth listed as
+  `relief_only`, details narrower than an eighth of `detail_size`; a reading of shade is a
+  sign, not a verdict.

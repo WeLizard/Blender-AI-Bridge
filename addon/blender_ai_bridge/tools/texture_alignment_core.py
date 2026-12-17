@@ -490,6 +490,58 @@ def build_strip(topology, rail, step, half_width, tangent_window=None):
     return strip
 
 
+def rasterise(x, y, depth, size, limit=1500000):
+    """Nearest triangle under every pixel of a `size` x `size` picture.
+
+    `x`, `y`, `depth` hold the three corners of each triangle: pixel coordinates (pixel centres at .5)
+    and a depth in any unit, the smallest depth winning. Returns per pixel the row of the winning
+    triangle (-1 where none), its barycentric weights and the depth there (inf where none).
+    """
+    owner = np.full(size * size, -1, dtype=np.int64)
+    weights = np.zeros((size * size, 3))
+    nearest = np.full(size * size, np.inf)
+    if len(x):
+        rows = np.flatnonzero((x.max(axis=1) >= 0) & (y.max(axis=1) >= 0) & (x.min(axis=1) < size) & (y.min(axis=1) < size))
+    else:
+        rows = np.zeros(0, dtype=np.int64)
+    x0 = np.clip(np.floor(x[rows].min(axis=1)).astype(np.int64), 0, size - 1)
+    x1 = np.clip(np.ceil(x[rows].max(axis=1)).astype(np.int64), 0, size - 1)
+    y0 = np.clip(np.floor(y[rows].min(axis=1)).astype(np.int64), 0, size - 1)
+    y1 = np.clip(np.ceil(y[rows].max(axis=1)).astype(np.int64), 0, size - 1)
+    wide = x1 - x0 + 1
+    count = wide * (y1 - y0 + 1)
+    # Work through the triangles in batches, so a few large ones cannot ask for all the memory at once.
+    batch = (np.cumsum(count) - count) // limit
+    edges = np.concatenate(([0], np.flatnonzero(np.diff(batch)) + 1, [len(rows)])) if len(rows) else np.zeros(1, dtype=np.int64)
+    for start, stop in zip(edges[:-1], edges[1:]):
+        part = count[start:stop]
+        which = np.repeat(np.arange(start, stop), part)
+        inside = np.arange(int(part.sum())) - np.repeat(np.cumsum(part) - part, part)
+        px = x0[which] + inside % wide[which]
+        py = y0[which] + inside // wide[which]
+        tri = rows[which]
+        ax, ay, bx, by, cx, cy = x[tri, 0], y[tri, 0], x[tri, 1], y[tri, 1], x[tri, 2], y[tri, 2]
+        sx, sy = px + 0.5, py + 0.5
+        denominator = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        denominator = np.where(np.abs(denominator) < 1e-12, np.nan, denominator)
+        first = ((by - cy) * (sx - cx) + (cx - bx) * (sy - cy)) / denominator
+        second = ((cy - ay) * (sx - cx) + (ax - cx) * (sy - cy)) / denominator
+        third = 1.0 - first - second
+        hit = (first >= -1e-6) & (second >= -1e-6) & (third >= -1e-6)
+        tri, first, second, third = tri[hit], first[hit], second[hit], third[hit]
+        z = first * depth[tri, 0] + second * depth[tri, 1] + third * depth[tri, 2]
+        flat = (py * size + px)[hit]
+        order = np.lexsort((z, flat))
+        if not len(order):
+            continue
+        pick = order[np.concatenate(([True], flat[order][1:] != flat[order][:-1]))]
+        pick = pick[z[pick] < nearest[flat[pick]]]
+        nearest[flat[pick]] = z[pick]
+        owner[flat[pick]] = tri[pick]
+        weights[flat[pick]] = np.stack((first[pick], second[pick], third[pick]), axis=1)
+    return owner.reshape(size, size), weights.reshape(size, size, 3), nearest.reshape(size, size)
+
+
 def barycentric(topology, tri, point):
     corners = topology.co[topology.tri[tri]]
     v0, v1, v2 = corners[..., 1, :] - corners[..., 0, :], corners[..., 2, :] - corners[..., 0, :], point - corners[..., 0, :]
@@ -1031,7 +1083,14 @@ def measure(strip, track, tolerance, form_rows=None, form_distance=None):
     }
 
 
-def analyse(co, tri, tri_poly, tri_uv, image, options=None, clock=None, deadline=None, rail_filter=None, tri_image=None, triangle_mask=None):
+def mesh_facts(topology):
+    """What the scans know about the mesh they read."""
+    return {"triangles": int(len(topology.tri)), "welded_vertices": topology.welded_count, "open_border_edges": int(topology.border.sum()),
+            "nonmanifold_edges": topology.nonmanifold_edges, "flipped_neighbour_pairs": topology.flipped_pairs, "diagonal": topology.diagonal}
+
+
+def analyse(co, tri, tri_poly, tri_uv, image, options=None, clock=None, deadline=None, rail_filter=None, tri_image=None, triangle_mask=None,
+            topology=None):
     """Find form lines, texture boundaries beside them and the signed surface distance between the two.
 
     `image` is one RGB picture (row 0 at v = 0), or a list with `tri_image` naming one per
@@ -1039,10 +1098,11 @@ def analyse(co, tri, tri_poly, tri_uv, image, options=None, clock=None, deadline
     of them get a strip of their own; the rest stay known, so a texture line beside a chosen
     form line is still given to the form line it runs nearest to.
     `clock` and `deadline` stop the search early: what was examined by then is still reported.
+    A `topology` built from the same arrays may be handed in to save building it again.
     """
     settings = dict(OPTIONS)
     settings.update({key: value for key, value in (options or {}).items() if value is not None})
-    topology = Topology(co, tri, tri_poly)
+    topology = topology or Topology(co, tri, tri_poly)
     diagonal = topology.diagonal
     tri_uv = np.asarray(tri_uv, dtype=np.float64)
     tri_image = None if tri_image is None else np.asarray(tri_image, dtype=np.int64)
@@ -1134,8 +1194,7 @@ def analyse(co, tri, tri_poly, tri_uv, image, options=None, clock=None, deadline
     return {
         "settings": {"step": step, "corridor": corridor, "feature_width": reach, "tolerance": tolerance, "min_rail_length": min_length,
                      "min_angle_degrees": settings["min_angle_degrees"], "texel_size": texel},
-        "mesh": {"triangles": int(len(topology.tri)), "welded_vertices": topology.welded_count, "open_border_edges": int(topology.border.sum()),
-                 "nonmanifold_edges": topology.nonmanifold_edges, "flipped_neighbour_pairs": topology.flipped_pairs, "diagonal": diagonal},
+        "mesh": mesh_facts(topology),
         "rails": rails, "strips": strips, "timed_out": timed_out, "findings": findings, "topology": topology, "tri_uv": tri_uv,
         "rails_without_strip": sum(1 for rail in rails if rail.chosen and rail.strip is None),
     }
