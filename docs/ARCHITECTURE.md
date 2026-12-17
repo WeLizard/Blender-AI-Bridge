@@ -46,7 +46,9 @@ Each Blender launch owns its principal authority and host-wide write lease. The 
 | Add-on entry | `addon/blender_ai_bridge/__init__.py` | `bl_info`, register/unregister, prefs/server/UI |
 | HTTP bridge | `addon/blender_ai_bridge/server.py` | loopback server, auth, discovery, `/health`, `/rpc`, main-thread pump |
 | Execution queue | `addon/blender_ai_bridge/execution.py` | submit calls to Blender's main thread, retain bounded call outcomes and cancel only queued work |
-| stdio proxy | `addon/blender_ai_bridge/mcp_server.py` | MCP framing, discovery, legacy + 2026 stateless modes, stale-port recovery, instance selection |
+| Client core | `addon/blender_ai_bridge/bridge_client.py` | discovery, authenticated loopback transport, one client session: instance selection, scene pin, private lease context, `bridge_*` proxy tools |
+| stdio proxy | `addon/blender_ai_bridge/mcp_server.py` | MCP framing, legacy + 2026 stateless modes, tasks; one `bridge_client` session per connection |
+| CLI | `addon/blender_ai_bridge/bab_cli.py` | `bab` command: one `bridge_client` session per process, lease/selection persisted per client key under `<discovery>/cli/` |
 | Tool registry | `addon/blender_ai_bridge/tools/__init__.py` | tool table, schema validation, envelope errors |
 | RigStudio adapter | `tools/rig_studio.py` | invoke RigStudio's versioned JSON API and preserve its response |
 | Character source gate | `tools/character_acceptance.py` | bounded ARKit52 morph and skin evidence with temporary values restored in `finally` |

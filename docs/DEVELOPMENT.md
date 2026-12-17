@@ -181,6 +181,8 @@ python tests/mcp_e2e.py
 python tests/mcp_tasks_e2e.py
 python tests/mcp_task_notifications_e2e.py
 python tests/proxy_instances.py
+python -m unittest tests.test_bab_cli
+python tests/bab_cli_e2e.py
 python tests/scene_pin_e2e.py
 python tests/contract_conformance.py --portable-only
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/comfy_blender.py
@@ -201,6 +203,8 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 | `mesh_inspect_blender` | authored seams, boundary/non-manifold edges, UV layers, islands, area, degeneracy and evaluated post-modifier counts/UV seams, nearest-surface source sampling and disable flag |
 | `scenes_blender` | scene list/create/duplicate, headless switch refusal, unsaved rule and cleanup |
 | `proxy_instances` | two fake bridges, list/select/release and forwarding to the selected instance |
+| `test_bab_cli` | `bab` against a fake bridge, one process per command: tools/find/help, exit codes, image shaping, lease and pin kept across processes and per client key, lease dropped on a new host epoch, instance selection, batch |
+| `bab_cli_e2e` | `bab` against an isolated background Blender: instances, help, read call, unleased write refused, leased write in a new process, pin, batch, release, MCP proxy beside it |
 | `scene_pin_e2e` | proxy scene pin, pinned `scene_overview`/script context, persisted pin after a proxy restart, base-scene restore after release, missing-scene error and proxy tool registration |
 | `assets_blender` | local library list/search, object/material append, stale and missing-asset errors |
 | `asset_catalogs_blender` | catalog parsing, ALL entry, parse error, missing library, confirmed catalog assignment/persistence/idempotence/clear, stale SHA, unknown catalog, outside-library refusal and unchanged parent |

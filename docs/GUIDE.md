@@ -65,6 +65,17 @@ acknowledges and emits `notifications/tasks` on status changes and with the term
 result, tagged with `_meta.io.modelcontextprotocol/subscriptionId`. Per-percent
 progress notifications are not implemented.
 
+### Without MCP: the `bab` command (0.4.104)
+
+Agents that run shell commands can use the bridge with no MCP client: `python
+install_cli.py` installs `bab`, then `bab instances`, `bab tools`, `bab find <words>`,
+`bab help <tool> --brief`, `bab call <tool> '<json>'`, `bab lease acquire|release`,
+`bab pin <scene>` and `bab batch <file>`. It uses the same client core as the proxy,
+prints JSON and signals failure by exit code (1 tool error, 2 usage, 3 bridge, 4 lease
+needed). Pin, selection and lease persist between processes per client key
+(`BLENDER_AI_BRIDGE_CLIENT_KEY`; one key per concurrent agent). Details and examples:
+[README](../README.md#command-line-bab).
+
 ## 3. Install the agent skill
 
 The skill adds the bridge-specific rules an agent needs: units, strict argument
@@ -642,7 +653,7 @@ Do not use model-estimated depth as a measurement. For metric depth you need raw
 |---|---|
 | Client cannot connect | Start Blender, enable the add-on, press **Start Bridge**, check the MCP config and client restart. |
 | `Bridge is not running` | The proxy found no discovery record; start the bridge. |
-| Several instances | Close extras or pass `--instance <id>` from `mcp_server.py --list`. |
+| Several instances | Close extras or pass `--instance <id>` from `mcp_server.py --list` or `bab instances`. |
 | `SESSION_NOT_FOUND` | Call `get_capabilities` with the same `session_id`. |
 | `STALE_OBSERVATION` | The scene changed; re-observe. Do not pass stale data as exact. |
 | `INVALID_INPUT` with violations | Fix the listed path; remove legacy/extra fields. |
@@ -653,7 +664,8 @@ Do not use model-estimated depth as a measurement. For metric depth you need raw
 
 ## 14. Context budget
 
-Use `scene_overview` before full hierarchy; request only needed `fields`; use
+A terminal agent can skip loading every MCP tool description: `bab find <words>` and
+`bab help <tool> --brief` fetch only the tools it needs. Use `scene_overview` before full hierarchy; request only needed `fields`; use
 `diff_scope`; keep observations at 256–512 px unless detail is needed; prefer crop
 over a large render; summarize counts and ids instead of pasting whole JSON.
 

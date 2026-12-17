@@ -49,7 +49,9 @@ def start_fake(instance_id, scene_name):
             length = int(self.headers.get("Content-Length") or 0)
             request = json.loads(self.rfile.read(length) or b"{}")
             method = request.get("method")
-            if method == "tools/list":
+            if method == "bridge/client_update":
+                result = {"observed": True}
+            elif method == "tools/list":
                 result = {"tools": [{"name": "fake_tool", "description": "fake", "inputSchema": {"type": "object"}}]}
             elif method == "tools/call":
                 result = {"content": [{"type": "text", "text": instance_id}], "structuredContent": {"instance_id": instance_id, "tool": request.get("params", {}).get("name"), "meta": request.get("params", {}).get("_meta")}, "isError": False}
@@ -87,10 +89,10 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix="bridge-proxy-instances-"))
     servers = []
     proxy = load_proxy()
-    previous_dir = proxy.DISCOVERY_DIR
+    previous_dir = proxy.core.DISCOVERY_DIR
     checks = {}
     try:
-        proxy.DISCOVERY_DIR = tmp
+        proxy.core.DISCOVERY_DIR = tmp
         for instance_id, scene in (("inst-one", "SceneOne"), ("inst-two", "SceneTwo")):
             server = start_fake(instance_id, scene)
             servers.append(server)
@@ -162,7 +164,7 @@ def main():
             missing = capture.payload()["result"]
         checks["select_missing"] = missing.get("isError") is True
     finally:
-        proxy.DISCOVERY_DIR = previous_dir
+        proxy.core.DISCOVERY_DIR = previous_dir
         for server in servers:
             server.shutdown()
             server.server_close()

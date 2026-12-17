@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 
 PROJECT = Path(__file__).resolve().parents[1]
-MODULE = PROJECT / "addon/blender_ai_bridge/mcp_server.py"
+MODULE = PROJECT / "addon/blender_ai_bridge/bridge_client.py"
 SPEC = importlib.util.spec_from_file_location("bridge_discovery_latency", MODULE)
 proxy = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(proxy)

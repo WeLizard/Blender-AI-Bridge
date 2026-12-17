@@ -160,6 +160,55 @@ The proxy accepts both the legacy MCP handshake (`2025-03-26`) and the stateless
 `2026-07-28` flow (`server/discover`, per-request `_meta`, `resultType`, cache
 hints). Long job submissions can opt into the MCP tasks extension; other tool calls remain synchronous.
 
+## Command line: `bab`
+
+`bab` reaches the same running bridge from a terminal, without an MCP client. Use it
+from Codex, DeepSeek, shell scripts or any agent that can run commands, and to keep
+~20 MCP tool descriptions out of an agent's context. The MCP proxy keeps working in
+parallel; both share one client core (`bridge_client.py`).
+
+Install the command once (writes `bab`, `bab.ps1` and `bab.cmd` launchers into this
+Python's `Scripts` folder, which is usually on `PATH`):
+
+```bash
+python install_cli.py                       # runs the repository copy of bab_cli.py
+python install_cli.py --source "<addons>/blender_ai_bridge/bab_cli.py"   # or an installed copy
+```
+
+Without installing: `python addon/blender_ai_bridge/bab_cli.py <command>`.
+
+```bash
+bab instances                         # running bridges (pid, port, scene, file, version)
+bab tools                             # every tool: name and one line
+bab find bone weight                  # search names, descriptions and argument names
+bab help inspect_object --brief       # call shape: required/optional argument types
+bab help inspect_object               # full input schema and annotations
+bab call scene_overview               # call one tool; arguments are a JSON object
+bab call execute_bpy_script '{"code": "import bpy\nresult = [o.name for o in bpy.data.objects]", "read_only": true}'
+bab call execute_bpy_script --args-file script_args.json   # or --args-file - for stdin
+bab lease acquire                     # observe_write_context + write_lease_acquire
+bab call execute_bpy_script '{"code": "import bpy\nbpy.ops.mesh.primitive_cube_add()"}'
+bab lease release
+bab batch calls.jsonl                 # {"tool": ..., "arguments": {...}} per line, one session
+```
+
+Output is JSON on stdout; `call` drops the text copy of `structuredContent`, and images
+are omitted unless you pass `--images DIR` (`--raw` prints the full MCP result).
+Exit codes: `0` ok, `1` the tool returned an error (its JSON is still on stdout),
+`2` bad command line or arguments, `3` bridge unreachable or transport error,
+`4` the call needs a write lease. Errors other than tool errors go to stderr.
+
+Every `bab` run is a new process, so the session state lives on disk under
+`%USERPROFILE%\.blender-ai-bridge\cli\`, keyed by a **client key**: `--client-key`,
+else `BLENDER_AI_BRIDGE_CLIENT_KEY`, else a key created once on first use. The scene
+pin (`bab pin <scene>` / `bab unpin`), the remembered instance (`bab select <id>` /
+`bab release`) and the write lease survive between calls for that key. The lease
+secret is stored there, never printed, and is dropped when Blender restarts. Give
+each concurrent agent its own key (for example `BLENDER_AI_BRIDGE_CLIENT_KEY=codex-rig`):
+two agents on one key share one lease and one pin. With several Blender instances,
+target one per call with `--instance <id>` or remember one with `bab select`;
+`bab session` shows the key, target, pin and whether a lease is held.
+
 ## Agent skill
 
 The repository ships an Agent Skill in `skills/blender-ai-bridge/` that teaches a
@@ -520,6 +569,8 @@ BLENDER_USER_SCRIPTS=<tmp> blender --background --disable-autoexec --python-exit
 python tests/mcp_tasks_e2e.py        # MCP tasks: render task create/poll/output/missing id
 python tests/mcp_task_notifications_e2e.py  # subscriptions/listen task status notifications
 python tests/proxy_instances.py      # multi-instance list/select/release with fake bridges
+python -m unittest tests.test_bab_cli   # bab CLI: separate processes keep pin, lease and selection
+python tests/bab_cli_e2e.py           # bab against an isolated background Blender (instances, help, read, leased write)
 python tests/ui_live.py              # live GUI ui_context/ui_observe/ui_act with state restore
 python tests/skill_check.py          # agent skill structure and links
 python tests/docs_check.py            # documentation links and wiki plan

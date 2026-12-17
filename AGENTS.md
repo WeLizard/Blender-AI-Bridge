@@ -38,6 +38,8 @@ Hard boundaries:
 
 ```
 addon/blender_ai_bridge/       Blender add-on (server, UI, tools, stdio proxy)
+  bridge_client.py             client core shared by the MCP proxy and the bab CLI
+  bab_cli.py                   `bab` command-line client (install_cli.py installs launchers)
   tools/contract.py            observation contract wrappers
   tools/contract_extra.py      inspect/capture/measure/plan/validate/Comfy
   tools/vision_contract.py     canonical core, registry, envelope

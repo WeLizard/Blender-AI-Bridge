@@ -35,16 +35,16 @@ class ContextTests(unittest.TestCase):
         from unittest.mock import patch
         proxy = load("mcp_server")
         with tempfile.TemporaryDirectory() as tmp:
-            proxy.DISCOVERY_DIR = pathlib.Path(tmp)
+            proxy.core.DISCOVERY_DIR = pathlib.Path(tmp)
             clients = [proxy.Stdio("instance", client_key=str(i)) for i in range(5)]
             with ThreadPoolExecutor(max_workers=5) as pool:
                 self.assertTrue(all(pool.map(lambda item: item[1]._save_pin_for("instance", "Scene"+str(item[0])), enumerate(clients))))
             for i in range(5):
                 self.assertEqual(proxy.Stdio("instance", client_key=str(i)).pinned_scene, "Scene"+str(i))
-            with patch.object(proxy.os, "replace", side_effect=OSError("fixture failure")):
+            with patch.object(proxy.core.os, "replace", side_effect=OSError("fixture failure")):
                 self.assertFalse(clients[0]._save_pin_for("instance", "Changed"))
             self.assertEqual(proxy.Stdio("instance", client_key="0").pinned_scene, "Scene0")
-            self.assertEqual(list((proxy.DISCOVERY_DIR / "pins-v2").glob("*.tmp")), [])
+            self.assertEqual(list((proxy.core.DISCOVERY_DIR / "pins-v2").glob("*.tmp")), [])
             random = proxy.Stdio("instance")
             self.assertFalse(random._save_pin_for("instance", "NeverPersist"))
 
@@ -58,8 +58,8 @@ class ContextTests(unittest.TestCase):
         proxy = load("mcp_server")
         import json
         with tempfile.TemporaryDirectory() as tmp:
-            proxy.DISCOVERY_DIR = pathlib.Path(tmp)
-            (proxy.DISCOVERY_DIR / "123.json").write_text(json.dumps({"port": server.server_port, "token": "fixture", "instance_id": "instance"}))
+            proxy.core.DISCOVERY_DIR = pathlib.Path(tmp)
+            (proxy.core.DISCOVERY_DIR / "123.json").write_text(json.dumps({"port": server.server_port, "token": "fixture", "instance_id": "instance"}))
             proxy.Stdio(client_key="stable")._save_pin_for("instance", "RestoredScene")
             client = proxy.Stdio(client_key="stable")
             result = client.forward({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "fake_tool"}})
@@ -137,8 +137,8 @@ class ContextTests(unittest.TestCase):
     def test_pins_are_stable_only_scoped_and_legacy_ignored(self):
         proxy = load("mcp_server")
         with tempfile.TemporaryDirectory() as tmp:
-            proxy.DISCOVERY_DIR = pathlib.Path(tmp)
-            (proxy.DISCOVERY_DIR / "pins.json").write_text('{"inst":{"scene":"Foreign"}}')
+            proxy.core.DISCOVERY_DIR = pathlib.Path(tmp)
+            (proxy.core.DISCOVERY_DIR / "pins.json").write_text('{"inst":{"scene":"Foreign"}}')
             a = proxy.Stdio("inst", client_key="a")
             b = proxy.Stdio("inst", client_key="b")
             self.assertEqual(a.pinned_scene, "")

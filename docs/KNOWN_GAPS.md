@@ -4,7 +4,7 @@ This file is the truthful status board. If a feature is not listed as implemente
 do not describe it as working in the guide, skill or chat. Work on the open
 items is queued in [TASKS](TASKS.md).
 
-**Development candidate:** 0.4.102. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
+**Development candidate:** 0.4.104. **Status:** S2 managed slots, S3 principal/write-lease admission and retained recovery implemented. Qualification is recorded per exact source/archive/run; normal-profile activation remains separate. See [retained recovery](RECOVERY.md) for supported evidence and compatibility limits. R0 complete; R1 partially complete; R2 partially complete; R3 partially complete; R4–R7 pending. Historical Phase C (0.4.87): 271 tests run, 269 passed, two skipped; 15 separate harness tests run and passed. Native evidence is recorded per archive and run. Upstream parity audit: [PARITY](PARITY.md). Proposed release gates: [RELEASE_CRITERIA](RELEASE_CRITERIA.md).
 
 ## Implemented and verified
 
@@ -519,3 +519,12 @@ Implemented: persistent factory-only scene-copy slots, typed pose/shape/visibili
 ## Legacy render and discovery stability, 0.4.85
 
 Legacy final and viewport renders report operator cancellation and reject stale outputs. Discovery skips unrelated records for explicit selection and bounds auto-discovery probes; short success and transport-failure caches key the record path/stat, identity, port, token and request headers. Authentication failures and mismatched health identities are not cached. Fake HTTP regressions pass; native Blender qualification was not run for this maintenance slice.
+
+## Command line (0.4.104)
+
+`bab` ([README](../README.md#command-line-bab)) is a second front end over the same client
+core as the MCP proxy; it is not a separate protocol. Limits: one client key is one client, so
+two agents sharing a key share one lease and one scene pin (give each agent its own key); the
+stored lease context is a bearer secret kept next to the discovery records, with the same file
+protection as the bridge tokens; images are not printed, only saved with `--images`; MCP tasks
+and `subscriptions/listen` have no CLI equivalent (poll `get_render_job` / `bab status`).

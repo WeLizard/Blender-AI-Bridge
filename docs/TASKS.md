@@ -405,3 +405,66 @@ coordinates help only next to visual marks. Closed so far: native metric depth a
   lock, vertex-group mask respected) in the current pose and colours its delta.
 - [ ] **BAB-37 Stronger `measure_geometry` [P1].** Sections, nearest-point, tolerance and
   uncertainty instead of distance/intersection on the first object of a scope.
+
+## Command line (0.4.104)
+
+- [~] **BAB-66 `bab`: the bridge without MCP** (2026-12-17, 0.4.104). Terminal agents (Codex,
+  DeepSeek), scripts and batches reach the running bridge with no MCP client and without loading
+  every tool description. `bridge_client.py` now holds discovery, the loopback transport and one
+  client session (instance selection, scene pin, private lease context, the `bridge_*` tools);
+  `mcp_server.py` keeps only MCP framing on top of it and `bab_cli.py` is the second front end.
+  Commands: `instances`, `select`/`release`, `session`, `tools`, `find`, `help [--brief]`,
+  `call` (inline JSON, `--args-file`, `--operation-key`, `--images`, `--raw`), `batch`, `pin`/
+  `unpin`, `status`, `lease acquire|renew|release|status`. JSON on stdout; exit codes 0/1/2/3/4
+  (ok, tool error, usage, bridge, lease needed). Every run is a new process, so the lease context
+  and pending acquire nonces persist per client key and instance under `<discovery>/cli/` and are
+  dropped when the host epoch changes; the default key is created once. `install_cli.py` writes
+  `bab`, `bab.ps1` and `bab.cmd` launchers (JSON quoting checked in Git Bash, pwsh and cmd).
+  Unused `load_pins`/`save_pins` (replaced by `pins-v2`) were removed; the `proxy_instances.py`
+  fake now answers `bridge/client_update` like the real server (it failed on HEAD before).
+  Verified: `test_bab_cli.py` 7 green (one process per command: tools/find/help, exit codes,
+  images, lease and pin across processes and per key, lease dropped on a new host epoch, instance
+  selection, batch); full portable allowlist 33 modules / 416 run / 414 passed / 2 skipped;
+  `proxy_instances.py` OK. Remaining before `[x]`: `tests/bab_cli_e2e.py` against an isolated
+  background Blender. Not in scope: one key shared by two concurrent agents shares one lease and
+  pin by design; the docs say to give each agent its own key. Progress for BAB-29/BAB-60 on the
+  terminal path only: `find` and `help --brief` fetch one schema at a time; the MCP path still
+  delivers the full tool list.
+
+## Agent tools survey (2026-12-17)
+
+Source: [survey](audits/2026-12-17-agent-tools-survey/SURVEY.md) of open Blender agent
+tools (MifBlender, Blender Lab MCP, Blender Agent Studio, BlenderProc, Open3D, BlenDiff,
+GNToolkit and others). Ideas only: no foreign code is copied (PartField is non-commercial, §3.3).
+The survey's CLI items are covered by BAB-66: every `bab` call can name its instance
+(`--instance`), status and error classes are exit codes, and `bab find` searches the catalogue.
+
+- [ ] **BAB-67 Proof package: pixel → surface → UV on the installed build [P0].** Before new code,
+  record the installed version, selected instance, open file and tool list, then show that one
+  pixel of a canonical observation returns object, revision, evaluated triangle, barycentric point
+  and interpolated corner UV, and the source face only where the mapping is established
+  (BAB-05, BAB-59). Known positive and negative cases, no scene changes. — how to verify: a
+  repeatable script plus its report on an isolated copy.
+- [ ] **BAB-68 Whole-part scan for colour boundaries offset from geometry [P1].** One call over a
+  chosen object or selection, no per-asset scripts: the bridge picks views and reports coverage
+  (measured vs not measured). Form and pattern are read independently (shape steps on the
+  surface; unlit base colour across the line); where both lines are seen, report the signed
+  cross-line offset along the surface, blur width, UV seams, occlusion and ambiguity; no second
+  line means no number. Per finding: overview, close-up with both lines, the same frame with
+  wire and unlit albedo, and the surface address from BAB-67. Builds on BAB-57's region
+  contract. — how to verify: the survey's control cases (shifted vs aligned edge, colour-only
+  stripe, shape-only fold, occluded/ambiguous area, a second unrelated model), scored as found,
+  missed and false.
+- [ ] **BAB-69 Show what changes before applying [P1].** Proposed edit → scene snapshot diff
+  (objects, materials, rig, node groups as readable JSON) plus before/after frames → check that
+  the base revision is unchanged → apply. Undo is not presented as reverting external file
+  effects. No permanent copies. — how to verify: a material-only edit reports no shape, rig or
+  neighbour-material change; a stale base refuses.
+- [ ] **BAB-70 Reference-matched comparison [P1].** Fixed overview views plus separate detail
+  crops, camera matched to the reference, same rig/pose/scale/light; source, target reference and
+  candidate stored apart so a good generated reference never stands in for the source asset.
+  Extends BAB-12/BAB-13. — how to verify: identical inputs compare equal; a known change shows in
+  the matching close-up.
+- [ ] **BAB-71 Optional inputs [P2].** A viewport sketch or selection as task input, stored with
+  its revision and never treated as a computed surface path; semantic part proposals only where
+  they cut manual work and their licences allow it.

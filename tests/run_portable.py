@@ -21,6 +21,7 @@ TESTS = ROOT / "tests"
 CORE_MODULES = (
     "test_agent_slots",
     "test_asset_inspection_environment",
+    "test_bab_cli",
     "test_candidate_control",
     "test_candidate_storage",
     "test_candidate_tasks",

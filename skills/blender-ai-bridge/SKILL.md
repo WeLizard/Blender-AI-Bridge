@@ -1,13 +1,14 @@
 ---
 name: blender-ai-bridge
-description: Work in Blender through the Blender AI Bridge MCP. Use for scene, rig, geometry and observation inspection; safe bpy edits with diffs and undo; canonical observations and pixel picks; renders and exports; and local ComfyUI depth, normal or segmentation analysis. Covers session setup, units and coordinates, strict tool arguments, stale revision handling, and recovery from bridge errors.
+description: Work in Blender through the Blender AI Bridge MCP or its bab command line. Use for scene, rig, geometry and observation inspection; safe bpy edits with diffs and undo; canonical observations and pixel picks; renders and exports; and local ComfyUI depth, normal or segmentation analysis. Covers session setup, units and coordinates, strict tool arguments, stale revision handling, and recovery from bridge errors.
 ---
 
 # Blender AI Bridge
 
 Use this skill when Blender is running with the **Blender AI Bridge** add-on and the
 `blender_bridge` MCP server is connected. It tells you how to inspect first, mutate
-safely, and prove the result instead of trusting "the script ran".
+safely, and prove the result instead of trusting "the script ran". Without MCP, use the
+`bab` command (same tool names and JSON); read [references/cli.md](references/cli.md) first.
 
 ## Legacy stability (0.4.85)
 

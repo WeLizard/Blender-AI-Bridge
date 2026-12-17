@@ -71,7 +71,7 @@ class ExplicitProxy(unittest.TestCase):
             for text in ('null','[]','7','"text"','{}','{"credential":"secret"}','{invalid'):
                 path.write_text(text)
                 with self.subTest(text=text),patch.dict(os.environ,{'BLENDER_AI_BRIDGE_CREDENTIAL_FILE':str(path)}), \
-                     patch.object(proxy,'discover',side_effect=AssertionError('invalid config tried admin discovery')):
+                     patch.object(proxy.core,'discover',side_effect=AssertionError('invalid config tried admin discovery')):
                     with self.assertRaisesRegex(ValueError,'CREDENTIAL_INVALID'):proxy.Stdio()
             with self.assertRaisesRegex(ValueError,'CREDENTIAL_INVALID'):proxy.Stdio(credential=None)
 
@@ -83,8 +83,8 @@ class ExplicitProxy(unittest.TestCase):
                 with self.subTest(status=status,tool=tool):
                     client=proxy.Stdio('instance',credential={'instance_id':'instance','host_epoch':'epoch','credential':'principal.secret','port':1234})
                     client.selected_instance_id=None;client.pinned_scene='Before';client.lease_context={'lease_token':'secret'}
-                    with patch.object(proxy,'discover',side_effect=AssertionError('weak auth tried admin')), \
-                         patch.object(proxy,'local_request',return_value=(status,b'{"error":"CREDENTIAL_REVOKED"}')):
+                    with patch.object(proxy.core,'discover',side_effect=AssertionError('weak auth tried admin')), \
+                         patch.object(proxy.core,'local_request',return_value=(status,b'{"error":"CREDENTIAL_REVOKED"}')):
                         with self.assertRaisesRegex(proxy.RpcError,'CREDENTIAL_REVOKED'):client._proxy_tool(tool,args)
                     self.assertEqual(client.lease_context,{})
                     self.assertEqual(client.pinned_scene,'Before')
@@ -111,7 +111,7 @@ class ExplicitProxy(unittest.TestCase):
                     "_bridge_private": {"write_context": {"lease_token": "private-secret"}},
                 }
                 stdout = io.StringIO()
-                with patch.object(proxy, "local_request", return_value=(200, json.dumps(response).encode())) as send, \
+                with patch.object(proxy.core,"local_request", return_value=(200, json.dumps(response).encode())) as send, \
                      patch.object(proxy.sys, "stdout", stdout):
                     client.handle(request)
 
@@ -148,14 +148,14 @@ class ExplicitProxy(unittest.TestCase):
             nonces.append(request['params']['_meta']['blender_ai_bridge/acquire_nonce'])
             if len(nonces)==1:raise TimeoutError('lost HTTP response')
             return proxy.TransportResult({'ok':True},{'write_context':{'lease_token':'private'}})
-        with patch.object(proxy,'forward',side_effect=transport):
+        with patch.object(proxy.core,'forward',side_effect=transport):
             with self.assertRaises(TimeoutError):client.forward({'id':1,'method':'tools/call','params':{'name':'write_lease_acquire','arguments':{'scene_id':'scene','expected_revision':'rev'}}})
             client.forward({'id':2,'method':'tools/call','params':{'name':'write_lease_acquire','arguments':{'scene_id':'scene','expected_revision':'rev'}}})
         self.assertEqual(nonces[0],nonces[1])
     def test_credential_rpc_revocation_race_clears_private_holder_cache(self):
         from unittest.mock import patch
         proxy=load('mcp_server');client=proxy.Stdio();client.record={'instance_id':'instance','token':'admin','port':1};client.lease_context={'lease_token':'private'}
-        with patch.object(proxy,'local_request',return_value=(200,b'{"error":{"message":"CREDENTIAL_REVOKED"}}')):
+        with patch.object(proxy.core,'local_request',return_value=(200,b'{"error":{"message":"CREDENTIAL_REVOKED"}}')):
             with self.assertRaisesRegex(proxy.RpcError,'CREDENTIAL_REVOKED'):client.forward({'method':'tools/list','params':{}})
         self.assertEqual(client.lease_context,{})
 
@@ -164,8 +164,8 @@ class ExplicitProxy(unittest.TestCase):
         self.assertIn('credential',__import__('inspect').signature(proxy.Stdio).parameters,'explicit weak proxy mode is required')
         from unittest.mock import patch
         client=proxy.Stdio('instance',credential={'instance_id':'instance','host_epoch':'epoch','credential':'principal.secret','port':1234})
-        with patch.object(proxy,'discover',side_effect=AssertionError('weak proxy tried admin discovery')), \
-             patch.object(proxy,'local_request',return_value=(403,b'{"error":"CREDENTIAL_REVOKED"}')):
+        with patch.object(proxy.core,'discover',side_effect=AssertionError('weak proxy tried admin discovery')), \
+             patch.object(proxy.core,'local_request',return_value=(403,b'{"error":"CREDENTIAL_REVOKED"}')):
             with self.assertRaisesRegex(proxy.RpcError,'CREDENTIAL_REVOKED'):
                 client.forward({'method':'tools/list','params':{}})
         self.assertEqual(client.lease_context,{})
@@ -344,7 +344,7 @@ class PrivateSecrets(unittest.TestCase):
         secret=response['_bridge_private']['write_context']['lease_token']
         self.assertNotIn(secret,json.dumps(response['result'])+json.dumps(manager.status()))
         proxy=load('mcp_server');client=proxy.Stdio();client.record={'instance_id':'instance','token':'admin','port':1}
-        with patch.object(proxy,'forward',return_value=proxy.TransportResult(public,response['_bridge_private'])):
+        with patch.object(proxy.core,'forward',return_value=proxy.TransportResult(public,response['_bridge_private'])):
             result=client.forward({'id':1,'method':'tools/call','params':{'name':'write_lease_acquire','arguments':{'scene_id':'scene','expected_revision':'revision'}}})
         self.assertNotIn(secret,json.dumps(result));self.assertEqual(client.lease_context['lease_token'],secret)
         with self.assertRaisesRegex(proxy.RpcError,'RESERVED_META'):
