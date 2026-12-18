@@ -378,6 +378,18 @@ Missing evidence returns `unverified` / partial.
 
 ## Agent desk
 
+Codex line 0.4.104, merged into main in 0.4.108. Check the live schema first.
+For a handoff, call `edit_journal(live_faces=true)` without a lease. This returns
+`last_seq` and `live_faces` only. Check object, bounds, counts by slot and the owner's
+intent. IDs are current face positions for inspection. The token covers the whole
+selection even if max_ids truncates the list. Empty selections have no token.
+For an authorized assignment acquire the usual write lease and pass
+`object_name`, `selection_token`, `slot` and `material_name` to `assign_edit_material`.
+Release the lease promptly. On refusal stop and recheck with the artist. Do not retry
+against a new selection automatically. The tool accepts one local, unshared Edit mesh,
+up to 100,000 vertices + edges + faces, 4,096 selected faces, 24,576 selected corners
+and 256 slots. Modal operators block assignment. No new slot or selection is created.
+
 Only when the owner set **Agent workspace folder** in the add-on preferences,
 scripts get `ws`. Keep your helper library as `.py` files in that folder and send
 short calls instead of pasting the library into every script:
@@ -1101,3 +1113,30 @@ local and read-only; it does not search the web or arbitrary files. `inspect_api
 reads the live RNA and is the best way to avoid inventing Blender 5.2 arguments.
 Do not call an add-on operator until you have inspected its properties and required
 context.
+
+### Save the open document in place
+
+With the owner's permission to save the **entire** open document, including all
+scenes and the owner's unsaved work, use `save_current_blend`. It executes the
+native Save command without UI input. For an untitled file, missing file or
+Save As request, stop. The command accepts no new destination.
+
+1. Read `observe_write_context` and verify the absolute `filepath` against the
+   authorized file. Both `filepath` and `file_token` must be present and nonempty.
+2. Hold the normal writer or admin host lease for the observed scene. After
+   editing, read the context again. If the file changed on disk, reconcile
+   before proceeding. Never refresh a stale token just to get past a refusal.
+3. Pass the observed `filepath` as `expected_filepath`, `revision` as
+   `expected_revision`, the unchanged `file_token` and `confirm: true`.
+4. Check for a complete receipt, `byte_size` and `file_token_after`. Reobserve
+   `file_is_dirty` after Blender processes its notifications and release the lease.
+   On timeout recover the original call by ID. Any failure after invoking Save may leave
+   a changed file or backup. Check disk and context before any retry.
+
+The revision covers the lease scene within the existing tracker limits. The
+metadata token can detect replacement or modification since observation.
+It cannot detect edits between loading and first observation. If multiple
+writers are possible, verify the baseline independently before saving. Another
+process can still write between the check and the native operation.
+Blender's save handlers, backup settings and packing behavior still apply.
+Separately edited external images may require their own save.

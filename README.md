@@ -48,7 +48,7 @@ python package_extension.py
 ```
 
 1. **Blender → Edit → Preferences → Get Extensions → Install from Disk…** and pick
-   `dist/blender_ai_bridge-0.4.101.zip`.
+   `dist/blender_ai_bridge-0.4.108.zip`.
 2. Enable the add-on and start the bridge from its panel; copy the printed token.
 3. Point your MCP client at the stdio proxy with that token — the agent is in.
 
@@ -66,7 +66,7 @@ This repository preserves two independent implementations. Choose one explicitly
 
 | Implementation | Source and entry point | Build | Qualification |
 |---|---|---|---|
-| Legacy Blender AI Bridge 0.4.101 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 167 add-on + 6 proxy tools; 31-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
+| Legacy Blender AI Bridge 0.4.108 (development candidate) | `addon/blender_ai_bridge/`; HTTP server and stdio proxy described below | `python package_extension.py` from this root | 170 add-on + 6 proxy tools; 35-module explicit portable runner; retained recovery is implemented; qualification is recorded per exact source/archive/run; implementation alone is not qualification |
 | Observer 0.2 | `observer/host_extension/` and `observer/baib/`; run `python -m baib --help` from `observer/` | `python scripts/build_host.py --out <new-file.zip>` from `observer/` | Read-only host and gateway; portable tests do not prove native Blender/GPU or external MCP-client acceptance |
 
 The legacy addon build includes only its explicit addon source and root documentation;
@@ -117,8 +117,8 @@ python package_extension.py
 ```
 
 Then in Blender: **Edit > Preferences > Get Extensions > Install from Disk…** and pick
-`dist/blender_ai_bridge-0.4.101.zip`. The manifest declares localhost network access and
-file writes to the bridge temp folder and export destinations.
+`dist/blender_ai_bridge-0.4.108.zip`. The manifest declares localhost network access and
+file writes to the bridge temp folder, export destinations and the open document.
 
 ### Legacy addon folder
 
@@ -242,7 +242,9 @@ rules for working on this repository. See `skills/README.md` for the skill layou
 | `set_addon_preferences` | Write add-on preference values only with `confirm=true`; secret and read-only keys refused |
 | `call_addon_operator` | Call an add-on operator with declared arguments and an optional editor context; undo checkpoint and bounded diff |
 | `overlay_draw` / `overlay_clear` / `overlay_list` | Agent drawing layers over the 3D viewport (edges, colored faces/heatmaps, segments, points, labels); UI only |
-| `edit_journal` | Edit Mode edge-selection and seam changes, polled once per second |
+| `edit_journal` | Edit Mode edge and seam changes, or an immediate selected-face snapshot with `live_faces=true` |
+| `save_current_blend` | Save the entire named document in place under a lease with path, revision, disk token and explicit confirmation. See `tests/project_save_blender.py`. |
+| `assign_edit_material` | Apply an existing material slot under a lease only while the selected faces still match. Run `tests/lease_coedit_blender.py` for regression coverage. |
 | `execute_bpy_script` | bpy execution with an accident guard, optional undo checkpoint and bounded diff; arbitrary Python can mutate even when `read_only=true` |
 | `rig_studio_command` | RigStudio's public versioned JSON API, including complete result/error and its own revision tokens |
 | `bridge_call_status` | Retrieve the outcome of a timed-out call without submitting its mutation again |
@@ -528,6 +530,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 python tests/mcp_e2e.py             # legacy handshake + MCP 2026-07-28 discovery
 python tests/contract_conformance.py --portable-only  # 12 schema declarations and pointer helpers only
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/r1_blender.py  # revision, frozen snapshot pick, restore
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/project_save_blender.py  # guarded save, replay refusal and reopen
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/lease_coedit_blender.py  # owner selection/annotation keep the lease; conflicts refused
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/display_transform_blender.py  # resize/pad/rotate pick
 python tests/r2_blender.py  # instance/triangle/barycentric/UV/all-intersections
@@ -636,6 +639,6 @@ The 0.4.89 development candidate declares 141 add-on tools plus six proxy tools 
 
 Historical Phase C qualification for 0.4.87 recorded 271 tests run: 269 passed and two skipped, plus 15 separate conformance-harness tests run and passed. Its owned main Blender/MCP run passed 17 scenarios. Separate conformance checked all 12 schema declarations but exercised seven contract tool names live, with 16 checks; it did not exercise all 12 tools live. Native evidence binds to the tested archive, not later source edits.
 
-The public portable runner is `python tests/run_portable.py --report-file <fresh-report.json> --temp-root F:\Temp`; it uses a 31-module allowlist (25 core + 6 extras), including S3 preflight and revision-receipt regressions. Read actual run/passed/skipped/failure/error/expected-failure fields from the result; the module count is not a passed-test count. The public native entry point is `tests/run_native.py`, with explicit frozen-archive and window flags documented in [development](docs/DEVELOPMENT.md#current-candidate-and-separate-qualification-commands).
+The public portable runner is `python tests/run_portable.py --report-file <fresh-report.json> --temp-root F:\Temp`; it uses a 35-module allowlist (29 core + 6 extras), including S3 preflight and revision-receipt regressions. Read actual run/passed/skipped/failure/error/expected-failure fields from the result; the module count is not a passed-test count. The public native entry point is `tests/run_native.py`, with explicit frozen-archive and window flags documented in [development](docs/DEVELOPMENT.md#current-candidate-and-separate-qualification-commands).
 
 See [release criteria](docs/RELEASE_CRITERIA.md) for proposed 0.5/1.0 gates and [development](docs/DEVELOPMENT.md) for separate portable/native commands. Owner-profile activation and public publication are separate owner actions.

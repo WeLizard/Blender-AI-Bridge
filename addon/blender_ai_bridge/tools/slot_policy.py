@@ -32,7 +32,7 @@ GPU = frozenset({"render_viewport", "render_scene_image", "capture_views"})
 
 # Audited root-only synchronous CPU routes; never extend child capabilities from effects/hints.
 MASTER_CPU=frozenset({'observe_write_context','write_lease_acquire','write_lease_renew','write_lease_release','write_lease_status',
-                      'place_camera','create_scene','switch_scene','move_groups','viewport_state'})
+                      'place_camera','create_scene','switch_scene','move_groups','viewport_state','save_current_blend'})
 
 
 def classify(name,child=False):

@@ -328,3 +328,7 @@ The proxy injects reserved descriptive identity in every backend request; the se
 ## Managed slot family (S2)
 
 `slot_store` authenticates durable receipts; `slot_snapshot` freezes scene/image bundles; `slots` owns Popen handles, resource reservations and TTL; `heavy_admission` owns the authenticated thread-only FIFO; `slot_jobs` keeps parent-authoritative job lifecycle and HTTP fast status/cancel. Child bootstrap pumps execution and its synchronous renderer. Unknown tools deny by default during managed mode; no nested process launch is admitted. See [the ownership and failure contract](AGENT_SLOTS.md).
+
+## In-place document save
+
+The registry assigns `save_current_blend` both live and external write effects. The main thread checks the lease scene revision again after admission and compares the absolute path and an opaque metadata token. A successful receipt requires native completion, a nonempty file and a changed token. The revision is scoped to the lease scene while native Save serializes the whole document. No window activation or key events are required.

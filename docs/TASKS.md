@@ -74,10 +74,17 @@ roadmap stage is in brackets. Order inside a section is not a priority.
 
 ## R6 — durability and performance
 
+- [x] **BAB-73 Save a named document without taking focus.** 2026-12-13, Codex line 0.4.105 (numbered BAB-66 there; merged into main in 0.4.108). 2026-12-18: 0.4.108 installed into the owner's live Blender 5.3.1 and hot-reloaded with no running jobs and a free lease; `bab tools` listed 176 tools including `inspect_texture_alignment`, `assign_edit_material` and `save_current_blend`; one read-only `inspect_texture_alignment` call on the open scene returned no errors. The lease, path, revision, file token and explicit confirmation are checked before native Save. Reopen passed in isolated Blender 5.3.1. Portable runner passed 402 of 404 tests with two platform skips. After an approved hot reload, the installed stdio proxy listed 175 tools, saved the open document in the same Blender process, verified the updated disk token and observed a clean file. The lease was released.
+
 - [ ] **BAB-21 Comfy job kind on the render/export queue and unattached-child cancellation.**
 - [ ] **BAB-22 Cooperative cancellation for long calls.** The tasks extension forbids
   `notifications/progress`; progress stays polled from job records.
-- [ ] **BAB-23 Measurements:** p50/p95, VRAM, FPS and UI responsiveness.
+- [~] **BAB-23 Measurements:** p50/p95, VRAM, FPS and UI responsiveness.
+  2026-12-13, Codex line 0.4.104 (merged into main in 0.4.108). Queue budget between requests and exact Edit Mode material handoff
+  implemented. Isolated Blender 5.3.1 registry checks passed (29/29). On one isolated
+  garment with 84 selected faces, 25 registry reads took 2.95 ms median, 30.47 ms p95,
+  137.79 ms max. Observation, acquisition and assignment took 727, 202 and 433 ms.
+  Full production-scene GUI frame latency remains open.
 - [ ] **BAB-24 Approval/step-budget/no-progress guard in the bridge.**
 - [ ] **BAB-25 S2 slots remainder:** arbitrary bpy/full tool parity, OS sandboxing, custom
   provider portability, live merge, automatic recovery of lost process ownership.
